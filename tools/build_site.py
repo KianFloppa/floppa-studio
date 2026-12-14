@@ -235,7 +235,10 @@ def home():
 def download():
     if REL:
         card = f"""<a class="btn-dl" href="{ZIP_URL}">Download {ZIP}</a>
-<p class="meta">{e(DL_META)} The file comes from the project's GitHub releases.</p>"""
+<p class="meta">{e(DL_META)} The file comes from the project's GitHub releases.</p>
+<h2 class="sub" id="setup">Or let the setup script do it</h2>
+<p>Double-click <code>floppa_studio.bat</code> and it installs Floppa Studio into <code>Documents\\FloppaStudio</code>, checks the download's SHA-256, can copy your OBS profiles, scenes and Aitum outputs over (your OBS stays as it is) and makes a desktop shortcut. Run it again later to update; your settings stay.</p>
+<a class="btn-line" href="/floppa_studio.bat" download>Download floppa_studio.bat</a>"""
         check = f"""<details id="check"><summary>Check that you got the real file</summary>
 <p>Open a command window in your Downloads folder and run <code>certutil -hashfile {ZIP} SHA256</code>. The result must be exactly this (version {VER}):</p>
 <p><code class="hash">{REL["sha256"]}</code></p>
@@ -503,6 +506,9 @@ HEADERS = """# Security headers (same rules as the other KianFloppa sites: SECUR
 
 /release.json
   Cache-Control: no-cache, no-store, must-revalidate
+/floppa_studio.bat
+  Cache-Control: no-cache
+  Content-Type: application/octet-stream
 """
 
 
@@ -529,6 +535,7 @@ def sitemap_and_more():
           f"- [Patch notes]({HOST}/patch-notes/)\n- [Privacy policy]({HOST}/privacy/)\n- [Source code]({GITHUB})\n")
     write(".well-known/security.txt", f"Contact: {CONTACT}\nExpires: {(TODAY + datetime.timedelta(days=365)).isoformat()}T00:00:00.000Z\nPreferred-Languages: en, de\nCanonical: {HOST}/.well-known/security.txt\n")
     write("_headers", HEADERS)
+    write("floppa_studio.bat", (ROOT / "tools" / "floppa_studio.bat").read_bytes())   # the setup script updates itself from here
 
 
 def main():

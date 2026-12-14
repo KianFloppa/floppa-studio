@@ -1,2 +1,4 @@
 # Keep patches byte-exact on Windows runners (actions/checkout uses core.autocrlf=true there)
 *.patch -text
+# Batch files need CRLF and must stay byte-exact (the setup script compares itself with the website copy)
+*.bat -text

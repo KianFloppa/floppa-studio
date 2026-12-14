@@ -12,3 +12,6 @@
 
 /release.json
   Cache-Control: no-cache, no-store, must-revalidate
+/floppa_studio.bat
+  Cache-Control: no-cache
+  Content-Type: application/octet-stream
