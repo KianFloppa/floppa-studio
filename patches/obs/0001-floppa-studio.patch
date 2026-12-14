@@ -8423,10 +8423,40 @@ index a9002a0..0000000
 -	inline WhatsNewInfoThread() {}
 -};
 diff --git a/frontend/utility/audio-encoders.cpp b/frontend/utility/audio-encoders.cpp
-index 1b2b825..8dd83b9 100644
+index 1b2b825..5def097 100644
 --- a/frontend/utility/audio-encoders.cpp
 +++ b/frontend/utility/audio-encoders.cpp
-@@ -74,7 +74,7 @@ static void HandleSampleRate(obs_property_t *prop, const char *id)
+@@ -19,13 +19,18 @@ static const char *EncoderName(const std::string &id)
+ 	return NullToEmpty(obs_encoder_get_display_name(id.c_str()));
+ }
+ 
++/* Floppa Studio: no audio bitrates under 128 kbps (every platform recommends at least 128); old lower settings
++ * move up to the closest one left */
++static constexpr int kFloppaMinAudioBitrate = 128;
++
+ static void HandleIntProperty(obs_property_t *prop, std::vector<int> &bitrates)
+ {
+ 	const int max_ = obs_property_int_max(prop);
+ 	const int step = obs_property_int_step(prop);
+ 
+ 	for (int i = obs_property_int_min(prop); i <= max_; i += step) {
+-		bitrates.push_back(i);
++		if (i >= kFloppaMinAudioBitrate)
++			bitrates.push_back(i);
+ 	}
+ }
+ 
+@@ -48,7 +53,8 @@ static void HandleListProperty(obs_property_t *prop, const char *id, std::vector
+ 		}
+ 
+ 		int bitrate = static_cast<int>(obs_property_list_item_int(prop, i));
+-		bitrates.push_back(bitrate);
++		if (bitrate >= kFloppaMinAudioBitrate)
++			bitrates.push_back(bitrate);
+ 	}
+ }
+ 
+@@ -74,7 +80,7 @@ static void HandleSampleRate(obs_property_t *prop, const char *id)
  		return;
  	}
  
@@ -8663,7 +8693,7 @@ index f07ee4f..0000000
 -
 -std::string strprintf(const char *format, ...);
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..df85012 100644
+index 049a8b8..47cedfb 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -43,7 +43,6 @@
@@ -8691,6 +8721,34 @@ index 049a8b8..df85012 100644
  	blog(LOG_INFO, "%s", name.str().c_str());
  	blog(LOG_INFO, "---------------------------------");
  
+@@ -633,7 +631,7 @@ bool OBSBasic::InitBasicConfigDefaults()
+ 	config_set_default_string(activeConfiguration, "SimpleOutput", "FilePath", GetDefaultVideoSavePath().c_str());
+ 	config_set_default_string(activeConfiguration, "SimpleOutput", "RecFormat2", DEFAULT_CONTAINER);
+ 	config_set_default_uint(activeConfiguration, "SimpleOutput", "VBitrate", 6000);
+-	config_set_default_uint(activeConfiguration, "SimpleOutput", "ABitrate", 160);
++	config_set_default_uint(activeConfiguration, "SimpleOutput", "ABitrate", 320); /* Floppa Studio: 320 kbps default */
+ 	config_set_default_bool(activeConfiguration, "SimpleOutput", "UseAdvanced", false);
+ 	config_set_default_string(activeConfiguration, "SimpleOutput", "Preset", "veryfast");
+ 	config_set_default_string(activeConfiguration, "SimpleOutput", "NVENCPreset2", "p5");
+@@ -671,12 +669,12 @@ bool OBSBasic::InitBasicConfigDefaults()
+ 	config_set_default_uint(activeConfiguration, "AdvOut", "FFABitrate", 160);
+ 	config_set_default_uint(activeConfiguration, "AdvOut", "FFAudioMixes", 1);
+ 
+-	config_set_default_uint(activeConfiguration, "AdvOut", "Track1Bitrate", 160);
+-	config_set_default_uint(activeConfiguration, "AdvOut", "Track2Bitrate", 160);
+-	config_set_default_uint(activeConfiguration, "AdvOut", "Track3Bitrate", 160);
+-	config_set_default_uint(activeConfiguration, "AdvOut", "Track4Bitrate", 160);
+-	config_set_default_uint(activeConfiguration, "AdvOut", "Track5Bitrate", 160);
+-	config_set_default_uint(activeConfiguration, "AdvOut", "Track6Bitrate", 160);
++	config_set_default_uint(activeConfiguration, "AdvOut", "Track1Bitrate", 320);
++	config_set_default_uint(activeConfiguration, "AdvOut", "Track2Bitrate", 320);
++	config_set_default_uint(activeConfiguration, "AdvOut", "Track3Bitrate", 320);
++	config_set_default_uint(activeConfiguration, "AdvOut", "Track4Bitrate", 320);
++	config_set_default_uint(activeConfiguration, "AdvOut", "Track5Bitrate", 320);
++	config_set_default_uint(activeConfiguration, "AdvOut", "Track6Bitrate", 320);
+ 
+ 	config_set_default_uint(activeConfiguration, "AdvOut", "RecSplitFileTime", 15);
+ 	config_set_default_uint(activeConfiguration, "AdvOut", "RecSplitFileSize", 2048);
 @@ -736,11 +734,11 @@ bool OBSBasic::InitBasicConfigDefaults()
  	}
  
@@ -14214,6 +14272,29 @@ index 397b703..87850a9 100644
 +# add_core_module(nv-filters PLATFORMS WINDOWS)
  
  check_obs_browser()
+ 
+diff --git a/plugins/obs-ffmpeg/obs-ffmpeg-audio-encoders.c b/plugins/obs-ffmpeg/obs-ffmpeg-audio-encoders.c
+index 03f1ad7..49e3e23 100644
+--- a/plugins/obs-ffmpeg/obs-ffmpeg-audio-encoders.c
++++ b/plugins/obs-ffmpeg/obs-ffmpeg-audio-encoders.c
+@@ -405,7 +405,7 @@ static bool enc_encode(void *data, struct encoder_frame *frame, struct encoder_p
+ 
+ static void enc_defaults(obs_data_t *settings)
+ {
+-	obs_data_set_default_int(settings, "bitrate", 128);
++	obs_data_set_default_int(settings, "bitrate", 320); /* Floppa Studio: 320 kbps default */
+ }
+ 
+ static obs_properties_t *enc_properties(void *unused)
+@@ -413,7 +413,8 @@ static obs_properties_t *enc_properties(void *unused)
+ 	UNUSED_PARAMETER(unused);
+ 
+ 	obs_properties_t *props = obs_properties_create();
+-	obs_properties_add_int(props, "bitrate", obs_module_text("Bitrate"), 64, 1024, 32);
++	/* Floppa Studio: 128 kbps minimum (every platform recommends at least 128) */
++	obs_properties_add_int(props, "bitrate", obs_module_text("Bitrate"), 128, 1024, 32);
+ 	return props;
+ }
  
 diff --git a/plugins/win-capture/CMakeLists.txt b/plugins/win-capture/CMakeLists.txt
 index 2214917..ec40e4c 100644
