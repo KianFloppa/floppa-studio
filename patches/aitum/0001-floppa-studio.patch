@@ -269,7 +269,7 @@ index 4a1c2d5..5880777 100644
  }
  
 diff --git a/src/docks/output-dock.cpp b/src/docks/output-dock.cpp
-index 76337ad..bb60058 100644
+index 76337ad..9f1d1f6 100644
 --- a/src/docks/output-dock.cpp
 +++ b/src/docks/output-dock.cpp
 @@ -719,6 +719,23 @@ obs_data_array_t *OutputDock::GetOutputsArray()
@@ -286,7 +286,7 @@ index 76337ad..bb60058 100644
 +			SaveSettings();
 +			/* started remotely on purpose (e.g. Floppa StreamChat's Instagram Live button): no "are you sure" dialog */
 +			if (start)
-+				return (*it)->StartOutput([] {});
++				return (*it)->StartOutput(true);
 +			return true;
 +		}
 +	}
