@@ -1,8 +1,8 @@
 [
   {
-    "version": "0.3.1",
+    "version": "0.4.0",
     "date": "",
-    "notes": "FloppaStudio.exe is now in the main folder of the download: unzip and start it there, no more digging in bin\\64bit."
+    "notes": "FloppaStudio.exe in the main folder. Updates itself: every start checks first and asks UPDATE NOW or SKIP VERSION (on by default). No setup wizard on the first start, 60 FPS by default, no emoji in the ready-made scenes or dock titles, and the Vertical canvas starts docked instead of as a free window."
   },
   {
     "version": "0.3.0",
