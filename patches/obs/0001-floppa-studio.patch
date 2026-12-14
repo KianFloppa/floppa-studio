@@ -304,10 +304,10 @@ index 248fb30..6830f58 100644
  Basic.Settings.General.WarnBeforeStoppingStream="Show confirmation dialogue when stopping streams"
  Basic.Settings.General.WarnBeforeStoppingRecord="Show confirmation dialogue when stopping recording"
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..1985c46 100644
+index 3046ec3..89162f2 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
-@@ -127,13 +127,13 @@ PluginsFailedToLoad.Title="Plugin Load Error"
+@@ -127,35 +127,27 @@ PluginsFailedToLoad.Title="Plugin Load Error"
  PluginsFailedToLoad.Text="The following OBS plugins failed to load:\n\n%1\nPlease update or remove these plugins."
  
  # warning if program already open
@@ -320,12 +320,12 @@ index 3046ec3..1985c46 100644
  # Prior Crash Detection
 -CrashHandling.Dialog.Title="OBS Studio Crash Detected"
 -CrashHandling.Labels.Text="OBS Studio did not properly shut down.\n\nRun in Safe Mode (third-party plugins, scripting, and WebSockets disabled)?"
-+CrashHandling.Dialog.Title="Floppa Studio Crash Detected"
-+CrashHandling.Labels.Text="Floppa Studio did not properly shut down.\n\nRun in Safe Mode (third-party plugins, scripting, and WebSockets disabled)?"
- CrashHandling.Labels.PrivacyNotice="You can also choose to automatically upload the most recent crash report to the OBSProject.<br /><br />Please read the <a href='https://obsproject.com/privacy-policy'>Privacy Policy</a> before uploading any files and pay special attention to the parts regarding file uploads."
- CrashHandling.Checkbox.SendReport="I have read the privacy policy and consent to the upload."
- CrashHandling.Buttons.LaunchSafe="Run in Safe Mode"
-@@ -143,19 +143,19 @@ CrashHandling.Errors.Title="Crash Log Upload Error"
+-CrashHandling.Labels.PrivacyNotice="You can also choose to automatically upload the most recent crash report to the OBSProject.<br /><br />Please read the <a href='https://obsproject.com/privacy-policy'>Privacy Policy</a> before uploading any files and pay special attention to the parts regarding file uploads."
+-CrashHandling.Checkbox.SendReport="I have read the privacy policy and consent to the upload."
+-CrashHandling.Buttons.LaunchSafe="Run in Safe Mode"
+-CrashHandling.Buttons.LaunchNormal="Run in Normal Mode"
+ CrashHandling.Errors.UploadJSONError="An error occurred while trying to upload the most recent crash log. Please try again later."
+ CrashHandling.Errors.Title="Crash Log Upload Error"
  
  # Plugin Manager Load Failure
  PluginFailure.Dialog.Title="Plugin Errors"
@@ -337,8 +337,6 @@ index 3046ec3..1985c46 100644
  # Safe Mode Restart Option
 -SafeMode.Restart="Do you want to restart OBS in Safe Mode (third-party plugins, scripting, and WebSockets disabled)?"
 -SafeMode.RestartNormal="Do you want to restart OBS in Normal Mode?"
-+SafeMode.Restart="Do you want to restart Floppa Studio in Safe Mode (third-party plugins, scripting, and WebSockets disabled)?"
-+SafeMode.RestartNormal="Do you want to restart Floppa Studio in Normal Mode?"
  
  ChromeOS.Title="Unsupported Platform"
  ChromeOS.Text="OBS appears to be running inside a ChromeOS container. This platform is unsupported."
@@ -349,7 +347,15 @@ index 3046ec3..1985c46 100644
  
  # warning when closing docks. it's frustrating that we actually need this.
  DockCloseWarning.Title="Closing Dockable Window"
-@@ -407,11 +407,11 @@ ConfirmStopRecord.Text="Are you sure you want to stop recording?"
+@@ -381,7 +373,6 @@ TransitionNameDlg.Text="Please enter the name of the transition"
+ TransitionNameDlg.Title="Transition Name"
+ 
+ # title bar strings
+-TitleBar.SafeMode="SAFE MODE"
+ TitleBar.PortableMode="Portable Mode"
+ TitleBar.Profile="Profile"
+ TitleBar.Scenes="Scenes"
+@@ -407,11 +398,11 @@ ConfirmStopRecord.Text="Are you sure you want to stop recording?"
  
  # confirm bandwidth test dialog box
  ConfirmBWTest.Title="Start Bandwidth Test?"
@@ -363,7 +369,7 @@ index 3046ec3..1985c46 100644
  
  # confirm delete dialog box
  ConfirmRemove.Title="Confirm Remove"
-@@ -470,7 +470,7 @@ Output.BroadcastStartFailed="Failed to start broadcast"
+@@ -470,7 +461,7 @@ Output.BroadcastStartFailed="Failed to start broadcast"
  Output.BroadcastStopFailed="Failed to stop broadcast"
  
  # Log Upload Dialog for Application and Crash Logs
@@ -372,7 +378,7 @@ index 3046ec3..1985c46 100644
  LogUploadDialog.Labels.PrivacyNotice="Please read the <a href='https://obsproject.com/privacy-policy'>Privacy Policy</a> and its section regarding file uploads before uploading any files."
  LogUploadDialog.Labels.Progress="Log upload in progress. Please wait..."
  LogUploadDialog.Labels.Description.AppLog="Your log file has been uploaded. You can now share the URL for debugging or support purposes."
-@@ -507,7 +507,7 @@ Remux.NoFilesAdded="No file is added to remux. Drop a folder containing one or m
+@@ -507,7 +498,7 @@ Remux.NoFilesAdded="No file is added to remux. Drop a folder containing one or m
  MissingFiles="Missing Files"
  MissingFiles.MissingFile="Missing File"
  MissingFiles.NewFile="New File"
@@ -381,7 +387,7 @@ index 3046ec3..1985c46 100644
  MissingFiles.Clear="<cleared>"
  MissingFiles.NumFound="Found %1 of %2"
  MissingFiles.Search="Search Directory..."
-@@ -519,7 +519,7 @@ MissingFiles.Replaced="Replaced"
+@@ -519,7 +510,7 @@ MissingFiles.Replaced="Replaced"
  MissingFiles.Cleared="Cleared"
  MissingFiles.Found="Found"
  MissingFiles.AutoSearch="Additional file matches found"
@@ -390,7 +396,7 @@ index 3046ec3..1985c46 100644
  MissingFiles.NoMissing.Title="Missing Files Check"
  MissingFiles.NoMissing.Text="No files appear to be missing."
  
-@@ -628,7 +628,7 @@ Basic.Main.RemigrateSceneCollection.Title="Update Scene Collection Resolution"
+@@ -628,7 +619,7 @@ Basic.Main.RemigrateSceneCollection.Title="Update Scene Collection Resolution"
  Basic.Main.RemigrateSceneCollection.Text="Do you want to update the scene collection resolution of \"%1\" to match the current profile's canvas resolution of %2x%3?"
  Basic.Main.RemigrateSceneCollection.CannotMigrate.Active="Cannot update scene collection resolution while outputs are active."
  Basic.Main.RemigrateSceneCollection.CannotMigrate.UnknownBaseResolution="Failed to update scene collection resolution. The original resolution is unknown."
@@ -399,7 +405,16 @@ index 3046ec3..1985c46 100644
  Basic.Main.RemigrateSceneCollection.CannotMigrate.BaseResolutionMatches="Reset not possible: Current resolution already the base resolution of scene collection."
  
  # add profile dialog
-@@ -931,9 +931,9 @@ Basic.Settings.General.UpdateChannelDisabled="(Disabled)"
+@@ -909,8 +900,6 @@ Basic.MainMenu.Help.Logs.ViewCurrentLog="&View Current Log"
+ Basic.MainMenu.Help.ReleaseNotes="Release Notes"
+ Basic.MainMenu.Help.CheckForUpdates="Check For Updates"
+ Basic.MainMenu.Help.Repair="Check File Integrity"
+-Basic.MainMenu.Help.RestartSafeMode="Restart in Safe Mode"
+-Basic.MainMenu.Help.RestartNormal="Restart in Normal Mode"
+ Basic.MainMenu.Help.CrashLogs="Crash &Reports"
+ Basic.MainMenu.Help.CrashLogs.ShowLogs="&Show Crash Reports"
+ Basic.MainMenu.Help.CrashLogs.UploadLastLog="Upload &Previous Crash Report"
+@@ -931,9 +920,9 @@ Basic.Settings.General.UpdateChannelDisabled="(Disabled)"
  Basic.Settings.General.UpdateChannelDefault="(Default)"
  Basic.Settings.General.EnableAutoUpdates="Automatically check for updates on startup"
  Basic.Settings.General.OpenStatsOnStartup="Open stats dialog on startup"
@@ -412,7 +427,7 @@ index 3046ec3..1985c46 100644
  Basic.Settings.General.WarnBeforeStartingStream="Show confirmation dialog when starting streams"
  Basic.Settings.General.WarnBeforeStoppingStream="Show confirmation dialog when stopping streams"
  Basic.Settings.General.WarnBeforeStoppingRecord="Show confirmation dialog when stopping recording"
-@@ -1233,8 +1233,8 @@ Basic.Settings.Video.ScaledResolution="Output (Scaled) Resolution"
+@@ -1233,8 +1222,8 @@ Basic.Settings.Video.ScaledResolution="Output (Scaled) Resolution"
  Basic.Settings.Video.DownscaleFilter="Downscale Filter"
  Basic.Settings.Video.DownscaleFilter.Unavailable="[Resolutions match, no downscaling required]"
  Basic.Settings.Video.FPS="FPS"
@@ -423,7 +438,7 @@ index 3046ec3..1985c46 100644
  Basic.Settings.Video.FPSFraction="Fractional FPS Value"
  Basic.Settings.Video.Numerator="Numerator"
  Basic.Settings.Video.Denominator="Denominator"
-@@ -1503,7 +1503,7 @@ BrowserSource.EnableHardwareAcceleration="Enable Browser Source Hardware Acceler
+@@ -1503,7 +1492,7 @@ BrowserSource.EnableHardwareAcceleration="Enable Browser Source Hardware Acceler
  
  # about dialog
  About="About"
@@ -432,7 +447,7 @@ index 3046ec3..1985c46 100644
  About.Donate="Make a Contribution"
  About.GetInvolved="Get Involved"
  About.Authors="Authors"
-@@ -1513,7 +1513,7 @@ About.Contribute="Support the OBS Project"
+@@ -1513,7 +1502,7 @@ About.Contribute="Support the OBS Project"
  
  # Drag-drop URL
  AddUrl.Title="Add Source via URL"
@@ -441,7 +456,7 @@ index 3046ec3..1985c46 100644
  AddUrl.Text.Url="URL: %1"
  
  # Dynamic output size
-@@ -1542,8 +1542,8 @@ XSplitBroadcaster="XSplit Broadcaster"
+@@ -1542,8 +1531,8 @@ XSplitBroadcaster="XSplit Broadcaster"
  
  # OBS restart
  Restart="Restart"
@@ -452,15 +467,17 @@ index 3046ec3..1985c46 100644
  
  # Context Bar
  ContextBar.NoSelectedSource="No source selected"
-@@ -1678,7 +1678,7 @@ MultitrackVideo.IncompatibleSettings.AudioChannelsMultiple="%1 requires multiple
+@@ -1678,9 +1667,8 @@ MultitrackVideo.IncompatibleSettings.AudioChannelsMultiple="%1 requires multiple
  # Plugin Manager window
  Basic.OpenPluginManager="Plugin Manager"
  PluginManager="Plugin Manager"
 -PluginManager.Restart="OBS Studio must be restarted to apply plugin changes"
 +PluginManager.Restart="Floppa Studio must be restarted to apply plugin changes"
  PluginManager.MissingPlugin="Missing Plugins"
- PluginManager.SafeMode="All plugins temporarily disabled by Safe Mode"
+-PluginManager.SafeMode="All plugins temporarily disabled by Safe Mode"
  PluginManager.Section.Discover="Browse"
+ PluginManager.Section.Manage="Installed"
+ PluginManager.Section.Updates="Updates"
 diff --git a/frontend/forms/AutoConfigFinishPage.ui b/frontend/forms/AutoConfigFinishPage.ui
 deleted file mode 100644
 index 63a505a..0000000
@@ -1634,7 +1651,7 @@ index aead7c0..50c1bd1 100644
  	obs_service_update(service, settings);
  }
 diff --git a/frontend/obs-main.cpp b/frontend/obs-main.cpp
-index 96248b4..43701c6 100644
+index 96248b4..6fdc0df 100644
 --- a/frontend/obs-main.cpp
 +++ b/frontend/obs-main.cpp
 @@ -56,9 +56,8 @@ static log_handler_t def_log_handler;
@@ -1666,7 +1683,7 @@ index 96248b4..43701c6 100644
  static QStringList arguments;
  
  string CurrentTimeString()
-@@ -700,14 +697,9 @@ static int run_program(fstream &logFile, int argc, char *argv[])
+@@ -700,14 +697,8 @@ static int run_program(fstream &logFile, int argc, char *argv[])
  		OBSErrorBox(nullptr, "%s", error);
  	}
  
@@ -1679,11 +1696,10 @@ index 96248b4..43701c6 100644
 -		} else {
 -			arguments.removeAll("--safe-mode");
 -		}
-+		arguments.removeAll("--safe-mode");
  	}
  
  	return ret;
-@@ -971,8 +963,6 @@ int main(int argc, char *argv[])
+@@ -971,8 +962,6 @@ int main(int argc, char *argv[])
  		} else if (arg_is(argv[i], "--verbose", nullptr)) {
  			log_verbose = true;
  
@@ -1692,7 +1708,7 @@ index 96248b4..43701c6 100644
  
  		} else if (arg_is(argv[i], "--only-bundled-plugins", nullptr)) {
  			disable_3p_plugins = true;
-@@ -1016,8 +1006,6 @@ int main(int argc, char *argv[])
+@@ -1016,8 +1005,6 @@ int main(int argc, char *argv[])
  		} else if (arg_is(argv[i], "--studio-mode", nullptr)) {
  			opt_studio_mode = true;
  
@@ -1701,7 +1717,7 @@ index 96248b4..43701c6 100644
  
  		} else if (arg_is(argv[i], "--disable-updater", nullptr)) {
  			opt_disable_updater = true;
-@@ -1045,7 +1033,6 @@ int main(int argc, char *argv[])
+@@ -1045,7 +1032,6 @@ int main(int argc, char *argv[])
  				"--portable, -p: Use portable mode.\n"
  #endif
  				"--multi, -m: Don't warn when launching multiple instances.\n\n"
@@ -1709,7 +1725,7 @@ index 96248b4..43701c6 100644
  				"--only-bundled-plugins: Only load included (first-party) plugins\n"
  				"--verbose: Make log more verbose.\n"
  				"--always-on-top: Start in 'always on top' mode.\n\n"
-@@ -1104,7 +1091,7 @@ int main(int argc, char *argv[])
+@@ -1104,7 +1090,7 @@ int main(int argc, char *argv[])
  	blog(LOG_INFO, "Number of memory leaks: %ld", bnum_allocs());
  	base_set_log_handler(nullptr, nullptr);
  
@@ -1718,6 +1734,25 @@ index 96248b4..43701c6 100644
  		auto executable = arguments.takeFirst();
  		QProcess::startDetached(executable, arguments);
  	}
+diff --git a/frontend/plugin-manager/InstalledPluginRow.cpp b/frontend/plugin-manager/InstalledPluginRow.cpp
+index e3c1060..0fa74c6 100644
+--- a/frontend/plugin-manager/InstalledPluginRow.cpp
++++ b/frontend/plugin-manager/InstalledPluginRow.cpp
+@@ -72,13 +72,7 @@ InstalledPluginRow::InstalledPluginRow(QWidget *parent, const PluginManagerWindo
+ 	this->addWidget(moduleText);
+ 
+ 	InfoChip *statusChip{nullptr};
+-	if (obs_frontend_is_safe_mode_enabled()) {
+-		idian::Utils::addClass(nameLabel, "text-muted");
+-
+-		statusChip = new InfoChip{QTStr("PluginManager.Status.Disabled"), moduleText};
+-		idian::Utils::addClass(statusChip, "bg-info");
+-		idian::Utils::addClass(statusChip, "text-muted");
+-	} else if (entry.category == PluginManagerWindow::Category::Error) {
++	if (entry.category == PluginManagerWindow::Category::Error) {
+ 		idian::Utils::addClass(nameLabel, "text-muted");
+ 
+ 		statusChip = new InfoChip{QTStr("PluginManager.Status.Error"), moduleText};
 diff --git a/frontend/plugin-manager/PluginManagerWindow.cpp b/frontend/plugin-manager/PluginManagerWindow.cpp
 index 15efbba..d212ab6 100644
 --- a/frontend/plugin-manager/PluginManagerWindow.cpp
