@@ -1,7 +1,7 @@
 # Claude instructions for floppa-studio
 
 Floppa Studio: Kian's lean streaming app, built from OBS Studio + Aitum Stream Suite (both GPL-2.0). Public repo.
-Read README.md first.
+Read README.md first. Plans and findings: docs/NATIVE.md (Rust native sources), docs/PERFORMANCE.md (Kian's setup).
 
 - **Never build our own game capture hook.** The package always carries the official signed hook files of the
   matching OBS release (build/build.ps1 checks hash + signature). Don't change plugins/win-capture.
