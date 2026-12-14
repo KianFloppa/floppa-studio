@@ -4,11 +4,16 @@ param([Parameter(Mandatory)] [string] $Vs, [Parameter(Mandatory)] [string] $Root
 $ErrorActionPreference = 'Stop'
 $VsWhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 
+# Our instance as the Visual Studio Installer knows it (null when it doesn't know the folder)
+function Get-Instance {
+    if (-not (Test-Path $VsWhere)) { return $null }
+    $All = & $VsWhere -all -prerelease -products * -format json | Out-String | ConvertFrom-Json
+    return $All | Where-Object { $_.installationPath -and ((Resolve-Path $_.installationPath -ErrorAction SilentlyContinue).Path -eq (Resolve-Path $Vs -ErrorAction SilentlyContinue).Path) } | Select-Object -First 1
+}
 function Test-Ready {
-    if (-not (Test-Path $VsWhere)) { return $false }
-    $Complete = & $VsWhere -all -products * -path $Vs -property isComplete
+    $I = Get-Instance
     $Atl = Get-ChildItem "$Vs\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h" -ErrorAction SilentlyContinue
-    return ($Complete -eq '1') -and [bool]$Atl
+    return [bool]$I -and ($I.isComplete -ne $false) -and [bool]$Atl
 }
 function Fail($Text) {
     Write-Host ''
@@ -28,7 +33,7 @@ $Busy = Get-Process -Name 'vs_installer', 'setup', 'vs_bootstrapper', 'vs_buildt
 if ($Busy) { Fail 'The Visual Studio Installer is still running from before. Close it (or restart the PC) and choose 1 again.' }
 
 $Setup = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\setup.exe'
-if ((Test-Path $Vs) -or ((Test-Path $VsWhere) -and (& $VsWhere -all -products * -path $Vs -property instanceId))) {
+if (Test-Path $Vs) {
     Write-Host '  Removing the half-finished install first (admin prompt)...'
     $Cmd = "/c (if exist `"$Setup`" `"$Setup`" uninstall --installPath `"$Vs`" --passive --norestart) & rmdir /s /q `"$Vs`""
     try { Start-Process cmd.exe -ArgumentList $Cmd -Verb RunAs -Wait -WindowStyle Hidden }
