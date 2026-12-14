@@ -14,6 +14,7 @@
   "inputOverlay": {
     "tag": "1.0.0",
     "repo": "KianFloppa/floppa-input-overlay",
-    "asset": "*windows-x64.zip"
+    "asset": "*windows-x64.zip",
+    "sha256": "f671e4c79734ea01f60835b2f3c8e20c9f65adaa03b10249dd2cf23448e0eeca"
   }
 }
