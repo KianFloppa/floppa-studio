@@ -269,14 +269,14 @@ index 4a1c2d5..5880777 100644
  }
  
 diff --git a/src/docks/output-dock.cpp b/src/docks/output-dock.cpp
-index 76337ad..8d0a787 100644
+index 76337ad..bb60058 100644
 --- a/src/docks/output-dock.cpp
 +++ b/src/docks/output-dock.cpp
-@@ -719,6 +719,20 @@ obs_data_array_t *OutputDock::GetOutputsArray()
+@@ -719,6 +719,23 @@ obs_data_array_t *OutputDock::GetOutputsArray()
  	return outputs2;
  }
  
-+bool OutputDock::SetOutputStreamTarget(const char *output_name, const char *server, const char *key)
++bool OutputDock::SetOutputStreamTarget(const char *output_name, const char *server, const char *key, bool start)
 +{
 +	auto on = QString::fromUtf8(output_name);
 +	for (auto it = outputWidgets.begin(); it != outputWidgets.end(); it++) {
@@ -284,6 +284,9 @@ index 76337ad..8d0a787 100644
 +			if (!(*it)->SetStreamTarget(server, key))
 +				return false;
 +			SaveSettings();
++			/* started remotely on purpose (e.g. Floppa StreamChat's Instagram Live button): no "are you sure" dialog */
++			if (start)
++				return (*it)->StartOutput([] {});
 +			return true;
 +		}
 +	}
@@ -294,27 +297,28 @@ index 76337ad..8d0a787 100644
  {
  	auto on = QString::fromUtf8(output_name);
 diff --git a/src/docks/output-dock.hpp b/src/docks/output-dock.hpp
-index 5653d48..69e2576 100644
+index 5653d48..a403c65 100644
 --- a/src/docks/output-dock.hpp
 +++ b/src/docks/output-dock.hpp
 @@ -72,6 +72,7 @@ public:
  	void LoadSettings();
  	void SaveSettings();
  	bool AddChapterToOutput(const char *output_name, const char *chapter_name);
-+	bool SetOutputStreamTarget(const char *output_name, const char *server, const char *key);
++	bool SetOutputStreamTarget(const char *output_name, const char *server, const char *key, bool start);
  
  public slots:
  	void UpdateMainStreamStatus(bool active);
 diff --git a/src/utils/obs-websocket.cpp b/src/utils/obs-websocket.cpp
-index 7bf7010..f86fe61 100644
+index 7bf7010..f4b2a3a 100644
 --- a/src/utils/obs-websocket.cpp
 +++ b/src/utils/obs-websocket.cpp
-@@ -205,6 +205,32 @@ void vendor_request_start_output(obs_data_t *request_data, obs_data_t *response_
+@@ -205,6 +205,37 @@ void vendor_request_start_output(obs_data_t *request_data, obs_data_t *response_
  	obs_data_set_bool(response_data, "success", false);
  }
  
 +/* Floppa Studio: set server and/or key of a stream output that isn't live, then start it with start_output.
-+ * Request: {"output": "<name>", "server": "rtmps://...", "key": "..."} (server or key may be left out). */
++ * Request: {"output": "<name>", "server": "rtmps://...", "key": "...", "start": true} (server or key may be left out;
++ * "start" starts the output right away, without the "are you sure" dialog). */
 +void vendor_request_set_output_target(obs_data_t *request_data, obs_data_t *response_data, void *)
 +{
 +	const char *output_name = obs_data_get_string(request_data, "output");
@@ -330,19 +334,23 @@ index 7bf7010..f86fe61 100644
 +	}
 +	const char *server = obs_data_get_string(request_data, "server");
 +	const char *key = obs_data_get_string(request_data, "key");
++	const bool start = obs_data_get_bool(request_data, "start");
 +	bool ok = false;
 +	QMetaObject::invokeMethod(
-+		output_dock, [&ok, output_name, server, key] { ok = output_dock->SetOutputStreamTarget(output_name, server, key); },
++		output_dock,
++		[&ok, output_name, server, key, start] {
++			ok = output_dock->SetOutputStreamTarget(output_name, server, key, start);
++		},
 +		Qt::BlockingQueuedConnection);
 +	if (!ok)
-+		obs_data_set_string(response_data, "error", "Output not found, not a stream output, or live right now");
++		obs_data_set_string(response_data, "error", "Output not found, not a stream output, live right now, or it could not start");
 +	obs_data_set_bool(response_data, "success", ok);
 +}
 +
  void vendor_request_stop_output(obs_data_t *request_data, obs_data_t *response_data, void *)
  {
  	const char *output_name = obs_data_get_string(request_data, "output");
-@@ -878,6 +904,7 @@ void load_obs_websocket()
+@@ -878,6 +909,7 @@ void load_obs_websocket()
  	obs_websocket_vendor_register_request(vendor, "get_outputs", vendor_request_get_outputs, nullptr);
  	obs_websocket_vendor_register_request(vendor, "start_output", vendor_request_start_output, nullptr);
  	obs_websocket_vendor_register_request(vendor, "stop_output", vendor_request_stop_output, nullptr);

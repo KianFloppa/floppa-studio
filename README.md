@@ -68,11 +68,12 @@ The vertical canvas of Aitum Stream Suite can stream to Instagram Live (720x1280
 Instagram gives a new key every time, so Floppa Studio adds a remote request to Aitum's obs-websocket vendor
 `aitum-stream-suite`:
 
-- `set_output_target` with `{"output": "<output name>", "server": "rtmps://...", "key": "..."}` sets the server and/or key
-  of a stream output that isn't live (and saves it in the profile),
-- then `start_output` with `{"output": "<output name>"}` starts it, `stop_output` stops it.
+- `set_output_target` with `{"output": "<output name>", "server": "rtmps://...", "key": "...", "start": true}` sets the
+  server and/or key of a stream output that isn't live (and saves it in the profile); with `"start": true` it starts the
+  output right away, without the "are you sure" dialog,
+- `stop_output` with `{"output": "<output name>"}` stops it.
 
-Floppa StreamChat or any obs-websocket client can use this, so pasting the new key once starts the Instagram output.
+Floppa StreamChat's Instagram Live page uses this: paste the URL and key from Live Producer, press Go live.
 End the live in Instagram first, then stop the output.
 
 ## How it is built
