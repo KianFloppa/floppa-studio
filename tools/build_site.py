@@ -202,7 +202,7 @@ DIFF = [
     ("Safe Mode", "after a crash and in the Help menu", "taken out"),
     ("Audio sample rate", "44.1 or 48 kHz", "always 48 kHz"),
     ("x264 low CPU usage preset", "in Simple output", "taken out"),
-    ("Updates", "OBS updater", "own updater: asks UPDATE NOW or SKIP VERSION at start, small update downloads"),
+    ("Updates", "OBS updater, update channels, Repair, What's New", "only Floppa Studio's updater: asks UPDATE NOW or SKIP VERSION at start, small update downloads"),
 ]
 KEPT = ["Game, window and display capture", "Cameras and capture cards that work with Windows", "Desktop and microphone audio, filters",
         "Images, text, browser sources and color sources", "AMD H.264, HEVC and AV1 encoders, and x264",
