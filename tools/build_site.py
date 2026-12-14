@@ -191,6 +191,10 @@ DIFF = [
     ("Program name, texts and icon", "OBS", "FloppaStudio.exe, Floppa Studio texts in English, own icon"),
     ("Compiler settings", "standard", "full inlining and whole-program optimization"),
     ("Aitum mode tabs and toolbar", "emoji icons, donate heart", "plain text, no emoji"),
+    ("Auto-Configuration Wizard", "first start, Tools menu, new profiles", "taken out; Floppa Studio comes with its own settings, 60 FPS"),
+    ("OpenGL renderer (fallback for old PCs)", "selectable", "taken out; always Direct3D 11"),
+    ("Ignore streaming service recommendations", "checkbox", "taken out; the platforms' limits are always followed"),
+    ("Updates", "OBS updater", "own updater: asks UPDATE NOW or SKIP VERSION at start, small update downloads"),
 ]
 KEPT = ["Game, window and display capture", "Cameras and capture cards that work with Windows", "Desktop and microphone audio, filters",
         "Images, text, browser sources and color sources", "AMD H.264, HEVC and AV1 encoders, and x264",

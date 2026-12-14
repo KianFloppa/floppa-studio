@@ -2,7 +2,7 @@
   {
     "version": "0.4.0",
     "date": "",
-    "notes": "FloppaStudio.exe in the main folder. Updates itself: every start checks first and asks UPDATE NOW or SKIP VERSION (on by default). No setup wizard on the first start, 60 FPS by default, no emoji in the ready-made scenes or dock titles, and the Vertical canvas starts docked instead of as a free window. Smaller download (English and German only, one scene template) and small updates that skip the unchanged browser engine."
+    "notes": "FloppaStudio.exe in the main folder. Updates itself: every start checks first and asks UPDATE NOW or SKIP VERSION (on by default). Setup wizard, OpenGL renderer and the 'ignore streaming service recommendations' option removed, 60 FPS by default, no emoji in the ready-made scenes or dock titles, and the Vertical canvas starts docked instead of as a free window. Smaller download (English and German only, one scene template) and small updates that skip the unchanged browser engine."
   },
   {
     "version": "0.3.0",
