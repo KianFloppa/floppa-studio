@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 color 0A
-set "VERSION=1.2"
+set "VERSION=1.3"
 set "SELF_URL=https://floppastudio.pages.dev/floppa_studio_build.bat"
 title Floppa Studio local build v%VERSION%
 
@@ -64,7 +64,14 @@ if errorlevel 1 (
   echo   Step 1/5: Visual Studio 2026 Build Tools ^(first time only, about 4 GB download^)
   echo   Windows asks for admin rights once. Installing into %VS%
   rem a half-finished install the Visual Studio Installer doesn't know about: start clean
-  if exist "%VS%" rmdir /s /q "%VS%"
+  rem the folder was written with admin rights, so it is deleted with admin rights too
+  if exist "%VS%" powershell -NoProfile -Command "Start-Process cmd.exe -ArgumentList '/c rmdir /s /q \"%VS%\"' -Verb RunAs -Wait -WindowStyle Hidden"
+  if exist "%VS%" (
+    echo   Could not delete the old half-finished install. Say yes to the admin prompt and choose 1 again.
+    goto failed
+  )
+  echo   The installer first shows "Getting the Visual Studio Installer ready". That can take a few minutes:
+  echo   do not close it, it closes by itself when everything is installed.
   powershell -NoProfile -Command "Invoke-WebRequest -UseBasicParsing 'https://aka.ms/vs/18/stable/vs_buildtools.exe' -OutFile '%ROOT%\vs_buildtools.exe'"
   if errorlevel 1 goto failed
   powershell -NoProfile -Command ^
@@ -144,6 +151,7 @@ if exist "%VS%" (
   )
 )
 rmdir /s /q "%ROOT%" 2>nul
+if exist "%ROOT%" powershell -NoProfile -Command "Start-Process cmd.exe -ArgumentList '/c rmdir /s /q \"%ROOT%\"' -Verb RunAs -Wait -WindowStyle Hidden"
 if exist "%ROOT%" (
   echo   Some files in %ROOT% are still in use. Close other windows and choose 2 again.
 ) else (
