@@ -1353,10 +1353,24 @@ index 39fb380..243b53b 100644
     <property name="text">
      <string>Basic.OpenPluginManager</string>
 diff --git a/frontend/forms/OBSBasicSettings.ui b/frontend/forms/OBSBasicSettings.ui
-index f0e191c..8a1ce51 100644
+index f0e191c..e95e144 100644
 --- a/frontend/forms/OBSBasicSettings.ui
 +++ b/frontend/forms/OBSBasicSettings.ui
-@@ -5972,17 +5972,6 @@
+@@ -2226,13 +2226,6 @@
+                    </property>
+                   </spacer>
+                  </item>
+-                 <item row="1" column="1">
+-                  <widget class="QCheckBox" name="bandwidthTestEnable">
+-                   <property name="text">
+-                    <string>Basic.Settings.Stream.BandwidthTestMode</string>
+-                   </property>
+-                  </widget>
+-                 </item>
+                  <item row="2" column="1">
+                   <widget class="QCheckBox" name="ignoreRecommended">
+                    <property name="text">
+@@ -5972,17 +5965,6 @@
                     </item>
                     <item row="0" column="1">
                      <widget class="QComboBox" name="sampleRate">
@@ -1374,7 +1388,7 @@ index f0e191c..8a1ce51 100644
                       <item>
                        <property name="text">
                         <string>48 kHz</string>
-@@ -6554,11 +6543,6 @@
+@@ -6554,11 +6536,6 @@
                  <string>Basic.Settings.Video.FPSInteger</string>
                 </property>
                </item>
@@ -1386,7 +1400,7 @@ index f0e191c..8a1ce51 100644
               </widget>
              </item>
              <item row="3" column="1">
-@@ -6586,56 +6570,16 @@
+@@ -6586,56 +6563,16 @@
                  <item alignment="Qt::AlignmentFlag::AlignTop">
                   <widget class="QComboBox" name="fpsCommon">
                    <property name="currentText">
@@ -1444,6 +1458,34 @@ index f0e191c..8a1ce51 100644
                    <item>
                     <property name="text">
                      <string notr="true">60</string>
+@@ -8875,7 +8812,6 @@
+   <tabstop>getStreamKeyButton</tabstop>
+   <tabstop>connectAccount2</tabstop>
+   <tabstop>disconnectAccount</tabstop>
+-  <tabstop>bandwidthTestEnable</tabstop>
+   <tabstop>useAuth</tabstop>
+   <tabstop>twitchAddonDropdown</tabstop>
+   <tabstop>authUsername</tabstop>
+diff --git a/frontend/oauth/OAuth.cpp b/frontend/oauth/OAuth.cpp
+index aead7c0..50c1bd1 100644
+--- a/frontend/oauth/OAuth.cpp
++++ b/frontend/oauth/OAuth.cpp
+@@ -211,13 +211,8 @@ void OAuthStreamKey::OnStreamConfig()
+ 
+ 	OBSDataAutoRelease settings = obs_service_get_settings(service);
+ 
+-	bool bwtest = obs_data_get_bool(settings, "bwtest");
+-
+-	if (bwtest && strcmp(this->service(), "Twitch") == 0) {
+-		obs_data_set_string(settings, "key", (key_ + "?bandwidthtest=true").c_str());
+-	} else {
+-		obs_data_set_string(settings, "key", key_.c_str());
+-	}
++	/* Floppa Studio: bandwidth test mode removed */
++	obs_data_set_string(settings, "key", key_.c_str());
+ 
+ 	obs_service_update(service, settings);
+ }
 diff --git a/frontend/obs-main.cpp b/frontend/obs-main.cpp
 index 96248b4..c7e6f54 100644
 --- a/frontend/obs-main.cpp
@@ -1478,7 +1520,7 @@ index 96248b4..c7e6f54 100644
  		} else if (arg_is(argv[i], "--disable-updater", nullptr)) {
  			opt_disable_updater = true;
 diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
-index 765bb29..418b05a 100644
+index 765bb29..913d8b2 100644
 --- a/frontend/settings/OBSBasicSettings.cpp
 +++ b/frontend/settings/OBSBasicSettings.cpp
 @@ -53,7 +53,6 @@ using namespace std;
@@ -1489,7 +1531,15 @@ index 765bb29..418b05a 100644
  extern bool cef_js_avail;
  
  static inline bool ResTooHigh(uint32_t cx, uint32_t cy)
-@@ -601,8 +600,11 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+@@ -403,7 +402,6 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+ 	HookWidget(ui->customServer,         EDIT_CHANGED,   STREAM1_CHANGED);
+ 	HookWidget(ui->serviceCustomServer,  EDIT_CHANGED,   STREAM1_CHANGED);
+ 	HookWidget(ui->key,                  EDIT_CHANGED,   STREAM1_CHANGED);
+-	HookWidget(ui->bandwidthTestEnable,  CHECK_CHANGED,  STREAM1_CHANGED);
+ 	HookWidget(ui->twitchAddonDropdown,  COMBO_CHANGED,  STREAM1_CHANGED);
+ 	HookWidget(ui->useAuth,              CHECK_CHANGED,  STREAM1_CHANGED);
+ 	HookWidget(ui->authUsername,         EDIT_CHANGED,   STREAM1_CHANGED);
+@@ -601,8 +599,11 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
  	ui->enableAutoUpdates = nullptr;
  #else
  	// Hide update section if disabled
@@ -1502,7 +1552,7 @@ index 765bb29..418b05a 100644
  	}
  #endif
  
-@@ -615,6 +617,15 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+@@ -615,6 +616,15 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
  	}
  
  #ifdef _WIN32
@@ -1518,7 +1568,7 @@ index 765bb29..418b05a 100644
  	if (!SetDisplayAffinitySupported()) {
  		delete ui->hideOBSFromCapture;
  		ui->hideOBSFromCapture = nullptr;
-@@ -809,8 +820,6 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+@@ -809,8 +819,6 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
  	};
  
  	addScaleFilter("Basic.Settings.Output.Adv.Rescale.Disabled", OBS_SCALE_DISABLE);
@@ -1527,7 +1577,7 @@ index 765bb29..418b05a 100644
  	addScaleFilter("Basic.Settings.Video.DownscaleFilter.Bicubic", OBS_SCALE_BICUBIC);
  	addScaleFilter("Basic.Settings.Video.DownscaleFilter.Lanczos", OBS_SCALE_LANCZOS);
  
-@@ -1430,14 +1439,10 @@ void OBSBasicSettings::LoadGeneralSettings()
+@@ -1430,14 +1438,10 @@ void OBSBasicSettings::LoadGeneralSettings()
  
  void OBSBasicSettings::LoadRendererList()
  {
@@ -1545,7 +1595,7 @@ index 765bb29..418b05a 100644
  	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
  	ui->renderer->addItem(QTStr("Basic.Settings.Video.Renderer.Experimental").arg("Metal"), QString("Metal"));
  #endif
-@@ -1598,21 +1603,10 @@ void OBSBasicSettings::LoadDownscaleFilters()
+@@ -1598,21 +1602,10 @@ void OBSBasicSettings::LoadDownscaleFilters()
  					     downscaleFilter);
  	} else {
  		ui->downscaleFilter->setEnabled(true);
@@ -1570,7 +1620,7 @@ index 765bb29..418b05a 100644
  	}
  }
  
-@@ -1670,9 +1664,10 @@ static inline void LoadFPSCommon(OBSBasic *main, Ui::OBSBasicSettings *ui)
+@@ -1670,9 +1663,10 @@ static inline void LoadFPSCommon(OBSBasic *main, Ui::OBSBasicSettings *ui)
  {
  	const char *val = config_get_string(main->Config(), "Video", "FPSCommon");
  
@@ -1582,7 +1632,7 @@ index 765bb29..418b05a 100644
  	}
  	ui->fpsCommon->setCurrentIndex(idx);
  }
-@@ -1699,7 +1694,7 @@ void OBSBasicSettings::LoadFPSData()
+@@ -1699,7 +1693,7 @@ void OBSBasicSettings::LoadFPSData()
  	LoadFPSFraction(main, ui.get());
  
  	uint32_t fpsType = config_get_uint(main->Config(), "Video", "FPSType");
@@ -1591,7 +1641,7 @@ index 765bb29..418b05a 100644
  		fpsType = 0;
  	}
  
-@@ -1874,6 +1869,8 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
+@@ -1874,6 +1868,8 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
  {
  	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RescaleRes");
  	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RescaleFilter");
@@ -1600,7 +1650,7 @@ index 765bb29..418b05a 100644
  	int trackIndex = config_get_int(main->Config(), "AdvOut", "TrackIndex");
  	int audioMixes = config_get_int(main->Config(), "AdvOut", "StreamMultiTrackAudioMixes");
  	ui->advOutRescale->setEnabled(rescaleFilter != OBS_SCALE_DISABLE);
-@@ -1991,6 +1988,8 @@ void OBSBasicSettings::LoadAdvOutputRecordingSettings()
+@@ -1991,6 +1987,8 @@ void OBSBasicSettings::LoadAdvOutputRecordingSettings()
  	bool noSpace = config_get_bool(main->Config(), "AdvOut", "RecFileNameWithoutSpace");
  	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RecRescaleRes");
  	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RecRescaleFilter");
@@ -1609,7 +1659,7 @@ index 765bb29..418b05a 100644
  	const char *muxCustom = config_get_string(main->Config(), "AdvOut", "RecMuxerCustom");
  	int tracks = config_get_int(main->Config(), "AdvOut", "RecTracks");
  	int flvTrack = config_get_int(main->Config(), "AdvOut", "FLVTrack");
-@@ -2506,17 +2505,11 @@ void OBSBasicSettings::LoadAudioSettings()
+@@ -2506,17 +2504,11 @@ void OBSBasicSettings::LoadAudioSettings()
  
  	loading = true;
  
@@ -1632,7 +1682,7 @@ index 765bb29..418b05a 100644
  
  	if (strcmp(speakers, "Mono") == 0) {
  		ui->channelSetup->setCurrentIndex(0);
-@@ -3264,7 +3257,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
+@@ -3264,7 +3256,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
  {
  	QString lastMonitoringDevice = config_get_string(main->Config(), "Audio", "MonitoringDeviceId");
  
@@ -1641,7 +1691,7 @@ index 765bb29..418b05a 100644
  	if (WidgetChanged(ui->renderer)) {
  		config_set_string(App()->GetAppConfig(), "Video", "Renderer",
  				  QT_TO_UTF8(ui->renderer->currentData().toString()));
-@@ -3637,14 +3630,8 @@ void OBSBasicSettings::SaveAudioSettings()
+@@ -3637,14 +3629,8 @@ void OBSBasicSettings::SaveAudioSettings()
  		break;
  	}
  
@@ -1658,7 +1708,7 @@ index 765bb29..418b05a 100644
  
  	if (WidgetChanged(ui->channelSetup)) {
  		config_set_string(main->Config(), "Audio", "ChannelSetup", channelSetup);
-@@ -4904,7 +4891,6 @@ void OBSBasicSettings::FillSimpleRecordingValues()
+@@ -4904,7 +4890,6 @@ void OBSBasicSettings::FillSimpleRecordingValues()
  	ADD_QUALITY("Lossless");
  
  	ui->simpleOutRecEncoder->addItem(ENCODER_STR("Software"), QString(SIMPLE_ENCODER_X264));
@@ -1666,7 +1716,7 @@ index 765bb29..418b05a 100644
  	if (EncoderAvailable("obs_qsv11")) {
  		ui->simpleOutRecEncoder->addItem(ENCODER_STR("Hardware.QSV.H264"), QString(SIMPLE_ENCODER_QSV));
  	}
-@@ -5419,7 +5405,7 @@ void OBSBasicSettings::SimpleRecordingEncoderChanged()
+@@ -5419,7 +5404,7 @@ void OBSBasicSettings::SimpleRecordingEncoderChanged()
  	} else if (qual != "Stream") {
  		QString enc = ui->simpleOutRecEncoder->currentData().toString();
  		QString streamEnc = ui->simpleOutStrEncoder->currentData().toString();
@@ -1676,10 +1726,14 @@ index 765bb29..418b05a 100644
  		if (streamEnc == SIMPLE_ENCODER_X264 && x264RecEnc) {
  			if (!warning.isEmpty()) {
 diff --git a/frontend/settings/OBSBasicSettings_Stream.cpp b/frontend/settings/OBSBasicSettings_Stream.cpp
-index 1307e26..eb2623c 100644
+index 1307e26..fcb6ab6 100644
 --- a/frontend/settings/OBSBasicSettings_Stream.cpp
 +++ b/frontend/settings/OBSBasicSettings_Stream.cpp
-@@ -55,6 +55,7 @@ void OBSBasicSettings::InitStreamPage()
+@@ -51,10 +51,10 @@ void OBSBasicSettings::InitStreamPage()
+ {
+ 	ui->connectAccount2->setVisible(false);
+ 	ui->disconnectAccount->setVisible(false);
+-	ui->bandwidthTestEnable->setVisible(false);
  
  	ui->twitchAddonDropdown->setVisible(false);
  	ui->twitchAddonLabel->setVisible(false);
@@ -1687,7 +1741,7 @@ index 1307e26..eb2623c 100644
  
  	ui->connectedAccountLabel->setVisible(false);
  	ui->connectedAccountText->setVisible(false);
-@@ -94,7 +95,8 @@ void OBSBasicSettings::InitStreamPage()
+@@ -94,7 +94,8 @@ void OBSBasicSettings::InitStreamPage()
  
  void OBSBasicSettings::LoadStream1Settings()
  {
@@ -1697,31 +1751,68 @@ index 1307e26..eb2623c 100644
  	int whipSimulcastTotalLayers = config_get_int(main->Config(), "Stream1", "WHIPSimulcastTotalLayers");
  
  	obs_service_t *service_obj = main->GetService();
-@@ -640,6 +642,7 @@ void OBSBasicSettings::ServiceChanged(bool resetFields)
- 	ui->bandwidthTestEnable->setVisible(false);
+@@ -140,9 +141,6 @@ void OBSBasicSettings::LoadStream1Settings()
+ 		ui->service->setCurrentIndex(idx);
+ 		lastServiceIdx = idx;
+ 
+-		bool bw_test = obs_data_get_bool(settings, "bwtest");
+-		ui->bandwidthTestEnable->setChecked(bw_test);
+-
+ 		idx = config_get_int(main->Config(), "Twitch", "AddonChoice");
+ 		ui->twitchAddonDropdown->setCurrentIndex(idx);
+ 	}
+@@ -311,10 +309,8 @@ void OBSBasicSettings::SaveStream1Settings()
+ 			forceAuthReload = true;
+ 		}
+ 
+-		obs_data_set_bool(settings, "bwtest", ui->bandwidthTestEnable->isChecked());
+-	} else {
+-		obs_data_set_bool(settings, "bwtest", false);
+ 	}
++	obs_data_set_bool(settings, "bwtest", false);
+ 
+ 	if (whip) {
+ 		obs_data_set_string(settings, "service", "WHIP");
+@@ -637,9 +633,9 @@ void OBSBasicSettings::ServiceChanged(bool resetFields)
+ 	bool whip = IsWHIP();
+ 
+ 	ui->disconnectAccount->setVisible(false);
+-	ui->bandwidthTestEnable->setVisible(false);
  	ui->twitchAddonDropdown->setVisible(false);
  	ui->twitchAddonLabel->setVisible(false);
 +	ui->serviceAdvancedOptionsGroupBox->setVisible(false);
  
  	if (resetFields || lastService != service.c_str()) {
  		reset_service_ui_fields(ui.get(), service, loading);
-@@ -830,6 +833,7 @@ void OBSBasicSettings::OnOAuthStreamKeyConnected()
- 			ui->bandwidthTestEnable->setVisible(true);
+@@ -827,11 +823,9 @@ void OBSBasicSettings::OnOAuthStreamKeyConnected()
+ 		ui->connectedAccountText->setVisible(false);
+ 
+ 		if (strcmp(a->service(), "Twitch") == 0) {
+-			ui->bandwidthTestEnable->setVisible(true);
  			ui->twitchAddonLabel->setVisible(true);
  			ui->twitchAddonDropdown->setVisible(true);
+-		} else {
+-			ui->bandwidthTestEnable->setChecked(false);
 +			ui->serviceAdvancedOptionsGroupBox->setVisible(true);
- 		} else {
- 			ui->bandwidthTestEnable->setChecked(false);
  		}
-@@ -917,6 +921,7 @@ void OBSBasicSettings::on_disconnectAccount_clicked()
- 	ui->bandwidthTestEnable->setVisible(false);
+ #ifdef YOUTUBE_ENABLED
+ 		if (IsYouTubeService(a->service())) {
+@@ -910,13 +904,11 @@ void OBSBasicSettings::on_disconnectAccount_clicked()
+ 	OAuth::DeleteCookies(service);
+ #endif
+ 
+-	ui->bandwidthTestEnable->setChecked(false);
+-
+ 	reset_service_ui_fields(ui.get(), service, loading);
+ 
+-	ui->bandwidthTestEnable->setVisible(false);
  	ui->twitchAddonDropdown->setVisible(false);
  	ui->twitchAddonLabel->setVisible(false);
 +	ui->serviceAdvancedOptionsGroupBox->setVisible(false);
  	ui->key->setText("");
  
  	ui->connectedAccountLabel->setVisible(false);
-@@ -1049,7 +1054,7 @@ OBSService OBSBasicSettings::GetStream1Service()
+@@ -1049,7 +1041,7 @@ OBSService OBSBasicSettings::GetStream1Service()
  void OBSBasicSettings::UpdateServiceRecommendations()
  {
  	bool customServer = IsCustomService();
@@ -1730,7 +1821,7 @@ index 1307e26..eb2623c 100644
  	ui->enforceSettingsLabel->setVisible(!customServer);
  
  	OBSService service = GetStream1Service();
-@@ -1288,7 +1293,7 @@ bool OBSBasicSettings::UpdateResFPSLimits()
+@@ -1288,7 +1280,7 @@ bool OBSBasicSettings::UpdateResFPSLimits()
  	if (!valid) {
  		/* if the user was already on facebook with an incompatible
  		 * resolution, assume it's an upgrade */
@@ -2369,6 +2460,37 @@ index 14229d5..d5c07bc 100644
  
  			popup.addMenu(CreateVisibilityTransitionMenu(true));
  			popup.addMenu(CreateVisibilityTransitionMenu(false));
+diff --git a/frontend/widgets/OBSBasic_Streaming.cpp b/frontend/widgets/OBSBasic_Streaming.cpp
+index bd6deb5..c02baf2 100644
+--- a/frontend/widgets/OBSBasic_Streaming.cpp
++++ b/frontend/widgets/OBSBasic_Streaming.cpp
+@@ -438,25 +438,14 @@ void OBSBasic::StreamActionTriggered()
+ 
+ 		bool confirm = config_get_bool(App()->GetUserConfig(), "BasicWindow", "WarnBeforeStartingStream");
+ 
+-		bool bwtest = false;
+-
+ 		if (this->auth) {
+-			OBSDataAutoRelease settings = obs_service_get_settings(service);
+-			bwtest = obs_data_get_bool(settings, "bwtest");
+ 			// Disable confirmation if this is going to open broadcast setup
+ 			if (auth && auth->broadcastFlow() && !broadcastReady && !broadcastActive) {
+ 				confirm = false;
+ 			}
+ 		}
+ 
+-		if (bwtest && isVisible()) {
+-			QMessageBox::StandardButton button = OBSMessageBox::question(this, QTStr("ConfirmBWTest.Title"),
+-										     QTStr("ConfirmBWTest.Text"));
+-
+-			if (button == QMessageBox::No) {
+-				return;
+-			}
+-		} else if (confirm && isVisible()) {
++		if (confirm && isVisible()) {
+ 			QMessageBox::StandardButton button =
+ 				OBSMessageBox::question(this, QTStr("ConfirmStart.Title"), QTStr("ConfirmStart.Text"),
+ 							QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
 diff --git a/frontend/widgets/OBSBasic_SysTray.cpp b/frontend/widgets/OBSBasic_SysTray.cpp
 index d2a2c3a..a7af5c0 100644
 --- a/frontend/widgets/OBSBasic_SysTray.cpp
