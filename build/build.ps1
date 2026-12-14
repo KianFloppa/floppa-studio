@@ -57,6 +57,13 @@ foreach ($p in Get-ChildItem "$Root/patches/aitum/*.patch" | Sort-Object Name) {
 }
 EndStep
 
+Step 'Floppa Studio name and icons'
+# The OBS logo is the OBS Project's trademark: the app, window, tray and About icons become the Floppa Studio icon.
+Copy-Item "$Root/assets/icon.ico" (Join-Path $Obs 'frontend/cmake/windows/obs-studio.ico') -Force
+Copy-Item "$Root/assets/icon256.png" (Join-Path $Obs 'frontend/forms/images/obs.png') -Force
+Copy-Item "$Root/assets/icon-paused256.png" (Join-Path $Obs 'frontend/forms/images/obs_paused.png') -Force
+EndStep
+
 # --- 2. Build ----------------------------------------------------------------------------------------------------
 # Parts switched off: they can't work on this PC (no AJA/DeckLink cards, no NVIDIA or Intel encoder, CoreAudio is a
 # Mac encoder) or aren't used (VLC source, VST, WebRTC/WHIP output, Lua/Python scripting, virtual camera,

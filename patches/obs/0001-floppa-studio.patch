@@ -26,6 +26,30 @@ index 72f1bd1..510e3be 100644
  
  		safe_mode = launchAction.useSafeMode;
  
+diff --git a/frontend/cmake/windows/obs.rc.in b/frontend/cmake/windows/obs.rc.in
+index 6115c4e..7adc82b 100644
+--- a/frontend/cmake/windows/obs.rc.in
++++ b/frontend/cmake/windows/obs.rc.in
+@@ -7,14 +7,14 @@ BEGIN
+   BEGIN
+     BLOCK "040904B0"
+     BEGIN
+-      VALUE "CompanyName", "OBS"
+-      VALUE "FileDescription", "OBS Studio"
++      VALUE "CompanyName", "KianFloppa"
++      VALUE "FileDescription", "Floppa Studio"
+       VALUE "FileVersion", "${OBS_VERSION_CANONICAL}"
+       VALUE "InternalName", "obs"
+       VALUE "OriginalFilename", "obs"
+-      VALUE "ProductName", "OBS Studio"
+-      VALUE "ProductVersion", "${OBS_VERSION_CANONICAL}"
+-      VALUE "Comments", "Free and open source software for video recording and live streaming"
++      VALUE "ProductName", "Floppa Studio"
++      VALUE "ProductVersion", "${FLOPPA_STUDIO_VERSION}"
++      VALUE "Comments", "Built from OBS Studio ${OBS_VERSION_CANONICAL} (GPL-2.0). Not made by the OBS Project."
+       VALUE "LegalCopyright", "${OBS_LEGAL_COPYRIGHT}"
+     END
+   END
 diff --git a/frontend/obs-main.cpp b/frontend/obs-main.cpp
 index 96248b4..23c282c 100644
 --- a/frontend/obs-main.cpp
