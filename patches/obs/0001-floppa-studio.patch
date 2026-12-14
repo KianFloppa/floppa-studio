@@ -1005,7 +1005,7 @@ index 248fb30..6830f58 100644
  Basic.Settings.General.WarnBeforeStoppingStream="Show confirmation dialogue when stopping streams"
  Basic.Settings.General.WarnBeforeStoppingRecord="Show confirmation dialogue when stopping recording"
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..89162f2 100644
+index 3046ec3..ec3f7b9 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
 @@ -127,35 +127,27 @@ PluginsFailedToLoad.Title="Plugin Load Error"
@@ -1070,16 +1070,25 @@ index 3046ec3..89162f2 100644
  
  # confirm delete dialog box
  ConfirmRemove.Title="Confirm Remove"
-@@ -470,7 +461,7 @@ Output.BroadcastStartFailed="Failed to start broadcast"
+@@ -470,17 +461,6 @@ Output.BroadcastStartFailed="Failed to start broadcast"
  Output.BroadcastStopFailed="Failed to stop broadcast"
  
  # Log Upload Dialog for Application and Crash Logs
 -LogUploadDialog.Title="OBS Studio Log File Upload"
-+LogUploadDialog.Title="Floppa Studio Log File Upload"
- LogUploadDialog.Labels.PrivacyNotice="Please read the <a href='https://obsproject.com/privacy-policy'>Privacy Policy</a> and its section regarding file uploads before uploading any files."
- LogUploadDialog.Labels.Progress="Log upload in progress. Please wait..."
- LogUploadDialog.Labels.Description.AppLog="Your log file has been uploaded. You can now share the URL for debugging or support purposes."
-@@ -507,7 +498,7 @@ Remux.NoFilesAdded="No file is added to remux. Drop a folder containing one or m
+-LogUploadDialog.Labels.PrivacyNotice="Please read the <a href='https://obsproject.com/privacy-policy'>Privacy Policy</a> and its section regarding file uploads before uploading any files."
+-LogUploadDialog.Labels.Progress="Log upload in progress. Please wait..."
+-LogUploadDialog.Labels.Description.AppLog="Your log file has been uploaded. You can now share the URL for debugging or support purposes."
+-LogUploadDialog.Labels.Description.CrashLog="Your crash report has been uploaded. You can now share the URL for debugging purposes."
+-LogUploadDialog.Buttons.ConfirmUpload="Upload"
+-LogUploadDialog.Buttons.CopyURL="Copy Log URL"
+-LogUploadDialog.Buttons.AnalyzeURL="Analyze Log File"
+-LogUploadDialog.Buttons.RetryButton="Retry"
+-LogUploadDialog.Errors.Template="An error occurred while trying to upload the file:\n\n%1"
+-LogUploadDialog.Errors.NoLogFile="No file to upload found or file was empty."
+ 
+ # remux dialog
+ Remux.SourceFile="OBS Recording"
+@@ -507,7 +487,7 @@ Remux.NoFilesAdded="No file is added to remux. Drop a folder containing one or m
  MissingFiles="Missing Files"
  MissingFiles.MissingFile="Missing File"
  MissingFiles.NewFile="New File"
@@ -1088,7 +1097,7 @@ index 3046ec3..89162f2 100644
  MissingFiles.Clear="<cleared>"
  MissingFiles.NumFound="Found %1 of %2"
  MissingFiles.Search="Search Directory..."
-@@ -519,7 +510,7 @@ MissingFiles.Replaced="Replaced"
+@@ -519,7 +499,7 @@ MissingFiles.Replaced="Replaced"
  MissingFiles.Cleared="Cleared"
  MissingFiles.Found="Found"
  MissingFiles.AutoSearch="Additional file matches found"
@@ -1097,7 +1106,7 @@ index 3046ec3..89162f2 100644
  MissingFiles.NoMissing.Title="Missing Files Check"
  MissingFiles.NoMissing.Text="No files appear to be missing."
  
-@@ -628,7 +619,7 @@ Basic.Main.RemigrateSceneCollection.Title="Update Scene Collection Resolution"
+@@ -628,7 +608,7 @@ Basic.Main.RemigrateSceneCollection.Title="Update Scene Collection Resolution"
  Basic.Main.RemigrateSceneCollection.Text="Do you want to update the scene collection resolution of \"%1\" to match the current profile's canvas resolution of %2x%3?"
  Basic.Main.RemigrateSceneCollection.CannotMigrate.Active="Cannot update scene collection resolution while outputs are active."
  Basic.Main.RemigrateSceneCollection.CannotMigrate.UnknownBaseResolution="Failed to update scene collection resolution. The original resolution is unknown."
@@ -1106,7 +1115,7 @@ index 3046ec3..89162f2 100644
  Basic.Main.RemigrateSceneCollection.CannotMigrate.BaseResolutionMatches="Reset not possible: Current resolution already the base resolution of scene collection."
  
  # add profile dialog
-@@ -909,8 +900,6 @@ Basic.MainMenu.Help.Logs.ViewCurrentLog="&View Current Log"
+@@ -909,8 +889,6 @@ Basic.MainMenu.Help.Logs.ViewCurrentLog="&View Current Log"
  Basic.MainMenu.Help.ReleaseNotes="Release Notes"
  Basic.MainMenu.Help.CheckForUpdates="Check For Updates"
  Basic.MainMenu.Help.Repair="Check File Integrity"
@@ -1115,7 +1124,7 @@ index 3046ec3..89162f2 100644
  Basic.MainMenu.Help.CrashLogs="Crash &Reports"
  Basic.MainMenu.Help.CrashLogs.ShowLogs="&Show Crash Reports"
  Basic.MainMenu.Help.CrashLogs.UploadLastLog="Upload &Previous Crash Report"
-@@ -931,9 +920,9 @@ Basic.Settings.General.UpdateChannelDisabled="(Disabled)"
+@@ -931,9 +909,9 @@ Basic.Settings.General.UpdateChannelDisabled="(Disabled)"
  Basic.Settings.General.UpdateChannelDefault="(Default)"
  Basic.Settings.General.EnableAutoUpdates="Automatically check for updates on startup"
  Basic.Settings.General.OpenStatsOnStartup="Open stats dialog on startup"
@@ -1128,7 +1137,7 @@ index 3046ec3..89162f2 100644
  Basic.Settings.General.WarnBeforeStartingStream="Show confirmation dialog when starting streams"
  Basic.Settings.General.WarnBeforeStoppingStream="Show confirmation dialog when stopping streams"
  Basic.Settings.General.WarnBeforeStoppingRecord="Show confirmation dialog when stopping recording"
-@@ -1233,8 +1222,8 @@ Basic.Settings.Video.ScaledResolution="Output (Scaled) Resolution"
+@@ -1233,8 +1211,8 @@ Basic.Settings.Video.ScaledResolution="Output (Scaled) Resolution"
  Basic.Settings.Video.DownscaleFilter="Downscale Filter"
  Basic.Settings.Video.DownscaleFilter.Unavailable="[Resolutions match, no downscaling required]"
  Basic.Settings.Video.FPS="FPS"
@@ -1139,16 +1148,20 @@ index 3046ec3..89162f2 100644
  Basic.Settings.Video.FPSFraction="Fractional FPS Value"
  Basic.Settings.Video.Numerator="Numerator"
  Basic.Settings.Video.Denominator="Denominator"
-@@ -1503,7 +1492,7 @@ BrowserSource.EnableHardwareAcceleration="Enable Browser Source Hardware Acceler
+@@ -1503,9 +1481,9 @@ BrowserSource.EnableHardwareAcceleration="Enable Browser Source Hardware Acceler
  
  # about dialog
  About="About"
 -About.Info="OBS Studio is a free and open source video recording and live streaming software."
+-About.Donate="Make a Contribution"
+-About.GetInvolved="Get Involved"
 +About.Info="Floppa Studio is a free and open source app for recording and live streaming, built from OBS Studio by the OBS Project and its contributors. It is not made by or connected with the OBS Project."
- About.Donate="Make a Contribution"
- About.GetInvolved="Get Involved"
++About.Donate="Support Floppa Studio (Patreon)"
++About.GetInvolved="Source code"
  About.Authors="Authors"
-@@ -1513,7 +1502,7 @@ About.Contribute="Support the OBS Project"
+ About.License="License"
+ About.Error="Error! File could not be read.\n\nGo to: %1"
+@@ -1513,7 +1491,7 @@ About.Contribute="Support the OBS Project"
  
  # Drag-drop URL
  AddUrl.Title="Add Source via URL"
@@ -1157,7 +1170,7 @@ index 3046ec3..89162f2 100644
  AddUrl.Text.Url="URL: %1"
  
  # Dynamic output size
-@@ -1542,8 +1531,8 @@ XSplitBroadcaster="XSplit Broadcaster"
+@@ -1542,8 +1520,8 @@ XSplitBroadcaster="XSplit Broadcaster"
  
  # OBS restart
  Restart="Restart"
@@ -1168,7 +1181,7 @@ index 3046ec3..89162f2 100644
  
  # Context Bar
  ContextBar.NoSelectedSource="No source selected"
-@@ -1678,9 +1667,8 @@ MultitrackVideo.IncompatibleSettings.AudioChannelsMultiple="%1 requires multiple
+@@ -1678,9 +1656,8 @@ MultitrackVideo.IncompatibleSettings.AudioChannelsMultiple="%1 requires multiple
  # Plugin Manager window
  Basic.OpenPluginManager="Plugin Manager"
  PluginManager="Plugin Manager"
@@ -1394,9 +1407,25 @@ index 678e54e..0000000
 -};
 -} // namespace OBS
 diff --git a/frontend/dialogs/OBSAbout.cpp b/frontend/dialogs/OBSAbout.cpp
-index 9660008..33e550f 100644
+index 9660008..cc03ff8 100644
 --- a/frontend/dialogs/OBSAbout.cpp
 +++ b/frontend/dialogs/OBSAbout.cpp
+@@ -36,13 +36,13 @@ OBSAbout::OBSAbout(QWidget *parent) : QDialog(parent), ui(new Ui::OBSAbout)
+ 	if (steam) {
+ 		delete ui->donate;
+ 	} else {
+-		ui->donate->setText("&nbsp;&nbsp;<a href='https://obsproject.com/contribute'>" + QTStr("About.Donate") +
++		ui->donate->setText("&nbsp;&nbsp;<a href='https://www.patreon.com/c/kianfloppa'>" + QTStr("About.Donate") +
+ 				    "</a>");
+ 		ui->donate->setTextInteractionFlags(Qt::TextBrowserInteraction);
+ 		ui->donate->setOpenExternalLinks(true);
+ 	}
+ 
+-	ui->getInvolved->setText("&nbsp;&nbsp;<a href='https://obsproject.com/developer-contributing'>" +
++	ui->getInvolved->setText("&nbsp;&nbsp;<a href='https://github.com/KianFloppa/floppa-studio'>" +
+ 				 QTStr("About.GetInvolved") + "</a>");
+ 	ui->getInvolved->setTextInteractionFlags(Qt::TextBrowserInteraction);
+ 	ui->getInvolved->setOpenExternalLinks(true);
 @@ -64,64 +64,20 @@ OBSAbout::OBSAbout(QWidget *parent) : QDialog(parent), ui(new Ui::OBSAbout)
  
  	QPointer<OBSAbout> about(this);
@@ -3354,7 +3383,7 @@ index aead7c0..50c1bd1 100644
  	obs_service_update(service, settings);
  }
 diff --git a/frontend/obs-main.cpp b/frontend/obs-main.cpp
-index 96248b4..68c308d 100644
+index 96248b4..0c983cb 100644
 --- a/frontend/obs-main.cpp
 +++ b/frontend/obs-main.cpp
 @@ -56,9 +56,8 @@ static log_handler_t def_log_handler;
@@ -3401,7 +3430,21 @@ index 96248b4..68c308d 100644
  	}
  
  	return ret;
-@@ -971,8 +961,6 @@ int main(int argc, char *argv[])
+@@ -824,9 +814,10 @@ static inline bool arg_is(const char *arg, const char *long_form, const char *sh
+ 
+ #ifdef _WIN32
+ static constexpr char vcRunErrorTitle[] = "Outdated Visual C++ Runtime";
+-static constexpr char vcRunErrorMsg[] = "OBS Studio requires a newer version of the Microsoft Visual C++ "
+-					"Redistributables.\n\nYou will now be directed to the download page.";
+-static constexpr char vcRunInstallerUrl[] = "https://obsproject.com/visual-studio-2022-runtimes";
++static constexpr char vcRunErrorMsg[] = "Floppa Studio requires a newer version of the Microsoft Visual C++ "
++					"Redistributables.\n\nYou will now be directed to Microsoft's download.";
++/* Floppa Studio: Microsoft's own download of the Visual C++ runtime (x64) */
++static constexpr char vcRunInstallerUrl[] = "https://aka.ms/vs/17/release/vc_redist.x64.exe";
+ 
+ static bool vc_runtime_outdated()
+ {
+@@ -971,8 +962,6 @@ int main(int argc, char *argv[])
  		} else if (arg_is(argv[i], "--verbose", nullptr)) {
  			log_verbose = true;
  
@@ -3410,7 +3453,7 @@ index 96248b4..68c308d 100644
  
  		} else if (arg_is(argv[i], "--only-bundled-plugins", nullptr)) {
  			disable_3p_plugins = true;
-@@ -1016,11 +1004,6 @@ int main(int argc, char *argv[])
+@@ -1016,11 +1005,6 @@ int main(int argc, char *argv[])
  		} else if (arg_is(argv[i], "--studio-mode", nullptr)) {
  			opt_studio_mode = true;
  
@@ -3422,7 +3465,7 @@ index 96248b4..68c308d 100644
  
  		} else if (arg_is(argv[i], "--disable-missing-files-check", nullptr)) {
  			opt_disable_missing_files_check = true;
-@@ -1045,12 +1028,10 @@ int main(int argc, char *argv[])
+@@ -1045,12 +1029,10 @@ int main(int argc, char *argv[])
  				"--portable, -p: Use portable mode.\n"
  #endif
  				"--multi, -m: Don't warn when launching multiple instances.\n\n"
@@ -3435,7 +3478,7 @@ index 96248b4..68c308d 100644
  				"--disable-missing-files-check: Disable the missing files dialog which can appear on startup.\n\n";
  
  #ifdef _WIN32
-@@ -1074,11 +1055,6 @@ int main(int argc, char *argv[])
+@@ -1074,11 +1056,6 @@ int main(int argc, char *argv[])
  				os_file_exists(BASE_PATH "/obs_portable_mode.txt");
  	}
  
@@ -3447,7 +3490,7 @@ index 96248b4..68c308d 100644
  	if (!opt_disable_missing_files_check) {
  		opt_disable_missing_files_check = os_file_exists(BASE_PATH "/disable_missing_files_check") ||
  						  os_file_exists(BASE_PATH "/disable_missing_files_check.txt");
-@@ -1104,7 +1080,7 @@ int main(int argc, char *argv[])
+@@ -1104,7 +1081,7 @@ int main(int argc, char *argv[])
  	blog(LOG_INFO, "Number of memory leaks: %ld", bnum_allocs());
  	base_set_log_handler(nullptr, nullptr);
  
@@ -3457,9 +3500,18 @@ index 96248b4..68c308d 100644
  		QProcess::startDetached(executable, arguments);
  	}
 diff --git a/frontend/plugin-manager/InstalledPluginRow.cpp b/frontend/plugin-manager/InstalledPluginRow.cpp
-index e3c1060..0fa74c6 100644
+index e3c1060..2763ad2 100644
 --- a/frontend/plugin-manager/InstalledPluginRow.cpp
 +++ b/frontend/plugin-manager/InstalledPluginRow.cpp
+@@ -22,7 +22,7 @@
+ 
+ #include <Idian/InlineButton.hpp>
+ 
+-constexpr std::string_view kLegacyPluginInfoLink{"https://obsproject.com/go/legacy-plugin-locations"};
++constexpr std::string_view kLegacyPluginInfoLink{"https://floppastudio.pages.dev/features/"}; /* Floppa Studio: plugin folder notes */
+ 
+ namespace OBS {
+ InstalledPluginRow::InstalledPluginRow(QWidget *parent, const PluginManagerWindow::Entry &entry) : idian::Row(parent)
 @@ -72,13 +72,7 @@ InstalledPluginRow::InstalledPluginRow(QWidget *parent, const PluginManagerWindo
  	this->addWidget(moduleText);
  
@@ -9787,7 +9839,7 @@ index 97db563..1c7ec69 100644
  {
  	if (!stats.isNull()) {
 diff --git a/frontend/widgets/OBSBasic_Profiles.cpp b/frontend/widgets/OBSBasic_Profiles.cpp
-index f960323..5fd4312 100644
+index f960323..2471eb8 100644
 --- a/frontend/widgets/OBSBasic_Profiles.cpp
 +++ b/frontend/widgets/OBSBasic_Profiles.cpp
 @@ -20,7 +20,6 @@
@@ -9852,6 +9904,15 @@ index f960323..5fd4312 100644
  	} catch (const std::invalid_argument &error) {
  		blog(LOG_ERROR, "%s", error.what());
  	} catch (const std::logic_error &error) {
+@@ -1062,7 +1050,7 @@ CheckResult CheckX264()
+ 
+ void OBSBasic::CheckForMissingEncoders()
+ {
+-	constexpr QStringView kbURL(u"https://obsproject.com/kb/encoder-missing#%1");
++	constexpr QStringView kbURL(u"https://floppastudio.pages.dev/features/#%1"); /* Floppa Studio: which encoders are included */
+ 	const QString encoderListItem = QTStr("EncoderMissing.ItemText");
+ 	const QString unknownErrorText = QTStr("EncoderMissing.Unknown");
+ 
 diff --git a/frontend/widgets/OBSBasic_SceneCollections.cpp b/frontend/widgets/OBSBasic_SceneCollections.cpp
 index 8885dd7..2616388 100644
 --- a/frontend/widgets/OBSBasic_SceneCollections.cpp
@@ -10086,7 +10147,7 @@ index d2a2c3a..a7af5c0 100644
  }
  
 diff --git a/frontend/widgets/OBSBasic_Transitions.cpp b/frontend/widgets/OBSBasic_Transitions.cpp
-index bd34efb..eb28894 100644
+index bd34efb..1717a08 100644
 --- a/frontend/widgets/OBSBasic_Transitions.cpp
 +++ b/frontend/widgets/OBSBasic_Transitions.cpp
 @@ -31,7 +31,6 @@
@@ -10097,6 +10158,17 @@ index bd34efb..eb28894 100644
  
  static inline QString MakeQuickTransitionText(QuickTransition *qt)
  {
+@@ -77,8 +76,8 @@ void OBSBasic::InitDefaultTransitions()
+ 	// obs-transitions failed to load for whatever reason.
+ 	if (!fadeTransition || !cutTransition) {
+ 		// FIXME: https://github.com/obsproject/obs-studio/issues/13394
+-		throw "InitDefaultTransitions: Could not load default transitions. Try re-installing OBS Studio from "
+-		      "<a href=\"https://obsproject.com/\">obsproject.com</a>.";
++		throw "InitDefaultTransitions: Could not load default transitions. Download Floppa Studio again from "
++		      "<a href=\"https://floppastudio.pages.dev/download/\">floppastudio.pages.dev</a>.";
+ 	}
+ 
+ 	for (OBSSource &tr : defaultTransitions) {
 @@ -1477,7 +1476,7 @@ void OBSBasic::LoadTransitions(obs_data_array_t *transitionsData, obs_load_sourc
  			if (cb) {
  				cb(private_data, source);
