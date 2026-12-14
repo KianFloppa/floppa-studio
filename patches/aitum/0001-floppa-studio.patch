@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 6cb0c1b..7433f22 100644
+index 6cb0c1b..ae716ae 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -37,9 +37,7 @@ if((OS_LINUX OR OS_FREEBSD OR OS_OPENBSD) AND Qt6_VERSION VERSION_LESS "6.9.0")
@@ -13,8 +13,17 @@ index 6cb0c1b..7433f22 100644
  target_link_libraries(${PROJECT_NAME} PRIVATE CURL::libcurl)
  
  target_compile_options(
+@@ -65,8 +63,6 @@ target_sources(${PROJECT_NAME} PRIVATE
+   src/version.h)
+ 
+ target_sources(${PROJECT_NAME} PRIVATE
+-  src/docks/browser-dock.cpp
+-  src/docks/browser-dock.hpp
+   src/docks/canvas-dock.cpp
+   src/docks/canvas-dock.hpp
+   src/docks/canvas-clone-dock.cpp
 diff --git a/data/locale/en-US.ini b/data/locale/en-US.ini
-index 0a3b30e..c345bc4 100644
+index 0a3b30e..8e8f0a1 100644
 --- a/data/locale/en-US.ini
 +++ b/data/locale/en-US.ini
 @@ -2,31 +2,31 @@ Aitum="Aitum"
@@ -60,14 +69,38 @@ index 0a3b30e..c345bc4 100644
  LinkedScenes="Linked Scenes"
  ClosePartnerBlock="Close Partner Block"
  WelcomeTitle="Welcome to Aitum Stream Suite!"
- WelcomeText="Aitum Stream Suite from OBS just got a whole lot easier.\n\nTo start configuring your canvas and outputs, click one of the buttons below.\n\nIf you need help, please visit the help page for more information."
- SupportButton="Support Aitum"
+-WelcomeText="Aitum Stream Suite from OBS just got a whole lot easier.\n\nTo start configuring your canvas and outputs, click one of the buttons below.\n\nIf you need help, please visit the help page for more information."
+-SupportButton="Support Aitum"
++WelcomeText="Set up your canvases and outputs here. Click one of the buttons below to start.
++
++If you need help, open the Help page."
  Version="Version"
 -MadeBy="made with ♡ by"
-+MadeBy="made by"
  MainCanvas="Main Canvas"
  AddCanvas="Add Canvas"
  SettingsMainCanvasTitle="Main Canvas"
+@@ -65,7 +65,6 @@ CanvasResolution="Resolution"
+ CanvasColorFormatMain="Default, same Color Format as main"
+ CanvasCloneReplace="Source to replace"
+ CanvasCloneReplacement="Replacement Source"
+-NewVersion="New version (%1) available <a href='https://aitum.tv/download/stream-suite/'>here</a>"
+ AddFilter="Add Filter"
+ NoSourceSelected="No source selected"
+ SelectFilter="Select Filter"
+@@ -116,12 +115,10 @@ WizardConclusion="Ready"
+ WizardConclusionDescription="The selected Scene Collection is configured and Ready to install"
+ 
+ # Support Page
+-SupportTitle="Supporting Aitum"
+-SupportText="Aitum Stream Suite is provided free by the Aitum Team for <u>you, the streaming community</u>.<br /><br />Your support is essential in helping us to continue our journey of making useful tools that empower creators to make awesome content.<br /><br />If our tools have helped streamline your workflows, enabled your channel to grow or even inspired you to start crearting content, please consider supporting our team.<br /><br /><strong><a href='https://aitum.tv/support-us'>Support the Aitum Team</a></strong>"
+ 
+ # Help Page
+ HelpTitle="Getting Help with Aitum Stream Suite"
+-HelpText="As Aitum Stream Suite has only just released, we have yet to discover the burning issues from the community.<br /><br />In the coming weeks after launch, an update will be released linking a dedicated troubleshooter for Aitum Stream Suite.<br /><br />Until then, <strong><a href='https://aitum.tv/discord'>please join our Discord to discuss Aitum Stream Suite & Report issues!</a></strong>"
++HelpText="Help with Floppa Studio and these settings: <strong><a href='https://floppastudio.pages.dev/contact/'>floppastudio.pages.dev/contact</a></strong>"
+ 
+ CustomDelay="Custom Stream Delay"
+ CustomEncoderSettings="Custom Encoder Settings"
 diff --git a/data/locale/pt-BR.ini b/data/locale/pt-BR.ini
 index 72f21c2..0fdb493 100644
 --- a/data/locale/pt-BR.ini
@@ -1365,12 +1398,365 @@ index 1e64869..11658d0 100644
                  "audio": false
              },
              "mixers": 255,
+diff --git a/media/aitum.png b/media/aitum.png
+deleted file mode 100644
+index 8c63d89e54228d345a761170292c7193a4b88a8c..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 1824
+zcmd^;jWg7F9LK+Ff6EeasVt$*l{_TYQwpb$ke1t)-L;nW)ME2+l*==<=hiOU9yVI6
+z=!*5!qLy6`)u|4p&M9Zn<)IL|yT)}W&W+3%)6CsJaPOJV%=i2HzCZ7o@66|u<%K<_
+zqNJq+08nvrb;bbzbXN-r2LLGl=FbHHz~XSn9AUDqeQ5vy#TZvo8~~ftR|^LC#V7#e
+zUU+%nkAnZ1Dl02jR#yJ)(<LP(pFHK~=dY89hzJ^u77`K?6ciK~7)Yg30|Em4{rxEv
+z3YknM5{cg4-c?mqYyQQ>MLZtQVzB@K1Oj0VW@TlqrvU(nMB>Kle`{f3!N<qv6Hj(_
+z_8P(AR;OU2I2_LW{Jf{9=SIloa<N$KMgjof@px+_JUrac(9qb}*u=!d)YKG%!B|*W
+zSbmhbxj6=dG5shrGc%!3xYmNl<Hcezhr?OVBoGJ?1W6<kHk-W$-@kuPrBVR^2n3>~
+zrG?34qS0so0G&=pAP`cil)+#C0Qh|Vnje8cG&eV=r>Co`ssaEY2ue*&UC)OgC?zEY
+zf}nM?L?T%~x3;!sW@fINnNMi<008gK;IJnFOb${|+Pr0(hNjkzt)HnV%EJ*zJp*G?
+zb2FnoXq4Kfeb$FvPk7-xJzT!9*sHCqs%z!+r9Uk?Htr1B_H#RT`d444WH2(ny^xj|
+zvfI%+O1u)kf0vGpb6|LfVL}r3@)I^Gj9+@SLReK@E4nGYGm>Yr)cL&dhkD72;?snj
+z+uvWSx>e$rf2pACMv*#o`Ce%*^J4AbH|KhUtn}oXfxn;Lyqa45bfB&7O7``~I|GKg
+z+Qqfk%LK*cl{GhnJ-**PnQS|MGV5;r_+7VCA4L3$(fcTSLHXE240I&&`m5fp2Wy`3
+z^zn85u<cmkOQNOV*G>*4SjT-n2>>~noAVL;x#D0dfV=3Q+U{c=zZttfN*6scG4}G+
+zxQ5zRxrZ2Yb4B(abFpkz)^XSK>G_PC*)_$ja+~1ld0dg`3RAAMxUxLAfmOvnq!tzy
+z5k50DT|Z-iY(!2qYKr2tSelweh5XB8qA!U=Dl8(=2bph07NUl?-EUEYEH{~qY-@Aq
+zU`w-9(vom4k(5wvv>1aC%?+@Q8_5<2KO}rmfb=rZC&x$BGQD1lV!Rz@n67cgrWXx%
+zhijzeh{EK<BlD1H)mI9MG>!S@1&DE`oRHhF*{RSs);+>E(dCp+JT}Td73L@X$-?m(
+zbC;c-eAm6PTpX(LQHRF~?vak(ZEoV$@&={uy7+2LAhj~5)~U1qfTgvS(<}0@Nj3`Q
+zOBqyaFnJTHQ$kUjYk6Lhh(aY&#>*N~meuvKv1d#D>_d&1LzqaZHr$Cpw!+6hc(g!j
+zoV00qaH7ywwKF;{M-k!P(v%)LX-aIa>`AFF_+^%)!@jgnMLBzpX$84^&dASD#L4%&
+z#Ux!pBZY9wGt93|KZeJi^Oes$tE+>Sz1v|OHP{+DBYrc~^kzUppP#T#dQMB4#+c2L
+zTXz~HjZo2AHZP|W3V9i$%xArK#)6GGrH6U;2WLd=CM3K=*e9Sp7SLbYrNKyl1r-m?
+zqS}uuD;F&5-SDuLMg%QAqa$TAI*opI(ahlxDz`cGXL|flw?+N(V@ly{n_`}QaWs2a
+zLBEe%uF!5&bu7_D|Goo5`g`y6k9`v!X>!<6?L=`e>p*^TX@4`p0shdTlr%AlN+=pd
+zxcUYN=C5fNlnq=Ubk$Az--hvr2ih0@9IEK%F2OuHYig8En;v};F8J$o(#mM?{N9SQ
+z{O%@*DpNo*AW~AlyTF(B+Ptf0F}}8*6J!bBLJbMoK84B0SuZZ_(R1r_Nj6b{8-eb|
+mxvA*^17ioSh!;%DP=bU0ZMz}mQmeVum3KReb*^)yp8p3<c~;~A
+
+diff --git a/resources.qrc b/resources.qrc
+index fd2107b..ff24bd1 100644
+--- a/resources.qrc
++++ b/resources.qrc
+@@ -1,6 +1,5 @@
+ <RCC>
+   <qresource prefix="/aitum">
+-    <file>media/aitum.png</file>
+     <file>media/record.svg</file>
+     <file>media/recording.svg</file>
+     <file>media/stream.svg</file>
 diff --git a/src/aitum-stream-suite.cpp b/src/aitum-stream-suite.cpp
-index 4a1c2d5..92d7677 100644
+index 4a1c2d5..62a7221 100644
 --- a/src/aitum-stream-suite.cpp
 +++ b/src/aitum-stream-suite.cpp
-@@ -825,9 +825,8 @@ void reset_extensions_dock_state()
+@@ -1,7 +1,6 @@
+ #include "dialogs/config-dialog.hpp"
+ #include "dialogs/name-dialog.hpp"
+ #include "dialogs/scene-collection-wizard.hpp"
+-#include "docks/browser-dock.hpp"
+ #include "docks/canvas-clone-dock.hpp"
+ #include "docks/canvas-dock.hpp"
+ #include "docks/capture-dock.hpp"
+@@ -40,13 +39,11 @@ OBS_DECLARE_MODULE()
+ OBS_MODULE_AUTHOR("Aitum");
+ OBS_MODULE_USE_DEFAULT_LOCALE("aitum-stream-suite", "en-US")
  
+-download_info_t *version_download_info = nullptr;
+ obs_data_t *current_profile_config = nullptr;
+ QTabBar *modesTabBar = nullptr;
+ QToolBar *toolbar = nullptr;
+ QString modesTab;
+ 
+-QList<QAction *> partnerBlockActions;
+ QAction *studioModeAction = nullptr;
+ 
+ OBSBasicSettings *configDialog = nullptr;
+@@ -61,8 +58,6 @@ ScenesDock *scenes_dock = nullptr;
+ SourcesDock *sources_dock = nullptr;
+ TransitionsDock *transitions_dock = nullptr;
+ 
+-QString newer_version_available;
+-
+ QTimer load_dock_state_timer;
+ QList<QString> loaded_docks;
+ 
+@@ -71,195 +66,11 @@ extern std::list<CanvasCloneDock *> canvas_clone_docks;
+ extern obs_websocket_vendor vendor;
+ 
+ std::list<QFrame *> empty_docks;
+-std::vector<std::tuple<std::string, std::string, std::string>> extensions = {};
+ 
+ extern QWidget *aitumSettingsWidget;
+ 
+ static bool finished_loading = false;
+ 
+-void AskUpdate()
+-{
+-	auto parts = newer_version_available.split(".");
+-	if (parts.count() < 3) {
+-		return;
+-	}
+-	int major = parts.value(0).toInt();
+-	int minor = parts.value(1).toInt();
+-	int patch = parts.value(2).toInt();
+-	auto sv = MAKE_SEMANTIC_VERSION(major, minor, patch);
+-	auto user_config = obs_frontend_get_user_config();
+-
+-	auto skip_version = user_config ? config_get_int(user_config, "Aitum", "skip_version") : 0;
+-	if (sv == skip_version) {
+-		return;
+-	}
+-
+-	auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
+-	if (!main_window) {
+-		return;
+-	}
+-
+-	QMessageBox mb(QMessageBox::Question, QString::fromUtf8(obs_frontend_get_locale_string("Updater.Title")),
+-		       QString::fromUtf8(obs_frontend_get_locale_string("Updater.Text")) + " " +
+-			       QString::fromUtf8(obs_module_text("AitumStreamSuite")) + " " + newer_version_available,
+-		       QMessageBox::StandardButtons(), main_window);
+-	auto update = mb.addButton(QString::fromUtf8(obs_frontend_get_locale_string("Updater.UpdateNow")), QMessageBox::YesRole);
+-	auto remind =
+-		mb.addButton(QString::fromUtf8(obs_frontend_get_locale_string("Updater.RemindMeLater")), QMessageBox::RejectRole);
+-	auto skip = mb.addButton(QString::fromUtf8(obs_frontend_get_locale_string("Updater.Skip")), QMessageBox::NoRole);
+-	mb.setDefaultButton(remind);
+-	mb.exec();
+-
+-	if (mb.clickedButton() == update) {
+-		QDesktopServices::openUrl(QUrl(QString::fromUtf8("https://aitum.tv/download/stream-suite")));
+-	} else if (mb.clickedButton() == skip && user_config) {
+-		config_set_int(user_config, "Aitum", "skip_version", sv);
+-		config_save_safe(user_config, "tmp", "bak");
+-	}
+-}
+-
+-bool version_info_downloaded(void *param, struct file_download_data *file)
+-{
+-	UNUSED_PARAMETER(param);
+-	if (!file || !file->buffer.num) {
+-		return true;
+-	}
+-
+-	auto d = obs_data_create_from_json((const char *)file->buffer.array);
+-	if (!d) {
+-		if (version_download_info) {
+-			download_info_destroy(version_download_info);
+-			version_download_info = nullptr;
+-		}
+-		return true;
+-	}
+-
+-	auto data_obj = obs_data_get_obj(d, "data");
+-	obs_data_release(d);
+-	if (!data_obj) {
+-		if (version_download_info) {
+-			download_info_destroy(version_download_info);
+-			version_download_info = nullptr;
+-		}
+-		return true;
+-	}
+-
+-	auto version = obs_data_get_string(data_obj, "version");
+-	int major;
+-	int minor;
+-	int patch;
+-	if (sscanf(version, "%d.%d.%d", &major, &minor, &patch) == 3) {
+-		auto sv = MAKE_SEMANTIC_VERSION(major, minor, patch);
+-		if (sv > MAKE_SEMANTIC_VERSION(PROJECT_VERSION_MAJOR, PROJECT_VERSION_MINOR, PROJECT_VERSION_PATCH)) {
+-			newer_version_available = QString::fromUtf8(version);
+-			QMetaObject::invokeMethod(aitumSettingsWidget, [] {
+-				aitumSettingsWidget->setStyleSheet(QString::fromUtf8("background: rgb(192,128,0);"));
+-				if (finished_loading) {
+-					AskUpdate();
+-				}
+-			});
+-		}
+-	}
+-
+-	obs_data_array_t *blocks = obs_data_get_array(data_obj, "partnerBlocks");
+-	if (obs_data_array_count(blocks) > 0) {
+-		time_t current_time = time(nullptr);
+-		auto partnerBlockTime = (time_t)config_get_int(obs_frontend_get_user_config(), "Aitum", "partner_block");
+-		if (current_time < partnerBlockTime || current_time - partnerBlockTime > 1209600) {
+-			obs_data_array_addref(blocks);
+-			QMetaObject::invokeMethod(
+-				toolbar,
+-				[blocks] {
+-					auto before = studioModeAction;
+-					size_t count = obs_data_array_count(blocks);
+-					for (size_t i = 0; i < count; i++) {
+-						obs_data_t *block = obs_data_array_item(blocks, i);
+-						auto block_type = obs_data_get_string(block, "type");
+-						if (strcmp(block_type, "LINK") == 0) {
+-							auto button = new QPushButton(
+-								QString::fromUtf8(obs_data_get_string(block, "label")));
+-							button->setStyleSheet(QString::fromUtf8(obs_data_get_string(block, "qss")));
+-							auto url = QString::fromUtf8(obs_data_get_string(block, "data"));
+-							button->connect(button, &QPushButton::clicked,
+-									[url] { QDesktopServices::openUrl(QUrl(url)); });
+-							partnerBlockActions.append(toolbar->insertWidget(before, button));
+-						} else if (strcmp(block_type, "IMAGE") == 0) {
+-							auto image_data = QString::fromUtf8(obs_data_get_string(block, "data"));
+-							if (image_data.startsWith("data:image/")) {
+-								auto pos = image_data.indexOf(";");
+-								auto format = image_data.mid(11, pos - 11);
+-								QImage image;
+-								if (image.loadFromData(
+-									    QByteArray::fromBase64(
+-										    image_data.mid(pos + 7).toUtf8().constData()),
+-									    format.toUtf8().constData())) {
+-									auto label = new AspectRatioPixmapLabel;
+-									label->setPixmap(QPixmap::fromImage(image));
+-									label->setAlignment(Qt::AlignCenter);
+-									label->setStyleSheet(QString::fromUtf8(
+-										obs_data_get_string(block, "qss")));
+-									partnerBlockActions.append(
+-										toolbar->insertWidget(before, label));
+-								}
+-							}
+-						} else if (strcmp(block_type, "LABEL") == 0) {
+-							auto label =
+-								new QLabel(QString::fromUtf8(obs_data_get_string(block, "label")));
+-							label->setOpenExternalLinks(true);
+-							label->setStyleSheet(QString::fromUtf8(obs_data_get_string(block, "qss")));
+-							partnerBlockActions.append(toolbar->insertWidget(before, label));
+-						}
+-						obs_data_release(block);
+-					}
+-					auto close = new QAction("x");
+-					close->setToolTip(QString::fromUtf8(obs_module_text("ClosePartnerBlock")));
+-					close->connect(close, &QAction::triggered, [] {
+-						for (auto &a : partnerBlockActions) {
+-							toolbar->removeAction(a);
+-						}
+-						partnerBlockActions.clear();
+-						config_set_int(obs_frontend_get_user_config(), "Aitum", "partner_block",
+-							       (int64_t)time(nullptr));
+-					});
+-					toolbar->insertAction(before, close);
+-					partnerBlockActions.append(close);
+-					QWidget *spacer = new QWidget();
+-					spacer->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+-					partnerBlockActions.append(toolbar->insertWidget(before, spacer));
+-					obs_data_array_release(blocks);
+-				},
+-				Qt::BlockingQueuedConnection);
+-		}
+-	}
+-	obs_data_array_release(blocks);
+-	obs_data_array_t *ea = obs_data_get_array(data_obj, "extensions");
+-	size_t ec = obs_data_array_count(ea);
+-	if (ec > 0) {
+-		extensions.clear();
+-		for (size_t i = 0; i < ec; i++) {
+-			obs_data_t *extension = obs_data_array_item(ea, i);
+-			extensions.push_back({obs_data_get_string(extension, "name"), obs_data_get_string(extension, "title"),
+-					      obs_data_get_string(extension, "url")});
+-			obs_data_release(extension);
+-		}
+-		for (int i = 0; i < modesTabBar->count(); ++i) {
+-			if (modesTabBar->tabData(i) == QString::fromUtf8("Extensions")) {
+-				modesTabBar->setTabVisible(i, true);
+-				break;
+-			}
+-		}
+-	}
+-	obs_data_array_release(ea);
+-
+-	obs_data_release(data_obj);
+-
+-	if (version_download_info) {
+-		download_info_destroy(version_download_info);
+-		version_download_info = nullptr;
+-	}
+-	return true;
+-}
+-
+ void transition_start(void *, calldata_t *)
+ {
+ 	QMetaObject::invokeMethod(live_scenes_dock, "MainSceneChanged", Qt::QueuedConnection);
+@@ -747,87 +558,10 @@ void reset_overlays_dock_state()
+ 		Qt::QueuedConnection);
+ }
+ 
+-void reset_extensions_dock_state()
+-{
+-	auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
+-	auto docks = main_window->findChildren<QDockWidget *>();
+-	for (auto &d : docks) {
+-		bool found = false;
+-		for (auto &e : extensions) {
+-			if (d->objectName() == QString::fromStdString(std::get<0>(e).c_str())) {
+-				found = true;
+-				break;
+-			}
+-		}
+-		if (!found) {
+-			d->setVisible(false);
+-		}
+-	}
+-	std::shuffle(extensions.begin(), extensions.end(), std::default_random_engine());
+-	bool resize = false;
+-	QList<QDockWidget *> extension_docks;
+-	QList<int> extension_dock_sizes;
+-	for (auto &e : extensions) {
+-		auto name = QString::fromStdString(std::get<0>(e));
+-		auto title = QString::fromStdString(std::get<1>(e));
+-		auto d = main_window->findChild<QDockWidget *>(name);
+-		if (!d) {
+-			d = new QDockWidget(title, main_window);
+-			d->setObjectName(name);
+-			auto bd = new BrowserDock(std::get<0>(e).c_str(), std::get<2>(e).c_str(), d);
+-			d->setWidget(bd);
+-			//obs_frontend_add_dock_by_id(std::get<0>(e).c_str(), std::get<1>(e).c_str(), bd);
+-			obs_frontend_add_custom_qdock(std::get<0>(e).c_str(), d);
+-			//d = main_window->findChild<QDockWidget *>(name);
+-			d->setFeatures(QDockWidget::DockWidgetFloatable | QDockWidget::DockWidgetMovable);
+-		}
+-		d->setVisible(true);
+-		d->setFloating(false);
+-		if (main_window->dockWidgetArea(d) != Qt::TopDockWidgetArea) {
+-			main_window->addDockWidget(Qt::TopDockWidgetArea, d);
+-			resize = true;
+-		}
+-		extension_docks.append(d);
+-		extension_dock_sizes.append(1);
+-	}
+-	if (extension_docks.isEmpty()) {
+-		return;
+-	}
+-	if (resize) {
+-		main_window->resizeDocks(extension_docks, extension_dock_sizes, Qt::Horizontal);
+-	}
+-	QMetaObject::invokeMethod(
+-		main_window,
+-		[main_window, extension_docks] {
+-			auto cw = main_window->centralWidget();
+-			if (!cw) {
+-				return;
+-			}
+-			auto cw_height = cw->height();
+-			auto cw_width = cw->width();
+-			auto cw_pos = cw->pos();
+-			if (cw_height <= 10 || cw_width <= 10) {
+-				return;
+-			}
+-			if (cw_pos.x() <= -cw_width || cw_pos.y() <= -cw_height || cw_pos.x() > main_window->width() ||
+-			    cw_pos.y() > main_window->height()) {
+-				return;
+-			}
+-
+-			QList<int> extension_dock_sizes;
+-			for (auto i = 0; i < extension_docks.count(); ++i) {
+-				extension_dock_sizes.append(main_window->height());
+-			}
+-			main_window->resizeDocks(extension_docks, extension_dock_sizes, Qt::Vertical);
+-		},
+-		Qt::QueuedConnection);
+-}
+-
  std::vector<std::tuple<std::string, void (*)(void), QString, bool>> fixed_tabs = {
  	{"Live", reset_live_dock_state, QString::fromUtf8("📡"), false},
 -	{"Build", reset_build_dock_state, QString::fromUtf8("🔨"), false},
@@ -1381,7 +1767,20 @@ index 4a1c2d5..92d7677 100644
  //,{"Design", reset_design_dock_state, QString::fromUtf8("🎨"), false}};
  
  static bool scene_collection_changing = false;
-@@ -1142,7 +1141,7 @@ void load_canvas(bool check_new_canvas)
+@@ -941,12 +675,6 @@ void load_dock_state(QString mode)
+ 	if (reset_func) {
+ 		reset_func();
+ 	} else {
+-		for (auto &e : extensions) {
+-			auto d = main_window->findChild<QDockWidget *>(QString::fromStdString(std::get<0>(e).c_str()));
+-			if (d && d->isVisible()) {
+-				d->setVisible(false);
+-			}
+-		}
+ 		QMetaObject::invokeMethod(main_window, [] { fill_central_widget(); }, Qt::QueuedConnection);
+ 	}
+ }
+@@ -1142,7 +870,7 @@ void load_canvas(bool check_new_canvas)
  				ccd->UpdateSettings(t);
  			} else {
  				ccd = new CanvasCloneDock(t, main_window);
@@ -1390,7 +1789,7 @@ index 4a1c2d5..92d7677 100644
  				title += name;
  				if (obs_frontend_add_dock_by_id(name, title.c_str(), ccd)) {
  					canvas_clone_docks.push_back(ccd);
-@@ -1197,11 +1196,17 @@ void load_canvas(bool check_new_canvas)
+@@ -1197,11 +925,17 @@ void load_canvas(bool check_new_canvas)
  				cd->UpdateSettings(t);
  			} else {
  				cd = new CanvasDock(t, main_window);
@@ -1409,7 +1808,7 @@ index 4a1c2d5..92d7677 100644
  						cd->parentWidget()->show();
  						obs_data_set_bool(t, "has_loaded", true);
  					}
-@@ -1344,7 +1349,7 @@ void load_current_profile_config()
+@@ -1344,7 +1078,7 @@ void load_current_profile_config()
  			[](obs_data_t *data, void *param) {
  				UNUSED_PARAMETER(param);
  				auto empty_dock = new QFrame;
@@ -1418,7 +1817,7 @@ index 4a1c2d5..92d7677 100644
  				title += obs_data_get_string(data, "name");
  				if (obs_frontend_add_dock_by_id(obs_data_get_string(data, "name"), title.c_str(), empty_dock)) {
  					empty_docks.push_back(empty_dock);
-@@ -1503,17 +1508,10 @@ void load_current_profile_config()
+@@ -1503,17 +1237,10 @@ void load_current_profile_config()
  			}
  			std::string ss = "tab_show_" + std::get<0>(it);
  			auto show = obs_data_get_int(current_profile_config, ss.c_str());
@@ -1440,25 +1839,155 @@ index 4a1c2d5..92d7677 100644
  			break;
  		}
  	}
-@@ -1549,6 +1547,9 @@ bool load_cef();
- 
- void load_browser_panels()
- {
-+	/* Floppa Studio: Aitum's online docks are left out (each is a Chromium page talking to chat.aitumsuite.tv).
-+	 * Chat comes from Floppa StreamChat instead. */
-+#if 0
- 	if (!load_cef()) {
- 		return;
- 	}
-@@ -1597,6 +1598,7 @@ void load_browser_panels()
- 	}
- 	obs_frontend_add_dock_by_id("AitumStreamSuiteSelect", obs_module_text("AitumStreamSuiteSelect"),
- 				    new BrowserDock("select", url.c_str(), main_window));
-+#endif
+@@ -1545,70 +1272,6 @@ void load_current_profile_config()
+ 		Qt::QueuedConnection);
  }
  
- void unload_browser_panels()
-@@ -2120,7 +2122,7 @@ bool obs_module_load(void)
+-bool load_cef();
+-
+-void load_browser_panels()
+-{
+-	if (!load_cef()) {
+-		return;
+-	}
+-
+-	auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
+-	const char *pguid = config_get_string(obs_frontend_get_app_config(), "General", "InstallGUID");
+-	std::string url = "https://chat.aitumsuite.tv/chat";
+-	if (pguid) {
+-		url += "?uuid=";
+-		url += pguid;
+-	}
+-	obs_frontend_add_dock_by_id("AitumStreamSuiteChat", obs_module_text("AitumStreamSuiteChat"),
+-				    new BrowserDock("chat", url.c_str(), main_window));
+-	url = "https://chat.aitumsuite.tv/activity";
+-	if (pguid) {
+-		url += "?uuid=";
+-		url += pguid;
+-	}
+-	obs_frontend_add_dock_by_id("AitumStreamSuiteActivity", obs_module_text("AitumStreamSuiteActivity"),
+-				    new BrowserDock("activity", url.c_str(), main_window));
+-	url = "https://chat.aitumsuite.tv/info";
+-	if (pguid) {
+-		url += "?uuid=";
+-		url += pguid;
+-	}
+-	obs_frontend_add_dock_by_id("AitumStreamSuiteInfo", obs_module_text("AitumStreamSuiteInfo"),
+-				    new BrowserDock("info", url.c_str(), main_window));
+-	url = "https://chat.aitumsuite.tv/portal";
+-	if (pguid) {
+-		url += "?uuid=";
+-		url += pguid;
+-	}
+-	obs_frontend_add_dock_by_id("AitumStreamSuitePortal", obs_module_text("AitumStreamSuitePortal"),
+-				    new BrowserDock("portal", url.c_str(), main_window));
+-	url = "https://chat.aitumsuite.tv/overlays";
+-	if (pguid) {
+-		url += "?uuid=";
+-		url += pguid;
+-	}
+-	obs_frontend_add_dock_by_id("AitumStreamSuiteOverlays", obs_module_text("AitumStreamSuiteOverlays"),
+-				    new BrowserDock("overlays", url.c_str(), main_window));
+-	url = "https://chat.aitumsuite.tv/overlays/select";
+-	if (pguid) {
+-		url += "?uuid=";
+-		url += pguid;
+-	}
+-	obs_frontend_add_dock_by_id("AitumStreamSuiteSelect", obs_module_text("AitumStreamSuiteSelect"),
+-				    new BrowserDock("select", url.c_str(), main_window));
+-}
+-
+-void unload_browser_panels()
+-{
+-	obs_frontend_remove_dock("AitumStreamSuiteChat");
+-	obs_frontend_remove_dock("AitumStreamSuiteActivity");
+-	obs_frontend_remove_dock("AitumStreamSuiteInfo");
+-	obs_frontend_remove_dock("AitumStreamSuitePortal");
+-	obs_frontend_remove_dock("AitumStreamSuiteOverlays");
+-	obs_frontend_remove_dock("AitumStreamSuiteSelect");
+-}
+-
+ static bool all_string_settings_the_same(obs_data_t *settings_a, obs_data_t *settings_b)
+ {
+ 	size_t string_count = 0;
+@@ -1671,9 +1334,6 @@ static void log_same_sources()
+ 	}
+ }
+ 
+-struct QCef;
+-extern QCef *cef;
+-void DestroyPanelCookieManager();
+ static bool restart = false;
+ 
+ static void frontend_event(enum obs_frontend_event event, void *private_data)
+@@ -1696,7 +1356,6 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
+ 			return;
+ 		}
+ 		log_same_sources();
+-		load_browser_panels();
+ 		size_t scene_count = 0;
+ 		obs_enum_scenes(
+ 			[](void *param, obs_source_t *) {
+@@ -1769,16 +1428,10 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
+ 		if (scenes_dock) {
+ 			QMetaObject::invokeMethod(scenes_dock, "FinishedLoading", Qt::QueuedConnection);
+ 		}
+-		if (!newer_version_available.isEmpty()) {
+-			AskUpdate();
+-		}
+ 	} else if (event == OBS_FRONTEND_EVENT_PROFILE_CHANGED) {
+-		DestroyPanelCookieManager();
+-		load_browser_panels();
+ 		load_current_profile_config();
+ 	} else if (event == OBS_FRONTEND_EVENT_PROFILE_CHANGING) {
+ 		save_current_profile_config(true);
+-		unload_browser_panels();
+ 	} else if (event == OBS_FRONTEND_EVENT_EXIT || event == OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN) {
+ 		if (current_profile_config) {
+ 			obs_data_release(current_profile_config);
+@@ -1794,33 +1447,6 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
+ 			obs_frontend_remove_dock(it->parentWidget()->objectName().toUtf8().constData());
+ 		}
+ 		empty_docks.clear();
+-		obs_queue_task(
+-			OBS_TASK_GRAPHICS,
+-			[](void *) {
+-				obs_queue_task(
+-					OBS_TASK_UI,
+-					[](void *) {
+-						unload_browser_panels();
+-						const auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
+-						for (auto &e : extensions) {
+-							auto d = main_window ? main_window->findChild<QDockWidget *>(
+-										       QString::fromStdString(std::get<0>(e)))
+-									     : nullptr;
+-							obs_frontend_remove_dock(std::get<0>(e).c_str());
+-							if (d) {
+-								main_window->removeDockWidget(d);
+-								d->deleteLater();
+-							}
+-						}
+-						DestroyPanelCookieManager();
+-						if (cef) {
+-							delete cef;
+-							cef = nullptr;
+-						}
+-					},
+-					nullptr, false);
+-			},
+-			nullptr, false);
+ 	} else if (event == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED) {
+ 		if (studioModeAction && !studioModeAction->isChecked()) {
+ 			studioModeAction->setChecked(true);
+@@ -1984,7 +1610,6 @@ void open_config_dialog(int tab, const char *create_type)
+ 	}
+ 
+ 	configDialog->LoadSettings(settings);
+-	configDialog->SetNewerVersion(newer_version_available);
+ 	if (tab > 0) {
+ 		configDialog->ShowTab(tab);
+ 	}
+@@ -2120,7 +1745,7 @@ bool obs_module_load(void)
  	for (auto it : fixed_tabs) {
  		auto index = modesTabBar->addTab(QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
  		modesTabBar->setTabData(index, QString::fromUtf8(std::get<0>(it).c_str()));
@@ -1467,7 +1996,7 @@ index 4a1c2d5..92d7677 100644
  		modesTabBar->setTabVisible(index, !std::get<3>(it) || QString::fromUtf8("Overlays") == modesTabBar->tabData(index));
  		modesTabBar->setTabToolTip(index, QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
  	}
-@@ -2200,7 +2202,9 @@ bool obs_module_load(void)
+@@ -2200,7 +1825,9 @@ bool obs_module_load(void)
  		if (tab >= 0) {
  			auto d = modesTabBar->tabData(tab);
  			if (!d.isNull() && d.isValid() && !d.toString().isEmpty()) {
@@ -1478,7 +2007,7 @@ index 4a1c2d5..92d7677 100644
  				auto a = sm->addAction(QString::fromUtf8(obs_module_text("IconOnly")), [tab, d] {
  					for (auto it : fixed_tabs) {
  						if (std::get<0>(it) == d.toString().toUtf8().constData()) {
-@@ -2331,7 +2335,7 @@ bool obs_module_load(void)
+@@ -2331,7 +1958,7 @@ bool obs_module_load(void)
  			if (NameDialog::AskForName(main_window, QString::fromUtf8(obs_module_text("EmptyDockName")), name)) {
  				//break;
  				auto empty_dock = new QFrame;
@@ -1487,35 +2016,1904 @@ index 4a1c2d5..92d7677 100644
  				title += name;
  				if (obs_frontend_add_dock_by_id(name.c_str(), title.c_str(), empty_dock)) {
  					empty_dock->parentWidget()->show();
-@@ -2388,6 +2392,8 @@ bool obs_module_load(void)
+@@ -2388,26 +2015,7 @@ bool obs_module_load(void)
  	aitumSettingsWidget->setObjectName("AitumStreamSuiteSettingsButton");
  	QObject::connect(aitumSettingsAction, &QAction::triggered, [] { open_config_dialog(0, nullptr); });
  
-+	/* Floppa Studio: Aitum's donate button (an emoji heart) is left out; Aitum is credited on the website and in README.txt */
-+#if 0
- 	// Contribute Button
- 	auto contributeButton = toolbar->addAction(generateEmojiQIcon("❤️", toolbar->palette().color(QPalette::Text)),
- 						   QString::fromUtf8(obs_module_text("Donate")));
-@@ -2398,6 +2404,7 @@ bool obs_module_load(void)
- 	contributeButton->setToolTip(QString::fromUtf8(obs_module_text("AitumStreamSuiteDonate")));
- 	QAction::connect(contributeButton, &QAction::triggered,
- 			 [] { QDesktopServices::openUrl(QUrl("https://aitum.tv/contribute")); });
-+#endif
+-	// Contribute Button
+-	auto contributeButton = toolbar->addAction(generateEmojiQIcon("❤️", toolbar->palette().color(QPalette::Text)),
+-						   QString::fromUtf8(obs_module_text("Donate")));
+-	contributeButton->setProperty("themeID", "icon-aitum-donate");
+-	contributeButton->setProperty("class", "icon-aitum-donate");
+-	toolbar->widgetForAction(contributeButton)->setProperty("themeID", "icon-aitum-donate");
+-	toolbar->widgetForAction(contributeButton)->setProperty("class", "icon-aitum-donate");
+-	contributeButton->setToolTip(QString::fromUtf8(obs_module_text("AitumStreamSuiteDonate")));
+-	QAction::connect(contributeButton, &QAction::triggered,
+-			 [] { QDesktopServices::openUrl(QUrl("https://aitum.tv/contribute")); });
+-
+-	// Aitum Button
+-	auto aitumButton = toolbar->addAction(QIcon(":/aitum/media/aitum.png"), QString::fromUtf8(obs_module_text("Aitum")));
+-	aitumButton->setProperty("themeID", "icon-aitum");
+-	aitumButton->setProperty("class", "icon-aitum");
+-	toolbar->widgetForAction(aitumButton)->setProperty("themeID", "icon-aitum");
+-	toolbar->widgetForAction(aitumButton)->setProperty("class", "icon-aitum");
+-	aitumButton->setToolTip(QString::fromUtf8("https://aitum.tv"));
+-	QAction::connect(aitumButton, &QAction::triggered, [] { QDesktopServices::openUrl(QUrl("https://aitum.tv")); });
+-
++	/* Floppa Studio: no donate or aitum.tv buttons; Aitum is credited in About, README.txt and on the website */
+ 	auto addCanvas = toolbar->addAction(QString::fromUtf8(obs_module_text("AddCanvas")));
+ 	QAction::connect(addCanvas, &QAction::triggered, [] { open_config_dialog(1, nullptr); });
  
- 	// Aitum Button
- 	auto aitumButton = toolbar->addAction(QIcon(":/aitum/media/aitum.png"), QString::fromUtf8(obs_module_text("Aitum")));
-@@ -2486,8 +2493,9 @@ bool obs_module_load(void)
- 		url += pguid;
- 	}
+@@ -2479,15 +2087,7 @@ bool obs_module_load(void)
+ 	obs_frontend_add_dock_by_id("AitumStreamSuiteTransitions", obs_module_text("AitumStreamSuiteTransitions"),
+ 				    transitions_dock);
  
+-	std::string url = "https://api.aitum.tv/plugin/streamsuite?version=" PROJECT_VERSION;
+-	const char *pguid = config_get_string(obs_frontend_get_app_config(), "General", "InstallGUID");
+-	if (pguid) {
+-		url += "&uuid=";
+-		url += pguid;
+-	}
+-
 -	version_download_info =
 -		download_info_create_single("[Aitum Stream Suite]", "OBS", url.c_str(), version_info_downloaded, nullptr);
-+	/* Floppa Studio: no version/partner/extension request to api.aitum.tv (updates come with Floppa Studio) */
-+	UNUSED_PARAMETER(url);
-+	version_download_info = nullptr;
++	/* Floppa Studio: Aitum's version check, partner blocks, extensions and online docks are removed */
  	return true;
  }
  
+@@ -2616,10 +2216,6 @@ void obs_module_unload()
+ 	unload_obs_websocket();
+ 	obs_frontend_remove_save_callback(save_load, nullptr);
+ 	obs_frontend_remove_event_callback(frontend_event, nullptr);
+-	if (version_download_info) {
+-		download_info_destroy(version_download_info);
+-		version_download_info = nullptr;
+-	}
+ 	if (current_profile_config) {
+ 		obs_data_release(current_profile_config);
+ 		current_profile_config = nullptr;
+@@ -2651,11 +2247,6 @@ void obs_module_unload()
+ 	}
+ 	empty_docks.clear();
+ 
+-	DestroyPanelCookieManager();
+-	if (cef) {
+-		delete cef;
+-		cef = nullptr;
+-	}
+ }
+ 
+ MODULE_EXPORT const char *obs_module_description(void)
+diff --git a/src/dialogs/config-dialog.cpp b/src/dialogs/config-dialog.cpp
+index ad51efa..820ab8f 100644
+--- a/src/dialogs/config-dialog.cpp
++++ b/src/dialogs/config-dialog.cpp
+@@ -122,10 +122,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+ 	listwidgetitem->setIcon(main_window->property("defaultIcon").value<QIcon>());
+ 	listwidgetitem->setText(QString::fromUtf8(obs_module_text("Help")));
+ 
+-	listwidgetitem = new QListWidgetItem(listWidget);
+-	listwidgetitem->setIcon(QIcon(QString::fromUtf8(":/aitum/media/aitum.png")));
+-	listwidgetitem->setText(QString::fromUtf8(obs_module_text("SupportButton")));
+-
+ 	listWidget->setCurrentRow(0);
+ 	listWidget->setSpacing(1);
+ 
+@@ -167,15 +163,9 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+ 	generalHelpButton->setIcon(main_window->property("defaultIcon").value<QIcon>());
+ 	//generalHelpButton->setIconSize(QSize(100, 100));
+ 
+-	generalSupportAitumButton = new QToolButton();
+-	generalSupportAitumButton->setText(QString::fromUtf8(obs_module_text("SupportButton")));
+-	generalSupportAitumButton->setIcon(QIcon(QString::fromUtf8(":/aitum/media/aitum.png")));
+-	//generalSupportAitumButton->setIconSize(QSize(100, 100));
+-
+ 	buttonLayout->addWidget(generalCanvasButton, 0);
+ 	buttonLayout->addWidget(generalOutputsButton, 0);
+ 	buttonLayout->addWidget(generalHelpButton, 0);
+-	buttonLayout->addWidget(generalSupportAitumButton, 0);
+ 
+ 	buttonGroupBox->setLayout(buttonLayout);
+ 
+@@ -259,7 +249,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+ 	auto canvas_title = new QLabel(QString::fromUtf8(obs_module_text("Canvas")));
+ 	canvas_title->setStyleSheet(QString::fromUtf8("font-weight: bold;"));
+ 	canvas_title_layout->addWidget(canvas_title, 0, Qt::AlignLeft);
+-	//auto guide_link = new QLabel(QString::fromUtf8("<a href=\"https://l.aitum.tv/vh-streaming-settings\">") + QString::fromUtf8(obs_module_text("ViewGuide")) + QString::fromUtf8("</a>"));
+ 	//guide_link->setOpenExternalLinks(true);
+ 
+ 	auto addButton = new QPushButton(QIcon(":/res/images/plus.svg"), QString::fromUtf8(obs_module_text("AddCanvas")));
+@@ -306,7 +295,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+ 	auto output_title = new QLabel(QString::fromUtf8(obs_module_text("Outputs")));
+ 	output_title->setStyleSheet(QString::fromUtf8("font-weight: bold;"));
+ 	output_title_layout->addWidget(output_title, 0, Qt::AlignLeft);
+-	//auto guide_link = new QLabel(QString::fromUtf8("<a href=\"https://l.aitum.tv/vh-streaming-settings\">") + QString::fromUtf8(obs_module_text("ViewGuide")) + QString::fromUtf8("</a>"));
+ 	//guide_link->setOpenExternalLinks(true);
+ 	//	addButton = new QPushButton(QIcon(":/res/images/plus.svg"), QString::fromUtf8(obs_module_text("AddOutput")));
+ 	//	addButton->setProperty("themeID", QVariant(QString::fromUtf8("addIconSmall")));
+@@ -417,39 +405,14 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+ 
+ 	outputsPage->setLayout(outputsLayout);
+ 
+-	// Support page
+-	QWidget *supportPage = new QWidget;
+-	auto supportPageLayout = new QVBoxLayout;
+-	supportPage->setLayout(supportPageLayout);
+-
+-	auto supportInfoBox = new QGroupBox(QString::fromUtf8(obs_module_text("SupportTitle")));
+-	supportInfoBox->setStyleSheet("padding-top: 12px");
+-	auto supportLayout = new QVBoxLayout;
+-	supportInfoBox->setLayout(supportLayout);
+-
+-	auto supportLabel = new QLabel(QString::fromUtf8(obs_module_text("SupportText")));
+-	supportLabel->setStyleSheet("font-size: 14px");
+-	supportLabel->setWordWrap(true);
+-	supportLabel->setTextFormat(Qt::RichText);
+-	supportLabel->setOpenExternalLinks(true);
+-	supportLayout->addWidget(supportLabel, 1);
+-	supportPageLayout->addWidget(supportInfoBox, 1, Qt::AlignTop);
+-
+-	settingsPages->addWidget(supportPage);
+ 
+ 	///
+ 	const auto version =
+ 		new QLabel(QString::fromUtf8(obs_module_text("Version")) + " " + QString::fromUtf8(PROJECT_VERSION) + " " +
+-			   QString::fromUtf8(obs_module_text("MadeBy")) + " <a href=\"https://aitum.tv\">Aitum</a>");
++			   QString::fromUtf8("(Aitum Stream Suite, built into Floppa Studio)"));
+ 	version->setOpenExternalLinks(true);
+ 	version->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+ 
+-	newVersion = new QLabel;
+-	newVersion->setProperty("themeID", "warning");
+-	newVersion->setProperty("class", "text-warning");
+-	newVersion->setVisible(false);
+-	newVersion->setOpenExternalLinks(true);
+-	newVersion->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+ 
+ 	auto buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+ 
+@@ -458,7 +421,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+ 
+ 	QHBoxLayout *bottomLayout = new QHBoxLayout;
+ 	bottomLayout->addWidget(version, 1, Qt::AlignLeft);
+-	bottomLayout->addWidget(newVersion, 1, Qt::AlignLeft);
+ 	bottomLayout->addWidget(buttonBox, 0, Qt::AlignRight);
+ 
+ 	QHBoxLayout *contentLayout = new QHBoxLayout;
+@@ -480,9 +442,7 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+ 
+ 	connect(generalOutputsButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(2); });
+ 
+-	connect(generalHelpButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 2); });
+-
+-	connect(generalSupportAitumButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 1); });
++	connect(generalHelpButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 1); });
+ }
+ 
+ OBSBasicSettings::~OBSBasicSettings()
+@@ -553,11 +513,6 @@ QIcon OBSBasicSettings::GetCanvasIcon() const
+ 	return listWidget->item(1)->icon();
+ }
+ 
+-QIcon OBSBasicSettings::GetAitumIcon() const
+-{
+-	return listWidget->item(5)->icon();
+-}
+-
+ void OBSBasicSettings::SetGeneralIcon(const QIcon &icon)
+ {
+ 	listWidget->item(0)->setIcon(icon);
+@@ -619,12 +574,6 @@ void OBSBasicSettings::SetCanvasIcon(const QIcon &icon)
+ 	generalCanvasButton->setIcon(icon);
+ }
+ 
+-void OBSBasicSettings::SetAitumIcon(const QIcon &icon)
+-{
+-	listWidget->item(5)->setIcon(icon);
+-	generalSupportAitumButton->setIcon(icon);
+-}
+-
+ void OBSBasicSettings::AddCanvas(QFormLayout *canvasesLayout, obs_data_t *settings, obs_data_array_t *canvas)
+ {
+ 	auto canvasGroup = new QGroupBox;
+@@ -1338,15 +1287,6 @@ void OBSBasicSettings::RefreshProperties(obs_properties_t *properties, QFormLayo
+ 	}
+ }
+ 
+-void OBSBasicSettings::SetNewerVersion(QString newer_version_available)
+-{
+-	if (newer_version_available.isEmpty()) {
+-		return;
+-	}
+-	newVersion->setText(QString::fromUtf8(obs_module_text("NewVersion")).arg(newer_version_available));
+-	newVersion->setVisible(true);
+-}
+-
+ void OBSBasicSettings::AddCanvas()
+ {
+ 	QString newName = QString::fromUtf8(obs_module_text("AitumStreamSuiteCanvas"));
+diff --git a/src/dialogs/config-dialog.hpp b/src/dialogs/config-dialog.hpp
+index dbdf632..a414e57 100644
+--- a/src/dialogs/config-dialog.hpp
++++ b/src/dialogs/config-dialog.hpp
+@@ -30,7 +30,6 @@ class OBSBasicSettings : public QDialog {
+ 	Q_PROPERTY(QIcon advancedIcon READ GetAdvancedIcon WRITE SetAdvancedIcon DESIGNABLE true)
+ 	Q_PROPERTY(QIcon helpIcon READ GetHelpIcon WRITE SetHelpIcon DESIGNABLE true)
+ 	Q_PROPERTY(QIcon canvasIcon READ GetCanvasIcon WRITE SetCanvasIcon DESIGNABLE true)
+-	Q_PROPERTY(QIcon aitumIcon READ GetAitumIcon WRITE SetAitumIcon DESIGNABLE true)
+ private:
+ 	QListWidget *listWidget;
+ 
+@@ -45,7 +44,6 @@ private:
+ 	QIcon GetAdvancedIcon() const;
+ 	QIcon GetHelpIcon() const;
+ 	QIcon GetCanvasIcon() const;
+-	QIcon GetAitumIcon() const;
+ 
+ 	void AddCanvas(QFormLayout *canvasLayout, obs_data_t *settings, obs_data_array_t *canvas);
+ 	void AddUnmanagedCanvas(const std::string name);
+@@ -71,14 +69,12 @@ private:
+ 
+ 	QFormLayout *canvasLayout;
+ 	QFormLayout *outputsLayout;
+-	QLabel *newVersion;
+ 
+ 	QTextEdit *troubleshooterText;
+ 
+ 	QToolButton *generalCanvasButton;
+ 	QToolButton *generalOutputsButton;
+ 	QToolButton *generalHelpButton;
+-	QToolButton *generalSupportAitumButton;
+ 
+ 	QCheckBox *mainStream;
+ 	QCheckBox *mainRecord;
+@@ -108,14 +104,12 @@ private slots:
+ 	void SetAdvancedIcon(const QIcon &icon);
+ 	void SetHelpIcon(const QIcon &icon);
+ 	void SetCanvasIcon(const QIcon &icon);
+-	void SetAitumIcon(const QIcon &icon);
+ 
+ public:
+ 	OBSBasicSettings(QMainWindow *parent = nullptr);
+ 	~OBSBasicSettings();
+ 
+ 	void LoadSettings(obs_data_t *settings);
+-	void SetNewerVersion(QString newer_version_available);
+ 	void ShowTab(int i);
+ 	void SetCreateType(const char *create_type);
+ 	void SaveHotkeys();
+diff --git a/src/docks/browser-dock.cpp b/src/docks/browser-dock.cpp
+deleted file mode 100644
+index 2d2d8c6..0000000
+--- a/src/docks/browser-dock.cpp
++++ /dev/null
+@@ -1,1378 +0,0 @@
+-#include "browser-dock.hpp"
+-#include <obs-frontend-api.h>
+-#include <QEvent>
+-#include <QEventLoop>
+-#include <QMenu>
+-#include <QMouseEvent>
+-#include <QThread>
+-#include <QVBoxLayout>
+-#include <QWindow>
+-#include <random>
+-#include <src/utils/obs-websocket-api.h>
+-
+-#ifdef _WIN32
+-#define WIN32_LEAN_AND_MEAN
+-#include <Windows.h>
+-#elif !defined(__APPLE__)
+-#include <obs-nix-platform.h>
+-#endif
+-
+-#ifdef ENABLE_WAYLAND
+-#include <QGuiApplication>
+-#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
+-#include <qpa/qplatformnativeinterface.h>
+-#endif
+-#endif
+-
+-QCef *cef = nullptr;
+-QCefCookieManager *panel_cookies = nullptr;
+-
+-#if defined(WIN32)
+-#define CEF_CALLBACK __stdcall
+-#else
+-#define CEF_CALLBACK
+-#endif
+-
+-extern "C" {
+-typedef struct _cef_string_utf8_t {
+-	char *str;
+-	size_t length;
+-	void (*dtor)(char *str);
+-} cef_string_utf8_t;
+-
+-typedef struct _cef_string_utf16_t {
+-	char16_t *str;
+-	size_t length;
+-	void (*dtor)(char16_t *str);
+-} cef_string_utf16_t;
+-
+-typedef cef_string_utf16_t cef_string_t;
+-typedef struct _cef_string_multimap_t *cef_string_multimap_t;
+-typedef cef_string_utf8_t *cef_string_userfree_utf8_t;
+-typedef cef_string_utf16_t *cef_string_userfree_utf16_t;
+-typedef cef_string_userfree_utf16_t cef_string_userfree_t;
+-
+-typedef struct _cef_base_ref_counted_t {
+-	size_t size;
+-	void(CEF_CALLBACK *add_ref)(struct _cef_base_ref_counted_t *self);
+-	int(CEF_CALLBACK *release)(struct _cef_base_ref_counted_t *self);
+-	int(CEF_CALLBACK *has_one_ref)(struct _cef_base_ref_counted_t *self);
+-	int(CEF_CALLBACK *has_at_least_one_ref)(struct _cef_base_ref_counted_t *self);
+-} cef_base_ref_counted_t;
+-
+-typedef struct _cef_stream_reader_t {
+-	cef_base_ref_counted_t base;
+-	size_t(CEF_CALLBACK *read)(struct _cef_stream_reader_t *self, void *ptr, size_t size, size_t n);
+-	int(CEF_CALLBACK *seek)(struct _cef_stream_reader_t *self, int64_t offset, int whence);
+-	int64_t(CEF_CALLBACK *tell)(struct _cef_stream_reader_t *self);
+-	int(CEF_CALLBACK *eof)(struct _cef_stream_reader_t *self);
+-	int(CEF_CALLBACK *may_block)(struct _cef_stream_reader_t *self);
+-} cef_stream_reader_t;
+-
+-typedef struct _cef_resource_handler_t {
+-	cef_base_ref_counted_t base;
+-	int(CEF_CALLBACK *open)(struct _cef_resource_handler_t *self, struct _cef_request_t *request, int *handle_request,
+-				struct _cef_callback_t *callback);
+-	int(CEF_CALLBACK *process_request)(struct _cef_resource_handler_t *self, struct _cef_request_t *request,
+-					   struct _cef_callback_t *callback);
+-	void(CEF_CALLBACK *get_response_headers)(struct _cef_resource_handler_t *self, struct _cef_response_t *response,
+-						 int64_t *response_length, cef_string_t *redirectUrl);
+-	int(CEF_CALLBACK *skip)(struct _cef_resource_handler_t *self, int64_t bytes_to_skip, int64_t *bytes_skipped,
+-				struct _cef_resource_skip_callback_t *callback);
+-	int(CEF_CALLBACK *read)(struct _cef_resource_handler_t *self, void *data_out, int bytes_to_read, int *bytes_read,
+-				struct _cef_resource_read_callback_t *callback);
+-	int(CEF_CALLBACK *read_response)(struct _cef_resource_handler_t *self, void *data_out, int bytes_to_read, int *bytes_read,
+-					 struct _cef_callback_t *callback);
+-	void(CEF_CALLBACK *cancel)(struct _cef_resource_handler_t *self);
+-} cef_resource_handler_t;
+-
+-typedef struct _file_cef_resource_handler_t {
+-	cef_resource_handler_t resource_handler;
+-	cef_string_userfree_t mimetype;
+-	cef_stream_reader_t *reader;
+-	size_t refcount;
+-} file_cef_resource_handler_t;
+-
+-typedef struct _obs_websocket_cef_resource_handler_t {
+-	cef_resource_handler_t resource_handler;
+-	char *request_type;
+-	struct obs_websocket_request_response *response;
+-	size_t response_data_pos;
+-	size_t refcount;
+-} obs_websocket_cef_resource_handler_t;
+-
+-typedef struct _cef_scheme_handler_factory_t {
+-	cef_base_ref_counted_t base;
+-	struct _cef_resource_handler_t *(CEF_CALLBACK *create)(struct _cef_scheme_handler_factory_t *self,
+-							       struct _cef_browser_t *browser, struct _cef_frame_t *frame,
+-							       const cef_string_t *scheme_name, struct _cef_request_t *request);
+-} cef_scheme_handler_factory_t;
+-
+-typedef enum {
+-	REFERRER_POLICY_CLEAR_REFERRER_ON_TRANSITION_FROM_SECURE_TO_INSECURE,
+-	REFERRER_POLICY_DEFAULT = REFERRER_POLICY_CLEAR_REFERRER_ON_TRANSITION_FROM_SECURE_TO_INSECURE,
+-	REFERRER_POLICY_REDUCE_REFERRER_GRANULARITY_ON_TRANSITION_CROSS_ORIGIN,
+-	REFERRER_POLICY_ORIGIN_ONLY_ON_TRANSITION_CROSS_ORIGIN,
+-	REFERRER_POLICY_NEVER_CLEAR_REFERRER,
+-	REFERRER_POLICY_ORIGIN,
+-	REFERRER_POLICY_CLEAR_REFERRER_ON_TRANSITION_CROSS_ORIGIN,
+-	REFERRER_POLICY_ORIGIN_CLEAR_ON_TRANSITION_FROM_SECURE_TO_INSECURE,
+-	REFERRER_POLICY_NO_REFERRER,
+-	REFERRER_POLICY_NUM_VALUES,
+-} cef_referrer_policy_t;
+-
+-typedef enum {
+-	RT_MAIN_FRAME = 0,
+-	RT_SUB_FRAME,
+-	RT_STYLESHEET,
+-	RT_SCRIPT,
+-	RT_IMAGE,
+-	RT_FONT_RESOURCE,
+-	RT_SUB_RESOURCE,
+-	RT_OBJECT,
+-	RT_MEDIA,
+-	RT_WORKER,
+-	RT_SHARED_WORKER,
+-	RT_PREFETCH,
+-	RT_FAVICON,
+-	RT_XHR,
+-	RT_PING,
+-	RT_SERVICE_WORKER,
+-	RT_CSP_REPORT,
+-	RT_PLUGIN_RESOURCE,
+-	RT_NAVIGATION_PRELOAD_MAIN_FRAME = 19,
+-	RT_NAVIGATION_PRELOAD_SUB_FRAME,
+-	RT_NUM_VALUES,
+-} cef_resource_type_t;
+-
+-typedef enum {
+-	TT_LINK,
+-	TT_EXPLICIT,
+-	TT_AUTO_BOOKMARK,
+-	TT_AUTO_SUBFRAME,
+-	TT_MANUAL_SUBFRAME,
+-	TT_GENERATED,
+-	TT_AUTO_TOPLEVEL,
+-	TT_FORM_SUBMIT,
+-	TT_RELOAD,
+-	TT_KEYWORD,
+-	TT_KEYWORD_GENERATED,
+-	TT_NUM_VALUES,
+-	TT_SOURCE_MASK = 0xFF,
+-	TT_BLOCKED_FLAG = 0x00800000,
+-	TT_FORWARD_BACK_FLAG = 0x01000000,
+-	TT_DIRECT_LOAD_FLAG = 0x02000000,
+-	TT_HOME_PAGE_FLAG = 0x04000000,
+-	TT_FROM_API_FLAG = 0x08000000,
+-	TT_CHAIN_START_FLAG = 0x10000000,
+-	TT_CHAIN_END_FLAG = 0x20000000,
+-	TT_CLIENT_REDIRECT_FLAG = 0x40000000,
+-	TT_SERVER_REDIRECT_FLAG = 0x80000000,
+-	TT_IS_REDIRECT_MASK = 0xC0000000,
+-	TT_QUALIFIER_MASK = 0xFFFFFF00,
+-} cef_transition_type_t;
+-
+-typedef enum {
+-	ERR_NONE = 0,
+-} cef_errorcode_t;
+-
+-typedef enum {
+-	UU_NONE = 0,
+-	UU_NORMAL = 1 << 0,
+-	UU_SPACES = 1 << 1,
+-	UU_PATH_SEPARATORS = 1 << 2,
+-	UU_URL_SPECIAL_CHARS_EXCEPT_PATH_SEPARATORS = 1 << 3,
+-	UU_REPLACE_PLUS_WITH_SPACE = 1 << 4,
+-} cef_uri_unescape_rule_t;
+-
+-typedef enum {
+-	PDE_TYPE_EMPTY = 0,
+-	PDE_TYPE_BYTES,
+-	PDE_TYPE_FILE,
+-	PDE_TYPE_NUM_VALUES,
+-} cef_postdataelement_type_t;
+-
+-typedef struct _cef_post_data_element_t {
+-	cef_base_ref_counted_t base;
+-	int(CEF_CALLBACK *is_read_only)(struct _cef_post_data_element_t *self);
+-	void(CEF_CALLBACK *set_to_empty)(struct _cef_post_data_element_t *self);
+-	void(CEF_CALLBACK *set_to_file)(struct _cef_post_data_element_t *self, const cef_string_t *fileName);
+-	void(CEF_CALLBACK *set_to_bytes)(struct _cef_post_data_element_t *self, size_t size, const void *bytes);
+-	cef_postdataelement_type_t(CEF_CALLBACK *get_type)(struct _cef_post_data_element_t *self);
+-	cef_string_userfree_t(CEF_CALLBACK *get_file)(struct _cef_post_data_element_t *self);
+-	size_t(CEF_CALLBACK *get_bytes_count)(struct _cef_post_data_element_t *self);
+-	size_t(CEF_CALLBACK *get_bytes)(struct _cef_post_data_element_t *self, size_t size, void *bytes);
+-} cef_post_data_element_t;
+-
+-typedef struct _cef_post_data_t {
+-	cef_base_ref_counted_t base;
+-	int(CEF_CALLBACK *is_read_only)(struct _cef_post_data_t *self);
+-	int(CEF_CALLBACK *has_excluded_elements)(struct _cef_post_data_t *self);
+-	size_t(CEF_CALLBACK *get_element_count)(struct _cef_post_data_t *self);
+-	void(CEF_CALLBACK *get_elements)(struct _cef_post_data_t *self, size_t *elementsCount,
+-					 struct _cef_post_data_element_t **elements);
+-	int(CEF_CALLBACK *remove_element)(struct _cef_post_data_t *self, struct _cef_post_data_element_t *element);
+-	int(CEF_CALLBACK *add_element)(struct _cef_post_data_t *self, struct _cef_post_data_element_t *element);
+-	void(CEF_CALLBACK *remove_elements)(struct _cef_post_data_t *self);
+-} cef_post_data_t;
+-
+-typedef struct _cef_request_t {
+-	cef_base_ref_counted_t base;
+-	int(CEF_CALLBACK *is_read_only)(struct _cef_request_t *self);
+-	cef_string_userfree_t(CEF_CALLBACK *get_url)(struct _cef_request_t *self);
+-	void(CEF_CALLBACK *set_url)(struct _cef_request_t *self, const cef_string_t *url);
+-	cef_string_userfree_t(CEF_CALLBACK *get_method)(struct _cef_request_t *self);
+-	void(CEF_CALLBACK *set_method)(struct _cef_request_t *self, const cef_string_t *method);
+-	void(CEF_CALLBACK *set_referrer)(struct _cef_request_t *self, const cef_string_t *referrer_url,
+-					 cef_referrer_policy_t policy);
+-	cef_string_userfree_t(CEF_CALLBACK *get_referrer_url)(struct _cef_request_t *self);
+-	cef_referrer_policy_t(CEF_CALLBACK *get_referrer_policy)(struct _cef_request_t *self);
+-	struct _cef_post_data_t *(CEF_CALLBACK *get_post_data)(struct _cef_request_t *self);
+-	void(CEF_CALLBACK *set_post_data)(struct _cef_request_t *self, struct _cef_post_data_t *postData);
+-	void(CEF_CALLBACK *get_header_map)(struct _cef_request_t *self, cef_string_multimap_t headerMap);
+-	void(CEF_CALLBACK *set_header_map)(struct _cef_request_t *self, cef_string_multimap_t headerMap);
+-	cef_string_userfree_t(CEF_CALLBACK *get_header_by_name)(struct _cef_request_t *self, const cef_string_t *name);
+-	void(CEF_CALLBACK *set_header_by_name)(struct _cef_request_t *self, const cef_string_t *name, const cef_string_t *value,
+-					       int overwrite);
+-	void(CEF_CALLBACK *set)(struct _cef_request_t *self, const cef_string_t *url, const cef_string_t *method,
+-				struct _cef_post_data_t *postData, cef_string_multimap_t headerMap);
+-	int(CEF_CALLBACK *get_flags)(struct _cef_request_t *self);
+-	void(CEF_CALLBACK *set_flags)(struct _cef_request_t *self, int flags);
+-	cef_string_userfree_t(CEF_CALLBACK *get_first_party_for_cookies)(struct _cef_request_t *self);
+-	void(CEF_CALLBACK *set_first_party_for_cookies)(struct _cef_request_t *self, const cef_string_t *url);
+-	cef_resource_type_t(CEF_CALLBACK *get_resource_type)(struct _cef_request_t *self);
+-	cef_transition_type_t(CEF_CALLBACK *get_transition_type)(struct _cef_request_t *self);
+-	uint64_t(CEF_CALLBACK *get_identifier)(struct _cef_request_t *self);
+-} cef_request_t;
+-
+-typedef struct _cef_urlparts_t {
+-	size_t size;
+-	cef_string_t spec;
+-	cef_string_t scheme;
+-	cef_string_t username;
+-	cef_string_t password;
+-	cef_string_t host;
+-	cef_string_t port;
+-	cef_string_t origin;
+-	cef_string_t path;
+-	cef_string_t query;
+-	cef_string_t fragment;
+-} cef_urlparts_t;
+-
+-typedef struct _cef_callback_t {
+-	cef_base_ref_counted_t base;
+-	void(CEF_CALLBACK *cont)(struct _cef_callback_t *self);
+-	void(CEF_CALLBACK *cancel)(struct _cef_callback_t *self);
+-} cef_callback_t;
+-
+-typedef struct _cef_response_t {
+-	cef_base_ref_counted_t base;
+-	int(CEF_CALLBACK *is_read_only)(struct _cef_response_t *self);
+-	cef_errorcode_t(CEF_CALLBACK *get_error)(struct _cef_response_t *self);
+-	void(CEF_CALLBACK *set_error)(struct _cef_response_t *self, cef_errorcode_t error);
+-	int(CEF_CALLBACK *get_status)(struct _cef_response_t *self);
+-	void(CEF_CALLBACK *set_status)(struct _cef_response_t *self, int status);
+-	cef_string_userfree_t(CEF_CALLBACK *get_status_text)(struct _cef_response_t *self);
+-	void(CEF_CALLBACK *set_status_text)(struct _cef_response_t *self, const cef_string_t *statusText);
+-	cef_string_userfree_t(CEF_CALLBACK *get_mime_type)(struct _cef_response_t *self);
+-	void(CEF_CALLBACK *set_mime_type)(struct _cef_response_t *self, const cef_string_t *mimeType);
+-	cef_string_userfree_t(CEF_CALLBACK *get_charset)(struct _cef_response_t *self);
+-	void(CEF_CALLBACK *set_charset)(struct _cef_response_t *self, const cef_string_t *charset);
+-	cef_string_userfree_t(CEF_CALLBACK *get_header_by_name)(struct _cef_response_t *self, const cef_string_t *name);
+-	void(CEF_CALLBACK *set_header_by_name)(struct _cef_response_t *self, const cef_string_t *name, const cef_string_t *value,
+-					       int overwrite);
+-	void(CEF_CALLBACK *get_header_map)(struct _cef_response_t *self, cef_string_multimap_t headerMap);
+-	void(CEF_CALLBACK *set_header_map)(struct _cef_response_t *self, cef_string_multimap_t headerMap);
+-	cef_string_userfree_t(CEF_CALLBACK *get_url)(struct _cef_response_t *self);
+-	void(CEF_CALLBACK *set_url)(struct _cef_response_t *self, const cef_string_t *url);
+-} cef_response_t;
+-
+-typedef struct _cef_resource_skip_callback_t {
+-	cef_base_ref_counted_t base;
+-	void(CEF_CALLBACK *cont)(struct _cef_resource_skip_callback_t *self, int64_t bytes_skipped);
+-} cef_resource_skip_callback_t;
+-
+-typedef struct _cef_resource_read_callback_t {
+-	cef_base_ref_counted_t base;
+-	void(CEF_CALLBACK *cont)(struct _cef_resource_read_callback_t *self, int bytes_read);
+-} cef_resource_read_callback_t;
+-
+-cef_scheme_handler_factory_t factory{};
+-
+-int (*cef_parse_url)(const cef_string_t *url, struct _cef_urlparts_t *parts) = nullptr;
+-void (*cef_string_userfree_free)(cef_string_userfree_t str) = nullptr;
+-cef_string_userfree_utf8_t (*cef_string_userfree_utf8_alloc)(void) = nullptr;
+-int (*cef_string_utf16_to_utf8)(const char16_t *src, size_t src_len, cef_string_utf8_t *output) = nullptr;
+-void (*cef_string_userfree_utf8_free)(cef_string_userfree_utf8_t str) = nullptr;
+-cef_string_userfree_t (*cef_uridecode)(cef_string_t *text, int convert_to_utf8, cef_uri_unescape_rule_t unescape_rule) = nullptr;
+-cef_stream_reader_t *(*cef_stream_reader_create_for_file)(const cef_string_t *fileName) = nullptr;
+-cef_string_userfree_t (*cef_get_mime_type)(const cef_string_t *extension) = nullptr;
+-int (*cef_string_set)(const char16_t *, size_t, cef_string_t *) = nullptr;
+-int (*cef_string_utf8_to_utf16)(const char *src, size_t src_len, cef_string_utf16_t *output) = nullptr;
+-cef_string_userfree_utf16_t (*cef_string_userfree_utf16_alloc)(void) = nullptr;
+-}
+-
+-cef_resource_handler_t *scheme_factory(struct _cef_scheme_handler_factory_t *self, struct _cef_browser_t *browser,
+-				       struct _cef_frame_t *frame, const cef_string_t *scheme_name, struct _cef_request_t *request)
+-{
+-	UNUSED_PARAMETER(self);
+-	UNUSED_PARAMETER(browser);
+-	UNUSED_PARAMETER(frame);
+-	UNUSED_PARAMETER(scheme_name);
+-	if (!request) {
+-		return nullptr;
+-	}
+-
+-	cef_urlparts_t parts{};
+-	parts.size = sizeof(cef_urlparts_t);
+-	/* auto referrer = request->get_referrer_url(request);
+-	if (referrer) {
+-		auto r = cef_parse_url(referrer, &parts);
+-		cef_string_userfree_free(referrer);
+-		if (r == 0) {
+-			return nullptr;
+-		}
+-		if (parts.host.length) {
+-			auto host = cef_string_userfree_utf8_alloc();
+-			cef_string_utf16_to_utf8(parts.host.str, parts.host.length, host);
+-			if (strcmp(host->str, "chat.aitumsuite.tv") != 0) {
+-				cef_string_userfree_utf8_free(host);
+-				return nullptr;
+-			}
+-			cef_string_userfree_utf8_free(host);
+-		}
+-	}*/
+-	auto url = request->get_url(request);
+-
+-	auto r = cef_parse_url(url, &parts);
+-	cef_string_userfree_free(url);
+-	if (r == 0) {
+-		return nullptr;
+-	}
+-
+-	auto path = cef_uridecode(&parts.path, 1, UU_SPACES);
+-	auto path2 = cef_uridecode(path, 1, UU_URL_SPECIAL_CHARS_EXCEPT_PATH_SEPARATORS);
+-	cef_string_userfree_free(path);
+-
+-	auto path3 = cef_string_userfree_utf8_alloc();
+-	cef_string_utf16_to_utf8(path2->str, path2->length, path3);
+-	cef_string_userfree_free(path2);
+-
+-	std::string filePath = path3->str;
+-
+-	cef_string_userfree_utf8_free(path3);
+-	filePath = filePath.substr(1);
+-
+-	if (filePath.find(".") == std::string::npos && filePath.find("/") == std::string::npos &&
+-	    filePath.find("\\") == std::string::npos) {
+-		auto owrh = (obs_websocket_cef_resource_handler_t *)bzalloc(sizeof(obs_websocket_cef_resource_handler_t));
+-		owrh->request_type = bstrdup(filePath.c_str());
+-		auto resource_handler = &owrh->resource_handler;
+-		owrh->refcount = 1;
+-		resource_handler->base.size = sizeof(cef_resource_handler_t);
+-		resource_handler->base.add_ref = [](cef_base_ref_counted_t *self) {
+-			((obs_websocket_cef_resource_handler_t *)self)->refcount++;
+-		};
+-		resource_handler->base.release = [](cef_base_ref_counted_t *self) -> int {
+-			auto s = (obs_websocket_cef_resource_handler_t *)self;
+-			s->refcount--;
+-			if (!s->refcount) {
+-				obs_websocket_request_response_free(s->response);
+-				bfree(s->request_type);
+-				bfree(self);
+-			}
+-			return 1;
+-		};
+-		resource_handler->base.has_at_least_one_ref = [](cef_base_ref_counted_t *self) -> int {
+-			return ((obs_websocket_cef_resource_handler_t *)self)->refcount >= 1 ? 1 : 0;
+-		};
+-		resource_handler->base.has_one_ref = [](cef_base_ref_counted_t *self) -> int {
+-			return ((obs_websocket_cef_resource_handler_t *)self)->refcount == 1 ? 1 : 0;
+-		};
+-		resource_handler->open = [](struct _cef_resource_handler_t *self, struct _cef_request_t *request,
+-					    int *handle_request, struct _cef_callback_t *callback) -> int {
+-			auto s = (obs_websocket_cef_resource_handler_t *)self;
+-
+-			auto post_data = request->get_post_data(request);
+-			if (post_data) {
+-				size_t count = post_data->get_element_count(post_data);
+-				if (count) {
+-					cef_post_data_element_t *elements = nullptr;
+-					post_data->get_elements(post_data, &count, &elements);
+-					for (size_t i = 0; i < count; i++) {
+-						if (s->response) {
+-							elements[i].base.release(&elements[i].base);
+-							continue;
+-						}
+-						auto bc = elements[i].get_bytes_count(&elements[i]);
+-						if (bc) {
+-							auto bytes = (char *)bmalloc(bc + 1);
+-							elements[i].get_bytes(&elements[i], bc, bytes);
+-							bytes[bc] = '\0';
+-
+-							auto json_data = obs_data_create_from_json(bytes);
+-							if (json_data) {
+-								s->response =
+-									obs_websocket_call_request(s->request_type, json_data);
+-								obs_data_release(json_data);
+-							}
+-							bfree(bytes);
+-						}
+-						elements[i].base.release(&elements[i].base);
+-					}
+-				} else {
+-					s->response = obs_websocket_call_request(s->request_type);
+-				}
+-				post_data->base.release(&post_data->base);
+-			} else {
+-				s->response = obs_websocket_call_request(s->request_type);
+-			}
+-			if (s->response) {
+-				*handle_request = 1;
+-				callback->cont(callback);
+-				return 1;
+-			} else {
+-				*handle_request = 1;
+-				callback->cancel(callback);
+-				return 0;
+-			}
+-		};
+-		resource_handler->process_request = [](struct _cef_resource_handler_t *self, struct _cef_request_t *request,
+-						       struct _cef_callback_t *callback) -> int {
+-			UNUSED_PARAMETER(self);
+-			UNUSED_PARAMETER(request);
+-			callback->cont(callback);
+-			return 1;
+-		};
+-		resource_handler->get_response_headers = [](struct _cef_resource_handler_t *self, struct _cef_response_t *response,
+-							    int64_t *response_length, cef_string_t *redirectUrl) {
+-			UNUSED_PARAMETER(redirectUrl);
+-			auto s = (obs_websocket_cef_resource_handler_t *)self;
+-			if (s->response->status_code != 100) {
+-				response->set_status(response, 400);
+-				if (s->response->comment) {
+-					auto comment = cef_string_userfree_utf16_alloc();
+-					cef_string_utf8_to_utf16(s->response->comment, strlen(s->response->comment), comment);
+-					response->set_status_text(response, comment);
+-					cef_string_userfree_free(comment);
+-				}
+-			}
+-			if (s->response->response_data) {
+-				*response_length = strlen(s->response->response_data);
+-				auto mime_type = cef_string_userfree_utf16_alloc();
+-				cef_string_set(u"application/json", 16, mime_type);
+-				response->set_mime_type(response, mime_type);
+-				cef_string_userfree_free(mime_type);
+-
+-				auto origin = cef_string_userfree_utf16_alloc();
+-				cef_string_set(u"Access-Control-Allow-Origin", 27, origin);
+-				auto val = cef_string_userfree_utf16_alloc();
+-				cef_string_set(u"*", 1, val);
+-				response->set_header_by_name(response, origin, val, 0);
+-				cef_string_userfree_free(origin);
+-				cef_string_userfree_free(val);
+-			} else {
+-				*response_length = 0;
+-			}
+-		};
+-		resource_handler->skip = [](struct _cef_resource_handler_t *self, int64_t bytes_to_skip, int64_t *bytes_skipped,
+-					    struct _cef_resource_skip_callback_t *callback) -> int {
+-			auto s = (obs_websocket_cef_resource_handler_t *)self;
+-			s->response_data_pos += bytes_to_skip;
+-			*bytes_skipped = bytes_to_skip;
+-			callback->cont(callback, *bytes_skipped);
+-			return 1;
+-		};
+-		resource_handler->read = [](struct _cef_resource_handler_t *self, void *data_out, int bytes_to_read,
+-					    int *bytes_read, struct _cef_resource_read_callback_t *callback) -> int {
+-			auto s = (obs_websocket_cef_resource_handler_t *)self;
+-			if (s->response->response_data) {
+-				auto len = strlen(s->response->response_data);
+-				if (s->response_data_pos >= len) {
+-					*bytes_read = 0;
+-				} else {
+-					size_t bytes_available = len - s->response_data_pos;
+-					if (bytes_available > (size_t)bytes_to_read) {
+-						*bytes_read = (int)bytes_to_read;
+-					} else {
+-						*bytes_read = (int)bytes_available;
+-					}
+-					memcpy(data_out, s->response->response_data + s->response_data_pos, *bytes_read);
+-					s->response_data_pos += *bytes_read;
+-				}
+-			} else {
+-				*bytes_read = 0;
+-			}
+-			callback->cont(callback, *bytes_read);
+-			return 1;
+-		};
+-		resource_handler->read_response = [](struct _cef_resource_handler_t *self, void *data_out, int bytes_to_read,
+-						     int *bytes_read, struct _cef_callback_t *callback) -> int {
+-			auto s = (obs_websocket_cef_resource_handler_t *)self;
+-			if (s->response->response_data) {
+-				auto len = strlen(s->response->response_data);
+-				if (s->response_data_pos >= len) {
+-					*bytes_read = 0;
+-				} else {
+-					size_t bytes_available = len - s->response_data_pos;
+-					if (bytes_available > (size_t)bytes_to_read) {
+-						*bytes_read = (int)bytes_to_read;
+-					} else {
+-						*bytes_read = (int)bytes_available;
+-					}
+-					memcpy(data_out, s->response->response_data + s->response_data_pos, *bytes_read);
+-					s->response_data_pos += *bytes_read;
+-				}
+-			} else {
+-				*bytes_read = 0;
+-			}
+-			callback->cont(callback);
+-			return 1;
+-		};
+-		resource_handler->cancel = [](struct _cef_resource_handler_t *self) {
+-			UNUSED_PARAMETER(self);
+-		};
+-
+-		return resource_handler;
+-	}
+-
+-	auto path4 = cef_string_userfree_utf16_alloc();
+-	cef_string_utf8_to_utf16(filePath.c_str(), filePath.length(), path4);
+-
+-	std::string fileExtension = filePath.substr(filePath.find_last_of(".") + 1);
+-
+-	for (char &ch : fileExtension) {
+-		ch = (char)tolower(ch);
+-	}
+-	if (fileExtension.compare("woff2") == 0) {
+-		fileExtension = "woff";
+-	}
+-
+-	auto reader = cef_stream_reader_create_for_file(path4);
+-	cef_string_userfree_free(path4);
+-	if (!reader) {
+-		return nullptr;
+-	}
+-
+-	auto frh = (file_cef_resource_handler_t *)bzalloc(sizeof(file_cef_resource_handler_t));
+-	auto resource_handler = &frh->resource_handler;
+-	frh->reader = reader;
+-	frh->refcount = 1;
+-	auto extension = cef_string_userfree_utf16_alloc();
+-	cef_string_utf8_to_utf16(fileExtension.c_str(), fileExtension.length(), extension);
+-	frh->mimetype = cef_get_mime_type(extension);
+-	cef_string_userfree_free(extension);
+-
+-	resource_handler->base.size = sizeof(cef_resource_handler_t);
+-	resource_handler->base.add_ref = [](cef_base_ref_counted_t *self) {
+-		((file_cef_resource_handler_t *)self)->refcount++;
+-	};
+-	resource_handler->base.release = [](cef_base_ref_counted_t *self) -> int {
+-		auto s = (file_cef_resource_handler_t *)self;
+-		s->refcount--;
+-		if (!s->refcount) {
+-			if (s->reader) {
+-				s->reader->base.release(&s->reader->base);
+-				s->reader = nullptr;
+-			}
+-			if (s->mimetype) {
+-				cef_string_userfree_free(s->mimetype);
+-				s->mimetype = nullptr;
+-			}
+-			bfree(self);
+-		}
+-		return 1;
+-	};
+-	resource_handler->base.has_at_least_one_ref = [](cef_base_ref_counted_t *self) -> int {
+-		return ((file_cef_resource_handler_t *)self)->refcount >= 1 ? 1 : 0;
+-	};
+-	resource_handler->base.has_one_ref = [](cef_base_ref_counted_t *self) -> int {
+-		return ((file_cef_resource_handler_t *)self)->refcount == 1 ? 1 : 0;
+-	};
+-	resource_handler->open = [](struct _cef_resource_handler_t *self, struct _cef_request_t *request, int *handle_request,
+-				    struct _cef_callback_t *callback) -> int {
+-		UNUSED_PARAMETER(self);
+-		UNUSED_PARAMETER(request);
+-		*handle_request = 1;
+-		callback->cont(callback);
+-		return 1;
+-	};
+-	resource_handler->process_request = [](struct _cef_resource_handler_t *self, struct _cef_request_t *request,
+-					       struct _cef_callback_t *callback) -> int {
+-		UNUSED_PARAMETER(self);
+-		UNUSED_PARAMETER(request);
+-		callback->cont(callback);
+-		return 1;
+-	};
+-	resource_handler->get_response_headers = [](struct _cef_resource_handler_t *self, struct _cef_response_t *response,
+-						    int64_t *response_length, cef_string_t *redirectUrl) {
+-		UNUSED_PARAMETER(redirectUrl);
+-		*response_length = -1;
+-		auto s = (file_cef_resource_handler_t *)self;
+-		if (s->mimetype) {
+-			response->set_mime_type(response, s->mimetype);
+-		}
+-		auto origin = cef_string_userfree_utf16_alloc();
+-		cef_string_set(u"Access-Control-Allow-Origin", 27, origin);
+-		auto val = cef_string_userfree_utf16_alloc();
+-		cef_string_set(u"*", 1, val);
+-		response->set_header_by_name(response, origin, val, 0);
+-		cef_string_userfree_free(origin);
+-		cef_string_userfree_free(val);
+-	};
+-	resource_handler->skip = [](struct _cef_resource_handler_t *self, int64_t bytes_to_skip, int64_t *bytes_skipped,
+-				    struct _cef_resource_skip_callback_t *callback) -> int {
+-		auto reader = ((file_cef_resource_handler_t *)self)->reader;
+-		if (reader) {
+-			reader->seek(reader, bytes_to_skip, SEEK_CUR);
+-		} else {
+-			*bytes_skipped = 0;
+-		}
+-		callback->cont(callback, *bytes_skipped);
+-		return 1;
+-	};
+-	resource_handler->read = [](struct _cef_resource_handler_t *self, void *data_out, int bytes_to_read, int *bytes_read,
+-				    struct _cef_resource_read_callback_t *callback) -> int {
+-		auto s = (file_cef_resource_handler_t *)self;
+-		auto reader = s->reader;
+-		if (reader) {
+-			*bytes_read = (int)s->reader->read(reader, data_out, 1, bytes_to_read);
+-		} else {
+-			*bytes_read = 0;
+-		}
+-		callback->cont(callback, *bytes_read);
+-		return 1;
+-	};
+-	resource_handler->read_response = [](struct _cef_resource_handler_t *self, void *data_out, int bytes_to_read,
+-					     int *bytes_read, struct _cef_callback_t *callback) -> int {
+-		auto s = (file_cef_resource_handler_t *)self;
+-		auto reader = s->reader;
+-		if (reader) {
+-			*bytes_read = (int)s->reader->read(reader, data_out, 1, bytes_to_read);
+-		} else {
+-			*bytes_read = 0;
+-		}
+-		callback->cont(callback);
+-		return 1;
+-	};
+-	resource_handler->cancel = [](struct _cef_resource_handler_t *self) {
+-		auto s = (file_cef_resource_handler_t *)self;
+-		if (s->reader) {
+-			s->reader->base.release(&s->reader->base);
+-			s->reader = nullptr;
+-		}
+-	};
+-	return resource_handler;
+-}
+-
+-bool load_cef()
+-{
+-	bool wayland = false;
+-#if !defined(_WIN32) && !defined(__APPLE__)
+-	wayland = obs_get_nix_platform() == OBS_NIX_PLATFORM_WAYLAND;
+-#endif
+-	if (wayland) {
+-		return true;
+-	}
+-	if (cef) {
+-		return true;
+-	}
+-
+-	obs_module_t *browserModule = obs_get_module("obs-browser");
+-	QCef *(*create_qcef)(void) = nullptr;
+-	if (browserModule) {
+-		auto lib = obs_get_module_lib(browserModule);
+-		create_qcef = (decltype(create_qcef))os_dlsym(lib, "obs_browser_create_qcef");
+-		if (create_qcef) {
+-			cef = create_qcef();
+-		}
+-	}
+-	return cef != nullptr;
+-}
+-
+-static std::string GenId()
+-{
+-	std::random_device rd;
+-	std::mt19937_64 e2(rd());
+-	std::uniform_int_distribution<uint64_t> dist(0, 0xFFFFFFFFFFFFFFFF);
+-
+-	uint64_t id = dist(e2);
+-
+-	char id_str[20];
+-	snprintf(id_str, sizeof(id_str), "%016llX", (unsigned long long)id);
+-	return std::string(id_str);
+-}
+-
+-class QuickThread : public QThread {
+-public:
+-	explicit inline QuickThread(std::function<void()> func_) : func(func_) {}
+-
+-private:
+-	virtual void run() override { func(); }
+-
+-	std::function<void()> func;
+-};
+-
+-static bool loaded_scheme_handler = false;
+-
+-static void load_scheme_handler()
+-{
+-	if (loaded_scheme_handler) {
+-		return;
+-	}
+-	auto libcef = os_dlopen("libcef");
+-	if (!libcef) {
+-		return;
+-	}
+-	loaded_scheme_handler = true;
+-	cef_parse_url = (decltype(cef_parse_url))os_dlsym(libcef, "cef_parse_url");
+-	cef_string_userfree_free = (decltype(cef_string_userfree_free))os_dlsym(libcef, "cef_string_userfree_utf16_free");
+-	cef_string_userfree_utf8_alloc =
+-		(decltype(cef_string_userfree_utf8_alloc))os_dlsym(libcef, "cef_string_userfree_utf8_alloc");
+-	cef_string_utf16_to_utf8 = (decltype(cef_string_utf16_to_utf8))os_dlsym(libcef, "cef_string_utf16_to_utf8");
+-	cef_string_userfree_utf8_free = (decltype(cef_string_userfree_utf8_free))os_dlsym(libcef, "cef_string_userfree_utf8_free");
+-	cef_uridecode = (decltype(cef_uridecode))os_dlsym(libcef, "cef_uridecode");
+-	cef_stream_reader_create_for_file =
+-		(decltype(cef_stream_reader_create_for_file))os_dlsym(libcef, "cef_stream_reader_create_for_file");
+-	cef_get_mime_type = (decltype(cef_get_mime_type))os_dlsym(libcef, "cef_get_mime_type");
+-	cef_string_set = (decltype(cef_string_set))os_dlsym(libcef, "cef_string_utf16_set");
+-	cef_string_utf8_to_utf16 = (decltype(cef_string_utf8_to_utf16))os_dlsym(libcef, "cef_string_utf8_to_utf16");
+-	cef_string_userfree_utf16_alloc =
+-		(decltype(cef_string_userfree_utf16_alloc))os_dlsym(libcef, "cef_string_userfree_utf16_alloc");
+-
+-	auto scheme = cef_string_userfree_utf16_alloc();
+-	auto domain = cef_string_userfree_utf16_alloc();
+-
+-	cef_string_set(u"https", 5, scheme);
+-	cef_string_set(u"local.aitumsuite.tv", 19, domain);
+-	auto t = (int (*)(const cef_string_t *, const cef_string_t *,
+-			  cef_scheme_handler_factory_t *))os_dlsym(libcef, "cef_register_scheme_handler_factory");
+-	factory.create = scheme_factory;
+-	factory.base.size = sizeof(cef_scheme_handler_factory_t);
+-	factory.base.add_ref = [](cef_base_ref_counted_t *self) {
+-		UNUSED_PARAMETER(self);
+-	};
+-	factory.base.release = [](cef_base_ref_counted_t *self) -> int {
+-		UNUSED_PARAMETER(self);
+-		return 1;
+-	};
+-	factory.base.has_at_least_one_ref = [](cef_base_ref_counted_t *self) -> int {
+-		UNUSED_PARAMETER(self);
+-		return 1;
+-	};
+-	factory.base.has_one_ref = [](cef_base_ref_counted_t *self) -> int {
+-		UNUSED_PARAMETER(self);
+-		return 1;
+-	};
+-
+-	t(scheme, domain, &factory);
+-}
+-
+-BrowserDock::BrowserDock(const char *name, const char *url_, QWidget *parent)
+-	: QWidget(parent),
+-	  url(url_),
+-	  eventFilter(BuildEventFilter())
+-{
+-#if !defined(_WIN32) && !defined(__APPLE__)
+-	wayland = obs_get_nix_platform() == OBS_NIX_PLATFORM_WAYLAND;
+-#endif
+-	setMinimumSize(200, 100);
+-	setObjectName(QString::fromUtf8(name));
+-
+-	if (wayland) {
+-		setAttribute(Qt::WA_PaintOnScreen);
+-		setAttribute(Qt::WA_StaticContents);
+-		setAttribute(Qt::WA_NoSystemBackground);
+-		setAttribute(Qt::WA_OpaquePaintEvent);
+-		setAttribute(Qt::WA_DontCreateNativeAncestors);
+-		setAttribute(Qt::WA_NativeWindow);
+-
+-		setMouseTracking(true);
+-		setFocusPolicy(Qt::StrongFocus);
+-		installEventFilter(eventFilter.get());
+-
+-		OBSDataAutoRelease settings = obs_data_create();
+-		obs_data_set_bool(settings, "is_local_file", false);
+-		obs_data_set_string(settings, "url", url.c_str());
+-		obs_data_set_string(settings, "css", "");
+-		browser_source = obs_source_create_private("browser_source", name, settings);
+-		obs_source_inc_showing(browser_source);
+-
+-		auto windowVisible = [this](bool visible) {
+-			if (!visible) {
+-#if !defined(_WIN32) && !defined(__APPLE__)
+-				display = nullptr;
+-#endif
+-				return;
+-			}
+-
+-			if (!display) {
+-				CreateDisplay();
+-			} else {
+-				QSize s = size() * devicePixelRatioF();
+-				obs_display_resize(display, s.width(), s.height());
+-			}
+-		};
+-
+-		auto screenChanged = [this](QScreen *) {
+-			CreateDisplay();
+-
+-			QSize s = size() * devicePixelRatioF();
+-			obs_display_resize(display, s.width(), s.height());
+-		};
+-
+-		connect(windowHandle(), &QWindow::visibleChanged, windowVisible);
+-		connect(windowHandle(), &QWindow::screenChanged, screenChanged);
+-
+-		windowHandle()->installEventFilter(new BrowserSurfaceEventFilter(this));
+-
+-		setContextMenuPolicy(Qt::CustomContextMenu);
+-		connect(this, &QWidget::customContextMenuRequested, [this]() {
+-			QMenu menu;
+-			menu.addAction(QString::fromUtf8("Refresh"), [this] {
+-				auto props = obs_source_properties(browser_source);
+-				auto prop = obs_properties_get(props, "refreshnocache");
+-				obs_property_button_clicked(prop, browser_source);
+-				obs_properties_destroy(props);
+-			});
+-			menu.addAction(QString::fromUtf8("Reset"), [this] {
+-				auto settings = obs_source_get_settings(browser_source);
+-				obs_data_set_string(settings, "css",
+-						    strcmp(obs_data_get_string(settings, "css"), "") == 0 ? " " : "");
+-				obs_source_update(browser_source, settings);
+-				obs_data_release(settings);
+-			});
+-			menu.exec(QCursor::pos());
+-		});
+-
+-	} else {
+-		load_cef();
+-		if ((!panel_cookies || !loaded_scheme_handler) && cef) {
+-			if (!cef->init_browser()) {
+-				QEventLoop eventLoop;
+-				auto t = new QuickThread([&] {
+-					cef->wait_for_browser_init();
+-					QMetaObject::invokeMethod(&eventLoop, &QEventLoop::quit, Qt::QueuedConnection);
+-				});
+-				t->start();
+-				eventLoop.exec();
+-				t->wait();
+-				t->deleteLater();
+-			}
+-		}
+-		if (!loaded_scheme_handler && cef) {
+-			load_scheme_handler();
+-		}
+-		if (!panel_cookies && cef) {
+-			const char *cookie_id = config_get_string(obs_frontend_get_profile_config(), "Panels", "CookieId");
+-			if (!cookie_id || cookie_id[0] == '\0') {
+-				config_set_string(obs_frontend_get_profile_config(), "Panels", "CookieId", GenId().c_str());
+-				cookie_id = config_get_string(obs_frontend_get_profile_config(), "Panels", "CookieId");
+-			}
+-			if (cookie_id && cookie_id[0] != '\0') {
+-				std::string sub_path;
+-				sub_path += "obs_profile_cookies/";
+-				sub_path += cookie_id;
+-				panel_cookies = cef->create_cookie_manager(sub_path);
+-			}
+-		}
+-
+-		layout = new QVBoxLayout(this);
+-		layout->setContentsMargins(0, 0, 0, 0);
+-		setLayout(layout);
+-		if (cef) {
+-			cefWidget = cef->create_widget(this, url, panel_cookies);
+-			layout->addWidget(cefWidget);
+-		}
+-	}
+-}
+-
+-BrowserDock::~BrowserDock()
+-{
+-	if (cefWidget) {
+-		layout->removeWidget(cefWidget);
+-		cefWidget->setParent(nullptr);
+-		cefWidget->deleteLater();
+-	}
+-	if (display) {
+-		display = nullptr;
+-	}
+-	if (browser_source) {
+-		obs_source_dec_showing(browser_source);
+-		obs_source_release(browser_source);
+-		browser_source = nullptr;
+-	}
+-}
+-
+-void BrowserDock::Refresh()
+-{
+-	if (cefWidget) {
+-		cefWidget->reloadPage();
+-	}
+-}
+-
+-void BrowserDock::Reset()
+-{
+-	if (cefWidget) {
+-		cefWidget->setURL(url);
+-	}
+-}
+-
+-OBSEventFilter *BrowserDock::BuildEventFilter()
+-{
+-	return new OBSEventFilter([this](QObject *obj, QEvent *event) {
+-		UNUSED_PARAMETER(obj);
+-
+-		switch (event->type()) {
+-		case QEvent::MouseButtonPress:
+-		case QEvent::MouseButtonRelease:
+-		case QEvent::MouseButtonDblClick:
+-			return this->HandleMouseClickEvent(static_cast<QMouseEvent *>(event));
+-		case QEvent::MouseMove:
+-		case QEvent::Enter:
+-		case QEvent::Leave:
+-			return this->HandleMouseMoveEvent(static_cast<QMouseEvent *>(event));
+-
+-		case QEvent::Wheel:
+-			return this->HandleMouseWheelEvent(static_cast<QWheelEvent *>(event));
+-		case QEvent::FocusIn:
+-		case QEvent::FocusOut:
+-			return this->HandleFocusEvent(static_cast<QFocusEvent *>(event));
+-		case QEvent::KeyPress:
+-		case QEvent::KeyRelease:
+-			return this->HandleKeyEvent(static_cast<QKeyEvent *>(event));
+-		default:
+-			return false;
+-		}
+-	});
+-}
+-
+-void BrowserDock::GetScaleAndCenterPos(int baseCX, int baseCY, int windowCX, int windowCY, int &x, int &y, float &scale)
+-{
+-	int newCX, newCY;
+-
+-	const double windowAspect = double(windowCX) / double(windowCY);
+-	const double baseAspect = double(baseCX) / double(baseCY);
+-
+-	if (windowAspect > baseAspect) {
+-		scale = float(windowCY) / float(baseCY);
+-		newCX = int(double(windowCY) * baseAspect);
+-		newCY = windowCY;
+-	} else {
+-		scale = float(windowCX) / float(baseCX);
+-		newCX = windowCX;
+-		newCY = int(float(windowCX) / baseAspect);
+-	}
+-
+-	x = windowCX / 2 - newCX / 2;
+-	y = windowCY / 2 - newCY / 2;
+-}
+-
+-bool BrowserDock::GetSourceRelativeXY(int mouseX, int mouseY, int &relX, int &relY)
+-{
+-	float pixelRatio = devicePixelRatioF();
+-
+-	int mouseXscaled = (int)roundf(mouseX * pixelRatio);
+-	int mouseYscaled = (int)roundf(mouseY * pixelRatio);
+-
+-	QSize s = size() * pixelRatio;
+-
+-	uint32_t sourceCX = browser_source ? obs_source_get_width(browser_source) : 1;
+-	if (sourceCX <= 0) {
+-		sourceCX = 1;
+-	}
+-	uint32_t sourceCY = browser_source ? obs_source_get_height(browser_source) : 1;
+-	if (sourceCY <= 0) {
+-		sourceCY = 1;
+-	}
+-
+-	int x, y;
+-	float scale;
+-
+-	GetScaleAndCenterPos(sourceCX, sourceCY, s.width(), s.height(), x, y, scale);
+-
+-	if (x > 0) {
+-		relX = int(float(mouseXscaled - x) / scale);
+-		relY = int(float(mouseYscaled) / scale);
+-	} else {
+-		relX = int(float(mouseXscaled) / scale);
+-		relY = int(float(mouseYscaled - y) / scale);
+-	}
+-
+-	// Confirm mouse is inside the source
+-	if (relX < 0 || relX > int(sourceCX)) {
+-		return false;
+-	}
+-	if (relY < 0 || relY > int(sourceCY)) {
+-		return false;
+-	}
+-
+-	return true;
+-}
+-
+-bool BrowserDock::HandleMouseClickEvent(QMouseEvent *event)
+-{
+-	const bool mouseUp = event->type() == QEvent::MouseButtonRelease;
+-	uint32_t clickCount = 1;
+-	if (event->type() == QEvent::MouseButtonDblClick) {
+-		clickCount = 2;
+-	}
+-
+-	struct obs_mouse_event mouseEvent = {};
+-
+-	mouseEvent.modifiers = TranslateQtMouseEventModifiers(event);
+-
+-	int32_t button = 0;
+-
+-	switch (event->button()) {
+-	case Qt::LeftButton:
+-		button = MOUSE_LEFT;
+-		break;
+-	case Qt::MiddleButton:
+-		button = MOUSE_MIDDLE;
+-		break;
+-	case Qt::RightButton:
+-		button = MOUSE_RIGHT;
+-		break;
+-	default:
+-		blog(LOG_WARNING, "unknown button type %d", event->button());
+-		return false;
+-	}
+-
+-	// Why doesn't this work?
+-	//if (event->flags().testFlag(Qt::MouseEventCreatedDoubleClick))
+-	//	clickCount = 2;
+-
+-	const bool insideSource = GetSourceRelativeXY(event->pos().x(), event->pos().y(), mouseEvent.x, mouseEvent.y);
+-
+-	if (browser_source && (mouseUp || insideSource)) {
+-		obs_source_send_mouse_click(browser_source, &mouseEvent, button, mouseUp, clickCount);
+-	}
+-
+-	return true;
+-}
+-
+-bool BrowserDock::HandleMouseMoveEvent(QMouseEvent *event)
+-{
+-	if (!event) {
+-		return false;
+-	}
+-	if (!browser_source) {
+-		return true;
+-	}
+-	struct obs_mouse_event mouseEvent = {};
+-
+-	bool mouseLeave = event->type() == QEvent::Leave;
+-
+-	if (!mouseLeave) {
+-		mouseEvent.modifiers = TranslateQtMouseEventModifiers(event);
+-		mouseLeave = !GetSourceRelativeXY(event->pos().x(), event->pos().y(), mouseEvent.x, mouseEvent.y);
+-	}
+-
+-	obs_source_send_mouse_move(browser_source, &mouseEvent, mouseLeave);
+-	return true;
+-}
+-
+-bool BrowserDock::HandleMouseWheelEvent(QWheelEvent *event)
+-{
+-	if (!browser_source) {
+-		return true;
+-	}
+-	struct obs_mouse_event mouseEvent = {};
+-
+-	mouseEvent.modifiers = TranslateQtKeyboardEventModifiers(event, true);
+-
+-	int xDelta = 0;
+-	int yDelta = 0;
+-
+-	const QPoint angleDelta = event->angleDelta();
+-	if (!event->pixelDelta().isNull()) {
+-		if (angleDelta.x()) {
+-			xDelta = event->pixelDelta().x();
+-		} else {
+-			yDelta = event->pixelDelta().y();
+-		}
+-	} else {
+-		if (angleDelta.x()) {
+-			xDelta = angleDelta.x();
+-		} else {
+-			yDelta = angleDelta.y();
+-		}
+-	}
+-
+-#if QT_VERSION >= QT_VERSION_CHECK(5, 14, 0)
+-	const QPointF position = event->position();
+-	const int x = position.x();
+-	const int y = position.y();
+-#else
+-	const int x = event->pos().x();
+-	const int y = event->pos().y();
+-#endif
+-
+-	const bool insideSource = GetSourceRelativeXY(x, y, mouseEvent.x, mouseEvent.y);
+-	if (insideSource) {
+-		obs_source_send_mouse_wheel(browser_source, &mouseEvent, xDelta, yDelta);
+-	}
+-
+-	return true;
+-}
+-
+-bool BrowserDock::HandleFocusEvent(QFocusEvent *event)
+-{
+-	bool focus = event->type() == QEvent::FocusIn;
+-
+-	if (browser_source) {
+-		obs_source_send_focus(browser_source, focus);
+-	}
+-
+-	return true;
+-}
+-
+-bool BrowserDock::HandleKeyEvent(QKeyEvent *event)
+-{
+-	if (!browser_source) {
+-		return true;
+-	}
+-	struct obs_key_event keyEvent;
+-
+-	QByteArray text = event->text().toUtf8();
+-	keyEvent.modifiers = TranslateQtKeyboardEventModifiers(event, false);
+-	keyEvent.text = text.data();
+-	keyEvent.native_modifiers = event->nativeModifiers();
+-	keyEvent.native_scancode = event->nativeScanCode();
+-	keyEvent.native_vkey = event->nativeVirtualKey();
+-
+-	bool keyUp = event->type() == QEvent::KeyRelease;
+-
+-	obs_source_send_key_click(browser_source, &keyEvent, keyUp);
+-
+-	return true;
+-}
+-
+-int BrowserDock::TranslateQtKeyboardEventModifiers(QInputEvent *event, bool mouseEvent)
+-{
+-	int obsModifiers = INTERACT_NONE;
+-
+-	if (event->modifiers().testFlag(Qt::ShiftModifier)) {
+-		obsModifiers |= INTERACT_SHIFT_KEY;
+-	}
+-	if (event->modifiers().testFlag(Qt::AltModifier)) {
+-		obsModifiers |= INTERACT_ALT_KEY;
+-	}
+-#ifdef __APPLE__
+-	// Mac: Meta = Control, Control = Command
+-	if (event->modifiers().testFlag(Qt::ControlModifier)) {
+-		obsModifiers |= INTERACT_COMMAND_KEY;
+-	}
+-	if (event->modifiers().testFlag(Qt::MetaModifier)) {
+-		obsModifiers |= INTERACT_CONTROL_KEY;
+-	}
+-#else
+-	// Handle windows key? Can a browser even trap that key?
+-	if (event->modifiers().testFlag(Qt::ControlModifier)) {
+-		obsModifiers |= INTERACT_CONTROL_KEY;
+-	}
+-#endif
+-
+-	if (!mouseEvent) {
+-		if (event->modifiers().testFlag(Qt::KeypadModifier)) {
+-			obsModifiers |= INTERACT_IS_KEY_PAD;
+-		}
+-	}
+-
+-	return obsModifiers;
+-}
+-
+-int BrowserDock::TranslateQtMouseEventModifiers(QMouseEvent *event)
+-{
+-	int modifiers = TranslateQtKeyboardEventModifiers(event, true);
+-
+-	if (event->buttons().testFlag(Qt::LeftButton)) {
+-		modifiers |= INTERACT_MOUSE_LEFT;
+-	}
+-	if (event->buttons().testFlag(Qt::MiddleButton)) {
+-		modifiers |= INTERACT_MOUSE_MIDDLE;
+-	}
+-	if (event->buttons().testFlag(Qt::RightButton)) {
+-		modifiers |= INTERACT_MOUSE_RIGHT;
+-	}
+-
+-	return modifiers;
+-}
+-
+-void BrowserDock::CreateDisplay(bool force)
+-{
+-	if (display || !wayland) {
+-		return;
+-	}
+-
+-	if (!windowHandle()->isExposed() && !force) {
+-		return;
+-	}
+-
+-	if (!isVisible() && !force) {
+-		return;
+-	}
+-
+-	QSize s = size() * devicePixelRatioF();
+-
+-	gs_init_data info = {};
+-	info.cx = s.width();
+-	info.cy = s.height();
+-	info.format = GS_BGRA;
+-	info.zsformat = GS_ZS_NONE;
+-
+-	if (!QTToGSWindow(windowHandle(), info.window)) {
+-		return;
+-	}
+-
+-	display = obs_display_create(&info, 0xFF4C4C4C);
+-
+-	obs_display_add_draw_callback(display, Draw, this);
+-}
+-
+-bool BrowserDock::QTToGSWindow(QWindow *window, gs_window &gswindow)
+-{
+-	bool success = true;
+-
+-#ifdef _WIN32
+-	gswindow.hwnd = (HWND)window->winId();
+-#elif __APPLE__
+-	gswindow.view = (id)window->winId();
+-#else
+-	switch (obs_get_nix_platform()) {
+-	case OBS_NIX_PLATFORM_X11_EGL:
+-		gswindow.id = window->winId();
+-		gswindow.display = obs_get_nix_platform_display();
+-		break;
+-#ifdef ENABLE_WAYLAND
+-	case OBS_NIX_PLATFORM_WAYLAND: {
+-#if QT_VERSION < QT_VERSION_CHECK(6, 9, 0)
+-		QPlatformNativeInterface *native = QGuiApplication::platformNativeInterface();
+-		gswindow.display = native->nativeResourceForWindow("surface", window);
+-#else
+-		gswindow.display = (void *)window->winId();
+-#endif
+-		success = gswindow.display != nullptr;
+-		break;
+-	}
+-#endif
+-	default:
+-		success = false;
+-		break;
+-	}
+-#endif
+-	return success;
+-}
+-
+-void BrowserDock::Draw(void *data, uint32_t cx, uint32_t cy)
+-{
+-	BrowserDock *window = static_cast<BrowserDock *>(data);
+-
+-	if (!window->browser_source) {
+-		return;
+-	}
+-
+-	uint32_t sourceCX = obs_source_get_width(window->browser_source);
+-	if (sourceCX <= 0) {
+-		sourceCX = 1;
+-	}
+-	uint32_t sourceCY = obs_source_get_height(window->browser_source);
+-	if (sourceCY <= 0) {
+-		sourceCY = 1;
+-	}
+-
+-	int x, y;
+-	float scale;
+-
+-	GetScaleAndCenterPos(sourceCX, sourceCY, cx, cy, x, y, scale);
+-	auto newCX = scale * float(sourceCX);
+-	auto newCY = scale * float(sourceCY);
+-
+-	if (scale != 1.0f) {
+-		OBSDataAutoRelease bs = obs_data_create();
+-		obs_data_set_int(bs, "width", cx);
+-		obs_data_set_int(bs, "height", cy);
+-		obs_source_update(window->browser_source, bs);
+-	}
+-
+-	gs_viewport_push();
+-	gs_projection_push();
+-	const bool previous = gs_set_linear_srgb(true);
+-
+-	gs_ortho(0.0f, float(sourceCX), 0.0f, float(sourceCY), -100.0f, 100.0f);
+-	gs_set_viewport(x, y, newCX, newCY);
+-	obs_source_video_render(window->browser_source);
+-
+-	gs_set_linear_srgb(previous);
+-	gs_projection_pop();
+-	gs_viewport_pop();
+-}
+-
+-void BrowserDock::paintEvent(QPaintEvent *event)
+-{
+-	if (wayland) {
+-		CreateDisplay();
+-	}
+-	QWidget::paintEvent(event);
+-}
+-
+-void BrowserDock::moveEvent(QMoveEvent *event)
+-{
+-	QWidget::moveEvent(event);
+-	if (wayland && display) {
+-		obs_display_update_color_space(display);
+-	}
+-}
+-
+-void BrowserDock::resizeEvent(QResizeEvent *event)
+-{
+-	QWidget::resizeEvent(event);
+-	if (wayland) {
+-		CreateDisplay();
+-
+-		QSize s = size() * devicePixelRatioF();
+-		if (isVisible() && display) {
+-			obs_display_resize(display, s.width(), s.height());
+-		}
+-		if (browser_source) {
+-			OBSDataAutoRelease bs = obs_data_create();
+-			obs_data_set_int(bs, "width", s.width());
+-			obs_data_set_int(bs, "height", s.height());
+-			obs_source_update(browser_source, bs);
+-		}
+-
+-		//emit DisplayResized();
+-	}
+-}
+-
+-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+-bool BrowserDock::nativeEvent(const QByteArray &, void *message, qintptr *)
+-#else
+-bool BrowserDock::nativeEvent(const QByteArray &, void *message, long *)
+-#endif
+-{
+-#ifdef _WIN32
+-	const MSG &msg = *static_cast<MSG *>(message);
+-	switch (msg.message) {
+-	case WM_DISPLAYCHANGE:
+-		if (display) {
+-			obs_display_update_color_space(display);
+-		}
+-	}
+-#else
+-	UNUSED_PARAMETER(message);
+-#endif
+-
+-	return false;
+-}
+-
+-void DestroyPanelCookieManager()
+-{
+-	if (!panel_cookies) {
+-		return;
+-	}
+-	panel_cookies->FlushStore();
+-	delete panel_cookies;
+-	panel_cookies = nullptr;
+-}
+diff --git a/src/docks/browser-dock.hpp b/src/docks/browser-dock.hpp
+deleted file mode 100644
+index 23db9d2..0000000
+--- a/src/docks/browser-dock.hpp
++++ /dev/null
+@@ -1,114 +0,0 @@
+-#pragma once
+-#include "browser-panel.hpp"
+-#include <obs.hpp>
+-#include <QVBoxLayout>
+-#include <QInputEvent>
+-#include <QWidget>
+-#include <QWindow>
+-#include "src/utils/event-filter.hpp"
+-
+-class BrowserDock : public QWidget {
+-	Q_OBJECT
+-
+-	friend class BrowserSurfaceEventFilter;
+-
+-	virtual void paintEvent(QPaintEvent *event) override;
+-	virtual void moveEvent(QMoveEvent *event) override;
+-	virtual void resizeEvent(QResizeEvent *event) override;
+-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+-	virtual bool nativeEvent(const QByteArray &eventType, void *message, qintptr *result) override;
+-#else
+-	virtual bool nativeEvent(const QByteArray &eventType, void *message, long *result) override;
+-#endif
+-
+-private:
+-	bool wayland = false;
+-	std::unique_ptr<OBSEventFilter> eventFilter;
+-	OBSDisplay display;
+-	OBSSource browser_source;
+-	QCefWidget *cefWidget = nullptr;
+-	QVBoxLayout *layout = nullptr;
+-	std::string url;
+-
+-	OBSEventFilter *BuildEventFilter();
+-
+-	bool GetSourceRelativeXY(int mouseX, int mouseY, int &x, int &y);
+-
+-	bool HandleMouseClickEvent(QMouseEvent *event);
+-	bool HandleMouseMoveEvent(QMouseEvent *event);
+-	bool HandleMouseWheelEvent(QWheelEvent *event);
+-	bool HandleFocusEvent(QFocusEvent *event);
+-	bool HandleKeyEvent(QKeyEvent *event);
+-
+-	void CreateDisplay(bool force = false);
+-	void DestroyDisplay() { display = nullptr; };
+-
+-	static void GetScaleAndCenterPos(int baseCX, int baseCY, int windowCX, int windowCY, int &x, int &y, float &scale);
+-	static int TranslateQtMouseEventModifiers(QMouseEvent *event);
+-	static int TranslateQtKeyboardEventModifiers(QInputEvent *event, bool mouseEvent);
+-	static bool QTToGSWindow(QWindow *window, gs_window &gswindow);
+-	static void Draw(void *data, uint32_t cx, uint32_t cy);
+-
+-public:
+-	BrowserDock(const char* name, const char *url, QWidget *parent = nullptr);
+-	~BrowserDock();
+-
+-	void Refresh();
+-	void Reset();
+-};
+-
+-class BrowserSurfaceEventFilter : public QObject {
+-	BrowserDock *display;
+-	int mTimerId;
+-
+-public:
+-	BrowserSurfaceEventFilter(BrowserDock *src) : display(src), mTimerId(0) {}
+-
+-protected:
+-	bool eventFilter(QObject *obj, QEvent *event) override
+-	{
+-		bool result = QObject::eventFilter(obj, event);
+-		QPlatformSurfaceEvent *surfaceEvent;
+-
+-		switch (event->type()) {
+-		case QEvent::PlatformSurface:
+-			surfaceEvent = static_cast<QPlatformSurfaceEvent *>(event);
+-
+-			switch (surfaceEvent->surfaceEventType()) {
+-			case QPlatformSurfaceEvent::SurfaceCreated:
+-				if (display->windowHandle()->isExposed()) {
+-					createOBSDisplay();
+-				} else {
+-					mTimerId = startTimer(67); // Arbitrary
+-				}
+-				break;
+-			case QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed:
+-				display->DestroyDisplay();
+-				break;
+-			default:
+-				break;
+-			}
+-
+-			break;
+-		case QEvent::Expose:
+-			createOBSDisplay();
+-			break;
+-		default:
+-			break;
+-		}
+-
+-		return result;
+-	}
+-
+-	void timerEvent(QTimerEvent *) override { createOBSDisplay(display->isVisible()); }
+-
+-private:
+-	void createOBSDisplay(bool force = false)
+-	{
+-		display->CreateDisplay(force);
+-		if (mTimerId > 0) {
+-			killTimer(mTimerId);
+-			mTimerId = 0;
+-		}
+-	}
+-};
+diff --git a/src/docks/browser-panel.hpp b/src/docks/browser-panel.hpp
+deleted file mode 100644
+index c75d31c..0000000
+--- a/src/docks/browser-panel.hpp
++++ /dev/null
+@@ -1,122 +0,0 @@
+-#pragma once
+-
+-#include <obs-module.h>
+-#include <util/platform.h>
+-#include <util/util.hpp>
+-#include <QWidget>
+-
+-#include <functional>
+-#include <string>
+-
+-#if defined(__APPLE__)
+-#include <dlfcn.h>
+-#endif
+-
+-#ifdef ENABLE_WAYLAND
+-#include <obs-nix-platform.h>
+-#endif
+-
+-struct QCefCookieManager {
+-	virtual ~QCefCookieManager() {}
+-
+-	virtual bool DeleteCookies(const std::string &url, const std::string &name) = 0;
+-	virtual bool SetStoragePath(const std::string &storage_path, bool persist_session_cookies = false) = 0;
+-	virtual bool FlushStore() = 0;
+-
+-	typedef std::function<void(bool)> cookie_exists_cb;
+-
+-	virtual void CheckForCookie(const std::string &site, const std::string &cookie, cookie_exists_cb callback) = 0;
+-};
+-
+-/* ------------------------------------------------------------------------- */
+-
+-class QCefWidget : public QWidget {
+-	Q_OBJECT
+-
+-protected:
+-	inline QCefWidget(QWidget *parent) : QWidget(parent) {}
+-
+-public:
+-	virtual void setURL(const std::string &url) = 0;
+-	virtual void setStartupScript(const std::string &script) = 0;
+-	virtual void allowAllPopups(bool allow) = 0;
+-	virtual void closeBrowser() = 0;
+-	virtual void reloadPage() = 0;
+-	virtual bool zoomPage(int direction) = 0;
+-	virtual void executeJavaScript(const std::string &script) = 0;
+-
+-signals:
+-	void titleChanged(const QString &title);
+-	void urlChanged(const QString &url);
+-};
+-
+-/* ------------------------------------------------------------------------- */
+-
+-struct QCef {
+-	virtual ~QCef() {}
+-
+-	virtual bool init_browser(void) = 0;
+-	virtual bool initialized(void) = 0;
+-	virtual bool wait_for_browser_init(void) = 0;
+-
+-	virtual QCefWidget *create_widget(QWidget *parent, const std::string &url,
+-					  QCefCookieManager *cookie_manager = nullptr) = 0;
+-
+-	virtual QCefCookieManager *create_cookie_manager(const std::string &storage_path,
+-							 bool persist_session_cookies = false) = 0;
+-
+-	virtual BPtr<char> get_cookie_path(const std::string &storage_path) = 0;
+-
+-	virtual void add_popup_whitelist_url(const std::string &url, QObject *obj) = 0;
+-	virtual void add_force_popup_url(const std::string &url, QObject *obj) = 0;
+-};
+-
+-static inline void *get_browser_lib()
+-{
+-	// Disable panels on Wayland for now
+-	bool isWayland = false;
+-#ifdef ENABLE_WAYLAND
+-	isWayland = obs_get_nix_platform() == OBS_NIX_PLATFORM_WAYLAND;
+-#endif
+-	if (isWayland)
+-		return nullptr;
+-
+-	obs_module_t *browserModule = obs_get_module("obs-browser");
+-
+-	if (!browserModule)
+-		return nullptr;
+-
+-	return obs_get_module_lib(browserModule);
+-}
+-
+-static inline QCef *obs_browser_init_panel(void)
+-{
+-	void *lib = get_browser_lib();
+-	QCef *(*create_qcef)(void) = nullptr;
+-
+-	if (!lib)
+-		return nullptr;
+-
+-	create_qcef = (decltype(create_qcef))os_dlsym(lib, "obs_browser_create_qcef");
+-
+-	if (!create_qcef)
+-		return nullptr;
+-
+-	return create_qcef();
+-}
+-
+-static inline int obs_browser_qcef_version(void)
+-{
+-	void *lib = get_browser_lib();
+-	int (*qcef_version)(void) = nullptr;
+-
+-	if (!lib)
+-		return 0;
+-
+-	qcef_version = (decltype(qcef_version))os_dlsym(lib, "obs_browser_qcef_version_export");
+-
+-	if (!qcef_version)
+-		return 0;
+-
+-	return qcef_version();
+-}
 diff --git a/src/docks/output-dock.cpp b/src/docks/output-dock.cpp
 index 76337ad..9b07eb2 100644
 --- a/src/docks/output-dock.cpp
@@ -1557,10 +3955,16 @@ index 5653d48..a403c65 100644
  public slots:
  	void UpdateMainStreamStatus(bool active);
 diff --git a/src/utils/obs-websocket.cpp b/src/utils/obs-websocket.cpp
-index 7bf7010..f4b2a3a 100644
+index 7bf7010..9b318a9 100644
 --- a/src/utils/obs-websocket.cpp
 +++ b/src/utils/obs-websocket.cpp
-@@ -205,6 +205,37 @@ void vendor_request_start_output(obs_data_t *request_data, obs_data_t *response_
+@@ -1,5 +1,4 @@
+ 
+-#include "../docks/browser-dock.hpp"
+ #include "../docks/canvas-clone-dock.hpp"
+ #include "../docks/canvas-dock.hpp"
+ #include "../docks/live-scenes-dock.hpp"
+@@ -205,6 +204,37 @@ void vendor_request_start_output(obs_data_t *request_data, obs_data_t *response_
  	obs_data_set_bool(response_data, "success", false);
  }
  
@@ -1598,7 +4002,68 @@ index 7bf7010..f4b2a3a 100644
  void vendor_request_stop_output(obs_data_t *request_data, obs_data_t *response_data, void *)
  {
  	const char *output_name = obs_data_get_string(request_data, "output");
-@@ -878,6 +909,7 @@ void load_obs_websocket()
+@@ -811,60 +841,6 @@ void vendor_request_transitions_remove(obs_data_t *request_data, obs_data_t *res
+ 	obs_data_set_bool(response_data, "success", false);
+ }
+ 
+-void vendor_request_refresh_browser_panel(obs_data_t *request_data, obs_data_t *response_data, void *)
+-{
+-	auto panel_name = obs_data_get_string(request_data, "panel");
+-	if (panel_name[0] == '\0') {
+-		obs_data_set_string(response_data, "error", "'panel' not set");
+-		obs_data_set_bool(response_data, "success", false);
+-		return;
+-	}
+-	auto pn = QString::fromUtf8(panel_name);
+-	auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
+-	if (!main_window) {
+-		obs_data_set_string(response_data, "error", "Main window not available");
+-		obs_data_set_bool(response_data, "success", false);
+-		return;
+-	}
+-	auto bds = main_window->findChildren<BrowserDock *>();
+-	for (auto bd : bds) {
+-		if (bd->objectName() == pn) {
+-			bd->Refresh();
+-			obs_data_set_bool(response_data, "success", true);
+-			return;
+-		}
+-	}
+-	obs_data_set_string(response_data, "error", "'panel' not found");
+-	obs_data_set_bool(response_data, "success", false);
+-}
+-
+-void vendor_request_reset_browser_panel(obs_data_t *request_data, obs_data_t *response_data, void *)
+-{
+-	auto panel_name = obs_data_get_string(request_data, "panel");
+-	if (panel_name[0] == '\0') {
+-		obs_data_set_string(response_data, "error", "'panel' not set");
+-		obs_data_set_bool(response_data, "success", false);
+-		return;
+-	}
+-	auto pn = QString::fromUtf8(panel_name);
+-	auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
+-	if (!main_window) {
+-		obs_data_set_string(response_data, "error", "Main window not available");
+-		obs_data_set_bool(response_data, "success", false);
+-		return;
+-	}
+-	auto bds = main_window->findChildren<BrowserDock *>();
+-	for (auto bd : bds) {
+-		if (bd->objectName() == pn) {
+-			bd->Reset();
+-			obs_data_set_bool(response_data, "success", true);
+-			return;
+-		}
+-	}
+-	obs_data_set_string(response_data, "error", "'panel' not found");
+-	obs_data_set_bool(response_data, "success", false);
+-}
+-
+ void load_obs_websocket()
+ {
+ 	vendor = obs_websocket_register_vendor("aitum-stream-suite");
+@@ -878,6 +854,7 @@ void load_obs_websocket()
  	obs_websocket_vendor_register_request(vendor, "get_outputs", vendor_request_get_outputs, nullptr);
  	obs_websocket_vendor_register_request(vendor, "start_output", vendor_request_start_output, nullptr);
  	obs_websocket_vendor_register_request(vendor, "stop_output", vendor_request_stop_output, nullptr);
@@ -1606,6 +4071,22 @@ index 7bf7010..f4b2a3a 100644
  	obs_websocket_vendor_register_request(vendor, "start_all_outputs", vendor_request_start_all_outputs, nullptr);
  	obs_websocket_vendor_register_request(vendor, "stop_all_outputs", vendor_request_stop_all_outputs, nullptr);
  	obs_websocket_vendor_register_request(vendor, "start_all_streams", vendor_request_start_all_streams, nullptr);
+@@ -906,8 +883,6 @@ void load_obs_websocket()
+ 	obs_websocket_vendor_register_request(vendor, "transitions_add", vendor_request_transitions_add, nullptr);
+ 	obs_websocket_vendor_register_request(vendor, "transitions_remove", vendor_request_transitions_remove, nullptr);
+ 
+-	obs_websocket_vendor_register_request(vendor, "refresh_browser_panel", vendor_request_refresh_browser_panel, nullptr);
+-	obs_websocket_vendor_register_request(vendor, "reset_browser_panel", vendor_request_reset_browser_panel, nullptr);
+ }
+ 
+ void unload_obs_websocket()
+@@ -956,6 +931,4 @@ void unload_obs_websocket()
+ 	obs_websocket_vendor_unregister_request(vendor, "transitions_add");
+ 	obs_websocket_vendor_unregister_request(vendor, "transitions_remove");
+ 
+-	obs_websocket_vendor_unregister_request(vendor, "refresh_browser_panel");
+-	obs_websocket_vendor_unregister_request(vendor, "reset_browser_panel");
+ }
 diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
 index 1b130e7..f402196 100644
 --- a/src/utils/widgets/output-widget.cpp
