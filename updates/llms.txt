@@ -1,0 +1,12 @@
+# Floppa Studio
+
+> Free streaming app for Windows, built from OBS Studio with multistream and a vertical canvas built in, and the parts a gaming PC doesn't need taken out.
+
+Version 0.1.0, built from OBS Studio 33.0.3 and Aitum Stream Suite 1.2.6. Free, GPL-2.0, Windows 10 and 11. Not made by or connected with the OBS Project or Aitum.
+
+- [Download](https://floppastudio.pages.dev/download/)
+- [Features and what is different from OBS Studio](https://floppastudio.pages.dev/features/)
+- [Game capture and anti-cheat](https://floppastudio.pages.dev/anti-cheat/)
+- [Patch notes](https://floppastudio.pages.dev/patch-notes/)
+- [Privacy policy](https://floppastudio.pages.dev/privacy/)
+- [Source code](https://github.com/KianFloppa/floppa-studio)

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game capture and anti-cheat – Floppa Studio</title>
+<meta name="description" content="Floppa Studio uses the official, signed OBS game capture files that anti-cheats allow, checked by hash and signature in every build.">
+<link rel="canonical" href="https://floppastudio.pages.dev/anti-cheat/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Floppa Studio">
+<meta property="og:title" content="Game capture and anti-cheat – Floppa Studio">
+<meta property="og:description" content="Floppa Studio uses the official, signed OBS game capture files that anti-cheats allow, checked by hash and signature in every build.">
+<meta property="og:url" content="https://floppastudio.pages.dev/anti-cheat/">
+<meta property="og:image" content="https://floppastudio.pages.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Floppa Studio: stream everywhere, nothing extra">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a1d21">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preload" href="/fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css?v=1a7a8e3d3b">
+<link rel="stylesheet" href="/assets/kf-footer.css?v=08cb78d0fd">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Floppa Studio", "item": "https://floppastudio.pages.dev/"}, {"@type": "ListItem", "position": 2, "name": "Game capture", "item": "https://floppastudio.pages.dev/anti-cheat/"}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="/"><img src="/icon.png" alt="" width="32" height="32">FLOPPA <span>STUDIO</span></a>
+<nav aria-label="Main"><a href="/features/">Features</a><a href="/anti-cheat/" aria-current="page">Game capture</a><a href="/patch-notes/">Patch notes</a></nav>
+<a class="top-dl" href="/download/">Download</a>
+</div></header>
+<main id="main">
+<div class="wrap narrow prose">
+<h1>Game capture and anti-cheat</h1>
+<p class="lede">Floppa Studio uses the official, signed OBS game capture files, never its own. That's what anti-cheats allow.</p>
+<h2>Why it matters</h2>
+<p>Game capture works by loading a small capture file, the hook, into the game. Anti-cheats such as Easy Anti-Cheat, BattlEye or Vanguard only allow hook files that carry the OBS Project's signature. A hook built by anyone else would be blocked, or worse, look like a cheat.</p>
+<h2>What the build does</h2>
+<ol class="steps">
+<li>It downloads the official OBS Studio 33.0.3 release for Windows from the OBS Project's GitHub.</li>
+<li>It checks that file's SHA-256 against the value written in the project's <code>floppa.json</code>.</li>
+<li>It checks the signatures of the hook files and copies these official files into Floppa Studio:</li>
+</ol>
+<ul class="ticks"><li><code>graphics-hook32.dll</code></li><li><code>graphics-hook64.dll</code></li><li><code>inject-helper32.exe</code></li><li><code>inject-helper64.exe</code></li><li><code>get-graphics-offsets32.exe</code></li><li><code>get-graphics-offsets64.exe</code></li><li><code>obs-vulkan32.json</code></li><li><code>obs-vulkan64.json</code></li></ul>
+<p>The game capture code itself isn't changed. Inside every download, <code>README.txt</code> lists these files with their SHA-256 and signer, so you can check them yourself. The build script is public: <a href="https://github.com/KianFloppa/floppa-studio/blob/main/build/build.ps1" rel="noopener">build/build.ps1</a>.</p>
+<h2>If a game blocks game capture</h2>
+<p>Some games allow no game capture at all, or only from programs they know. Then use <b>Window Capture</b> with the capture method <b>Windows 10 (1903 and up)</b>, or <b>Display Capture</b>. Both only take the picture Windows already shows and never touch the game.</p>
+<h2>Game rules</h2>
+<p>Streaming and recording a game is allowed in most games. Following the rules of the games and tournaments you play is up to you.</p>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+<div id="kf-footer" data-by="Made by" data-links="Legal imprint|https://mein.online-impressum.de/kianfloppa/;Privacy|/privacy/;Terms|/legal/;Source code|https://github.com/KianFloppa/floppa-studio" data-note="Only official download: floppastudio.pages.dev. Built from OBS Studio; not made by or connected with the OBS Project or Aitum."></div>
+</div></footer>
+<script src="/assets/kf-footer.js?v=a810d26e81" defer></script>
+</body>
+</html>

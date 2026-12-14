@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download – Floppa Studio</title>
+<meta name="description" content="Download Floppa Studio for Windows for free, install it next to OBS, bring your scenes over, and what to click when SmartScreen warns you.">
+<link rel="canonical" href="https://floppastudio.pages.dev/download/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Floppa Studio">
+<meta property="og:title" content="Download – Floppa Studio">
+<meta property="og:description" content="Download Floppa Studio for Windows for free, install it next to OBS, bring your scenes over, and what to click when SmartScreen warns you.">
+<meta property="og:url" content="https://floppastudio.pages.dev/download/">
+<meta property="og:image" content="https://floppastudio.pages.dev/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Floppa Studio: stream everywhere, nothing extra">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#1a1d21">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="preload" href="/fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site.css?v=1a7a8e3d3b">
+<link rel="stylesheet" href="/assets/kf-footer.css?v=08cb78d0fd">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Floppa Studio", "item": "https://floppastudio.pages.dev/"}, {"@type": "ListItem", "position": 2, "name": "Download", "item": "https://floppastudio.pages.dev/download/"}]}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top"><div class="wrap">
+<a class="brand" href="/"><img src="/icon.png" alt="" width="32" height="32">FLOPPA <span>STUDIO</span></a>
+<nav aria-label="Main"><a href="/features/">Features</a><a href="/anti-cheat/">Game capture</a><a href="/patch-notes/">Patch notes</a></nav>
+<a class="top-dl" href="/download/" aria-current="page">Download</a>
+</div></header>
+<main id="main">
+<div class="wrap narrow">
+<h1>Download Floppa Studio</h1>
+<div class="dl-card">
+<a class="btn-dl" href="https://github.com/KianFloppa/floppa-studio/releases" rel="noopener">See the releases</a>
+<p class="meta">Version 0.1.0 is being tested right now. The download button works as soon as it is published.</p>
+</div>
+<div class="warn">
+<h2>Windows will probably warn you once</h2>
+<p>Floppa Studio isn't code-signed, because a signing certificate costs money every year. So your browser and Windows SmartScreen may say they don't know it. All of the code and the build itself are <a href="https://github.com/KianFloppa/floppa-studio" rel="noopener">public on GitHub</a>. The game capture files inside are the official, signed ones.</p>
+<ol class="steps">
+<li>Your browser says the file isn't commonly downloaded: choose <b>Keep</b>.</li>
+<li>Windows says <b>Windows protected your PC</b>: click <b>More info</b>, then <b>Run anyway</b>.</li>
+</ol>
+</div>
+<h2 class="sub" id="install">Install</h2>
+<ol class="steps">
+<li>Unzip FloppaStudio-windows-x64.zip to a folder of your choice, for example <code>Documents\FloppaStudio</code>. Not into Program Files: Floppa Studio keeps its settings in its own folder.</li>
+<li>Start <code>bin\64bit\obs64.exe</code> in that folder. You can pin it to the taskbar or make a desktop shortcut.</li>
+<li>Your normal OBS install stays as it is. Both can be used side by side, just not streaming at the same time.</li>
+</ol>
+<h2 class="sub" id="move">Bring your OBS setup over</h2>
+<ol class="steps">
+<li>In OBS: <b>Profile &gt; Export</b> and <b>Scene Collection &gt; Export</b>, each into a folder of your choice.</li>
+<li>In Floppa Studio: <b>Profile &gt; Import</b> and <b>Scene Collection &gt; Import</b>, then pick them in the Profile and Scene Collection menus.</li>
+<li>Multistream outputs: set them up again in the Aitum Stream Suite settings (the gear in its toolbar). Stream keys are in your OBS profile and the platform dashboards.</li>
+</ol>
+<p class="small">An exported profile contains your stream keys. Keep those files private and delete them when you're done.</p>
+<h2 class="sub">Stuck? Pick what you see</h2>
+<details><summary>Your browser blocked the download</summary>
+<p><b>Chrome</b>: press Ctrl+J to open your downloads, open the menu next to FloppaStudio-windows-x64.zip, choose <b>Keep</b> and confirm.</p>
+<p><b>Edge</b>: open the downloads (Ctrl+J), open the menu next to the file, choose <b>Keep</b>, then <b>Show more</b> and <b>Keep anyway</b>.</p>
+<p><b>Firefox</b>: open the downloads list at the top right, right-click the file and choose <b>Allow Download</b>.</p>
+</details>
+<details><summary>Windows blocked it</summary>
+<p><b>Windows protected your PC</b> (SmartScreen): click <b>More info</b>, then <b>Run anyway</b>.</p>
+<p><b>Smart App Control</b> blocked it: the app can't start while Smart App Control is on. Please don't switch Smart App Control off just for this: Windows can't switch it back on later without a reset.</p>
+</details>
+<details><summary>It says a Visual C++ file is missing</summary>
+<p>Install the Microsoft Visual C++ Redistributable for Visual Studio (x64) from Microsoft's website, then start Floppa Studio again. Most gaming PCs already have it.</p>
+</details>
+<details><summary>Game capture stays black</summary>
+<p>Start Floppa Studio before the game, or restart the game once. Some games with strict anti-cheat allow no game capture at all: use <b>Window Capture</b> (method Windows 10) or <b>Display Capture</b> for those. More on the <a href="/anti-cheat/">game capture page</a>.</p>
+</details>
+
+<p class="small">Everything that is different from OBS Studio is on the <a href="/features/">features page</a>. Every version is in the <a href="/patch-notes/">patch notes</a>.</p>
+<p class="small">Floppa Studio is free. If it helps you, you can <a href="https://www.patreon.com/c/kianfloppa" rel="noopener">support it on Patreon</a>.</p>
+</div>
+</main>
+<footer class="foot"><div class="wrap">
+<div id="kf-footer" data-by="Made by" data-links="Legal imprint|https://mein.online-impressum.de/kianfloppa/;Privacy|/privacy/;Terms|/legal/;Source code|https://github.com/KianFloppa/floppa-studio" data-note="Only official download: floppastudio.pages.dev. Built from OBS Studio; not made by or connected with the OBS Project or Aitum."></div>
+</div></footer>
+<script src="/assets/kf-footer.js?v=a810d26e81" defer></script>
+</body>
+</html>
