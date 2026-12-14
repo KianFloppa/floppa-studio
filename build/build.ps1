@@ -150,33 +150,36 @@ foreach ($f in $HookFiles) {
 $Report | ForEach-Object { Write-Host $_ }
 EndStep
 
-# --- 3b. Floppa Input Overlay (Kian's own input overlay plugin, GPL-2.0) ---------------------------------------
-Step 'Floppa Input Overlay'
-$Io = $Spec.inputOverlay
-$IoDir = Join-Path $Work 'input-overlay'
-New-Item -ItemType Directory -Path $IoDir | Out-Null
-gh release download $Io.tag --repo $Io.repo --pattern $Io.asset --dir $IoDir
-$IoZip = Get-ChildItem -Path $IoDir -Filter '*.zip' | Select-Object -First 1
-if (-not $IoZip) { throw "No $($Io.asset) in $($Io.repo) release $($Io.tag)" }
-$IoHash = (Get-FileHash $IoZip.FullName -Algorithm SHA256).Hash.ToLower()
-if ($Io.sha256 -and $IoHash -ne $Io.sha256) { throw "$($IoZip.Name) has SHA-256 $IoHash, floppa.json expects $($Io.sha256)" }
-Write-Host "$($IoZip.Name) SHA-256 $IoHash"
-Expand-Archive -Path $IoZip.FullName -DestinationPath (Join-Path $IoDir 'x')
-$IoDll = Get-ChildItem -Path (Join-Path $IoDir 'x') -Recurse -Filter 'input-overlay.dll' | Select-Object -First 1
-if (-not $IoDll) { throw 'input-overlay.dll not found in the release zip' }
-if ($IoDll.Directory.Name -eq '64bit') {
-    # legacy layout: <name>/bin/64bit/<name>.dll + <name>/data -> portable legacy folders
-    $IoRoot = $IoDll.Directory.Parent.Parent.FullName
-    New-Item -ItemType Directory -Path (Join-Path $Out 'obs-plugins/64bit') -Force | Out-Null
-    Copy-Item "$($IoDll.Directory.FullName)\*" (Join-Path $Out 'obs-plugins/64bit') -Recurse -Force
-    Copy-Item (Join-Path $IoRoot 'data') (Join-Path $Out 'data/obs-plugins/input-overlay') -Recurse -Force
-} else {
-    # OBS 33 layout: <name>/<name>.dll + <name>/data -> <root>/plugins/<name>
-    New-Item -ItemType Directory -Path (Join-Path $Out 'plugins') -Force | Out-Null
-    Copy-Item $IoDll.Directory.FullName (Join-Path $Out 'plugins/input-overlay') -Recurse -Force
+# --- 3b. Extra plugins (official release zips of GPL-2.0 plugins, pinned in floppa.json) ------------------------
+# Floppa Input Overlay (Kian's own) and Spout2 output (Off World Live, signed by them).
+Step 'Extra plugins'
+New-Item -ItemType Directory -Path (Join-Path $Out 'plugins') -Force | Out-Null
+foreach ($P in $Spec.plugins) {
+    $PDir = Join-Path $Work "plugin-$($P.name)"
+    New-Item -ItemType Directory -Path $PDir | Out-Null
+    gh release download $P.tag --repo $P.repo --pattern $P.asset --dir $PDir
+    $PZip = Get-ChildItem -Path $PDir -Filter '*.zip' | Select-Object -First 1
+    if (-not $PZip) { throw "No $($P.asset) in $($P.repo) release $($P.tag)" }
+    $PHash = (Get-FileHash $PZip.FullName -Algorithm SHA256).Hash.ToLower()
+    if ($P.sha256 -and $PHash -ne $P.sha256) { throw "$($PZip.Name) has SHA-256 $PHash, floppa.json expects $($P.sha256)" }
+    Write-Host "$($P.title): $($PZip.Name) SHA-256 $PHash"
+    $PX = Join-Path $PDir 'x'
+    Expand-Archive -Path $PZip.FullName -DestinationPath $PX
+    $PDll = Get-ChildItem -Path $PX -Recurse -Filter "$($P.name).dll" | Select-Object -First 1
+    if (-not $PDll) { throw "$($P.name).dll not found in $($PZip.Name)" }
+    if ($PDll.Directory.Name -eq '64bit') {
+        # legacy layout: <name>/bin/64bit/<name>.dll + <name>/data -> portable legacy folders
+        $PRoot = $PDll.Directory.Parent.Parent.FullName
+        New-Item -ItemType Directory -Path (Join-Path $Out 'obs-plugins/64bit') -Force | Out-Null
+        Copy-Item "$($PDll.Directory.FullName)\*" (Join-Path $Out 'obs-plugins/64bit') -Recurse -Force
+        Copy-Item (Join-Path $PRoot 'data') (Join-Path $Out "data/obs-plugins/$($P.name)") -Recurse -Force
+    } else {
+        # OBS 33 layout: <name>/<name>.dll + <name>/data -> <root>/plugins/<name>
+        Copy-Item $PDll.Directory.FullName (Join-Path $Out "plugins/$($P.name)") -Recurse -Force
+    }
+    $Report += ''
+    $Report += "$($P.title) $($P.tag) from https://github.com/$($P.repo) ($($PZip.Name), SHA-256 $PHash)"
 }
-$Report += ''
-$Report += "Floppa Input Overlay $($Io.tag) from https://github.com/$($Io.repo) ($($IoZip.Name), SHA-256 $IoHash)"
 EndStep
 
 # --- 4. Package --------------------------------------------------------------------------------------------------
@@ -220,7 +223,7 @@ $ZipHash = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower()
 $Size = [math]::Round((Get-Item $Zip).Length / 1MB, 1)
 Set-Content -Path (Join-Path $Dist 'FloppaStudio-windows-x64.zip.sha256') -Value "$ZipHash  FloppaStudio-windows-x64.zip"
 Set-Content -Path (Join-Path $Dist 'build-info.json') -Value (@{
-    version = $Version; obs = $ObsTag; aitum = $AitumTag; inputOverlay = $Spec.inputOverlay.tag; sha256 = $ZipHash; sizeMB = $Size
+    version = $Version; obs = $ObsTag; aitum = $AitumTag; plugins = @($Spec.plugins | ForEach-Object { "$($_.name) $($_.tag)" }); sha256 = $ZipHash; sizeMB = $Size
     modules = @(Get-ChildItem -Path (Join-Path $Out 'core') -Directory | ForEach-Object { $_.Name })
 } | ConvertTo-Json)
 Write-Host "FloppaStudio-windows-x64.zip: $Size MB, SHA-256 $ZipHash"

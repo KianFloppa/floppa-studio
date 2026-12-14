@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.3.0",
+    "date": "",
+    "notes": "Spout2 output built in (the official Off World Live plugin, signed by them), so apps that read the Floppa Studio picture over Spout work without installing anything. Aitum's dock titles have no emoji any more. No chat in Floppa Studio: chat and its overlay are Floppa StreamChat's job."
+  },
+  {
     "version": "0.2.0",
     "date": "2026-12-14",
     "notes": "The app is now FloppaStudio.exe and its own texts say Floppa Studio. Faster build settings (full inlining, whole-program optimization). Floppa Input Overlay is built in. Aitum's mode tabs are plain text without emoji, and its donate heart is gone. New remote request set_output_target sets the server and key of a stream output, for Instagram Live and other services whose key changes every time. Help menu links now go to the Floppa Studio website and the Floppa Discord, and the app tells you once when a new version is out. The setup script knows the new exe name."

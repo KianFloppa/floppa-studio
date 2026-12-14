@@ -1,6 +1,6 @@
 {
   "name": "Floppa Studio",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "obs": {
     "tag": "33.0.3",
     "repo": "https://github.com/obsproject/obs-studio",
@@ -11,10 +11,21 @@
     "tag": "1.2.6",
     "repo": "https://github.com/Aitum/obs-aitum-stream-suite"
   },
-  "inputOverlay": {
-    "tag": "1.0.0",
-    "repo": "KianFloppa/floppa-input-overlay",
-    "asset": "*windows-x64.zip",
-    "sha256": "f671e4c79734ea01f60835b2f3c8e20c9f65adaa03b10249dd2cf23448e0eeca"
-  }
+  "plugins": [
+    {
+      "name": "input-overlay",
+      "title": "Floppa Input Overlay",
+      "repo": "KianFloppa/floppa-input-overlay",
+      "tag": "1.0.0",
+      "asset": "*windows-x64.zip",
+      "sha256": "f671e4c79734ea01f60835b2f3c8e20c9f65adaa03b10249dd2cf23448e0eeca"
+    },
+    {
+      "name": "win-spout",
+      "title": "Spout2 output (Off World Live)",
+      "repo": "Off-World-Live/obs-spout2-plugin",
+      "tag": "1.15.0",
+      "asset": "win-spout-1.15.0-windows-x64-portable.zip"
+    }
+  ]
 }

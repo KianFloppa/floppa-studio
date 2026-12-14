@@ -186,6 +186,7 @@ DIFF = [
     ("Aitum online docks (chat, activity, info, portal, overlays)", "with the plugin", "taken out"),
     ("Twitch and YouTube account login", "yes", "not included; stream keys work as usual"),
     ("Input overlay (keys, mouse, controller on stream)", "plugin to install", "built in (Floppa Input Overlay)"),
+    ("Spout2 output (share the picture with other apps)", "plugin to install", "built in (official Off World Live plugin)"),
     ("Program name, texts and icon", "OBS", "FloppaStudio.exe, Floppa Studio texts in English, own icon"),
     ("Compiler settings", "standard", "full inlining and whole-program optimization"),
     ("Aitum mode tabs and toolbar", "emoji icons, donate heart", "plain text, no emoji"),

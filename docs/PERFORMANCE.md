@@ -11,7 +11,7 @@ Read from `%APPDATA%\obs-studio` (settings, scenes, last 3 logs) with stream key
 
 | What | Seen | Why it matters | Suggestion |
 |---|---|---|---|
-| Spout output | `win-spout` plugin with `auto_start=true` | sends the whole canvas out every frame, even if nothing uses it | turn it off unless something reads "OBS_Spout" (not in Floppa Studio) |
+| Spout output | settings say `auto_start=true` (output "OBS_Spout"), but `ProgramData\obs-studio\plugins\win-spout\bin\64bit` is empty and the logs show the plugin never loads | in OBS, nothing gets the Spout picture right now | Kian needs Spout (2026-12-14): Floppa Studio 0.3.0 brings the official Spout2 plugin 1.15.0 built in |
 | 4 encodes at once | Twitch H.264 1440p, YouTube AV1 1440p, TikTok HEVC, Kick H.264 720p | the biggest load in the setup | Aitum outputs can share the main encoder where codec and bitrate fit |
 | Twitch output | 2560x1440, capped to 6,000 Kbps by "apply service settings" (encoder set to 10,000) | low bitrate for 1440p60 | worth comparing with 1080p60 for Twitch |
 | Browser sources | 5 in MAIN GAMING (2 StreamElements alerts at 2560x1440, inStreamly, chat, FINALS DATA popups) | each is a Chromium renderer | native sources later (docs/NATIVE.md); chat can come from Floppa StreamChat's overlay |
