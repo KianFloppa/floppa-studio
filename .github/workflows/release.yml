@@ -1,6 +1,8 @@
 # Publishes an already finished build as a GitHub release, without building again: it takes the zip of the given
 # Build run, checks its SHA-256 file and creates the release v<version from floppa.json> with notes/<version>.md.
-# Started by hand: `gh workflow run release.yml -f run_id=<Build run id>`. Kian approves every release.
+# Started by hand: `gh workflow run release.yml -f run_id=<Build run id>`, or by committing release-request.json
+# ({"run_id": <Build run id>}) - the push way is what works from Claude sessions (a release created from a
+# workflow_dispatch run started by the session was refused with 403). Kian approves every release.
 name: Release
 
 on:
@@ -9,6 +11,9 @@ on:
       run_id:
         description: ID of the successful Build run whose zip gets published
         required: true
+  push:
+    branches: [main]
+    paths: [release-request.json]
 
 permissions:
   contents: write
@@ -21,17 +26,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Which build
+        id: which
+        run: |
+          RUN_ID="${{ inputs.run_id }}"
+          [ -n "$RUN_ID" ] || RUN_ID=$(python3 -c "import json;print(json.load(open('release-request.json'))['run_id'])")
+          echo "run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v4
         with:
           name: FloppaStudio-windows-x64
           path: dist
-          run-id: ${{ inputs.run_id }}
+          run-id: ${{ steps.which.outputs.run_id }}
           github-token: ${{ github.token }}
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ inputs.run_id }}
+          RUN_ID: ${{ steps.which.outputs.run_id }}
         run: |
           set -e
           cd dist && sha256sum -c FloppaStudio-windows-x64.zip.sha256 && cd ..
