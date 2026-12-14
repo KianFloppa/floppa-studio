@@ -221,19 +221,41 @@ Copy-Item "$Root/LICENSE" (Join-Path $Out 'LICENSE.txt')
     $Report
 ) | Set-Content -Path (Join-Path $Out 'README.txt')
 
+# Smaller download (Kian, 2026-12-14): English and German only for the browser engine and every text file
+# (the app is English; CEF needs en-US.pak), only the Gaming template of Aitum, and no pdb leftovers.
+$CefLoc = Join-Path $Out 'core/obs-browser/locales'
+if (Test-Path $CefLoc) { Get-ChildItem $CefLoc -Filter *.pak | Where-Object { $_.BaseName -notin @('en-US', 'en-GB', 'de') } | Remove-Item -Force }
+Get-ChildItem $Out -Recurse -Directory -Filter locale | ForEach-Object {
+    Get-ChildItem $_.FullName -File -Filter *.ini | Where-Object { $_.BaseName -notin @('en-US', 'en-GB', 'de-DE') } | Remove-Item -Force
+}
+$Tpl = Join-Path $Out 'core/aitum-stream-suite/data/scenecollections'
+if (Test-Path $Tpl) { Get-ChildItem $Tpl | Where-Object { $_.Name -notlike 'Gaming*' } | Remove-Item -Recurse -Force }
+Get-ChildItem $Out -Recurse -File -Filter *.pdb | Remove-Item -Force
+
+# Base: the browser engine (core/obs-browser) is most of the size and only changes with a new OBS version. Its
+# fingerprint goes into base.txt; the update zip leaves it out, so an update with the same base is small.
+$BaseFiles = Get-ChildItem (Join-Path $Out 'core/obs-browser') -Recurse -File | Sort-Object FullName
+$BaseText = ($BaseFiles | ForEach-Object { "$($_.FullName.Substring($Out.Length)) $((Get-FileHash $_.FullName -Algorithm SHA256).Hash)" }) -join "`n"
+$Base = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($BaseText))).Replace('-', '').Substring(0, 16).ToLower()
+Set-Content -Path (Join-Path $Out 'base.txt') -Value $Base -NoNewline
+
 # What is in the build (for the log and the release notes)
 Write-Host 'Modules:'
 Get-ChildItem -Path (Join-Path $Out 'core') -Directory | ForEach-Object { Write-Host "  $($_.Name)" }
 
 $Zip = Join-Path $Dist 'FloppaStudio-windows-x64.zip'
-7z a -tzip -mx=7 $Zip "$Out\*" | Out-Null
+7z a -tzip -mx=9 $Zip "$Out\*" | Out-Null
+$UpZip = Join-Path $Dist 'FloppaStudio-windows-x64-update.zip'
+7z a -tzip -mx=9 $UpZip "$Out\*" '-xr!obs-browser' | Out-Null
+$UpHash = (Get-FileHash $UpZip -Algorithm SHA256).Hash.ToLower()
+$UpSize = [math]::Round((Get-Item $UpZip).Length / 1MB, 1)
 7z a -tzip -mx=7 (Join-Path $Dist 'FloppaStudio-windows-x64-pdbs.zip') "$Pdbs\*" | Out-Null
 $ZipHash = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower()
 $Size = [math]::Round((Get-Item $Zip).Length / 1MB, 1)
 Set-Content -Path (Join-Path $Dist 'FloppaStudio-windows-x64.zip.sha256') -Value "$ZipHash  FloppaStudio-windows-x64.zip"
 Set-Content -Path (Join-Path $Dist 'build-info.json') -Value (@{
-    version = $Version; obs = $ObsTag; aitum = $AitumTag; plugins = @($Spec.plugins | ForEach-Object { "$($_.name) $($_.tag)" }); sha256 = $ZipHash; sizeMB = $Size
+    version = $Version; obs = $ObsTag; aitum = $AitumTag; plugins = @($Spec.plugins | ForEach-Object { "$($_.name) $($_.tag)" }); sha256 = $ZipHash; sizeMB = $Size; base = $Base; updateSha256 = $UpHash; updateSizeMB = $UpSize
     modules = @(Get-ChildItem -Path (Join-Path $Out 'core') -Directory | ForEach-Object { $_.Name })
 } | ConvertTo-Json)
-Write-Host "FloppaStudio-windows-x64.zip: $Size MB, SHA-256 $ZipHash"
+Write-Host "FloppaStudio-windows-x64.zip: $Size MB, SHA-256 $ZipHash; update zip $UpSize MB (base $Base)"
 EndStep

@@ -403,10 +403,10 @@ index d2a2c3a..a7af5c0 100644
  }
  
 diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
-index 75dac42..290b8c2 100644
+index 75dac42..7a95fe1 100644
 --- a/frontend/widgets/OBSBasic_Updater.cpp
 +++ b/frontend/widgets/OBSBasic_Updater.cpp
-@@ -38,6 +38,153 @@
+@@ -38,6 +38,164 @@
  #endif
  #include <qt-wrappers.hpp>
  
@@ -441,7 +441,8 @@ index 75dac42..290b8c2 100644
 +/* Floppa Studio update: writes a small PowerShell script that waits for Floppa Studio to close, downloads the
 + * release zip from GitHub, checks its SHA-256 from release.json, unzips it over the install folder (settings in
 + * config\ stay, the zip has none) and starts Floppa Studio again. */
-+static bool FloppaStartUpdate(const std::string &version, const std::string &sha256)
++static bool FloppaStartUpdate(const std::string &version, const std::string &sha256, const std::string &base,
++			      const std::string &updateSha256)
 +{
 +#ifdef _WIN32
 +	QString root = QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/../.."));
@@ -454,15 +455,20 @@ index 75dac42..290b8c2 100644
 +	QString ps = QStringLiteral(
 +		"$ErrorActionPreference = 'Stop'\n"
 +		"$Host.UI.RawUI.WindowTitle = 'Floppa Studio update'\n"
-+		"$root = '%1'\n$ver = '%2'\n$sha = '%3'\n$procId = %4\n"
++		"$root = '%1'\n$ver = '%2'\n$sha = '%3'\n$procId = %4\n$base = '%5'\n$upSha = '%6'\n"
++		"$file = 'FloppaStudio-windows-x64.zip'; $size = 'about 200 MB'\n"
++		"$mine = Join-Path $root 'base.txt'\n"
++		"if ($base -and $upSha -and (Test-Path $mine) -and ((Get-Content $mine -Raw).Trim() -eq $base)) {\n"
++		"  $file = 'FloppaStudio-windows-x64-update.zip'; $sha = $upSha; $size = 'small: the browser engine is unchanged'\n"
++		"}\n"
 +		"Write-Host \"Updating Floppa Studio to $ver ...\" -ForegroundColor Green\n"
 +		"try { Wait-Process -Id $procId -Timeout 60 -ErrorAction SilentlyContinue } catch {}\n"
 +		"$zip = Join-Path $env:TEMP \"FloppaStudio-$ver.zip\"\n"
 +		"$tmp = Join-Path $env:TEMP \"FloppaStudio-$ver\"\n"
 +		"try {\n"
 +		"  $ProgressPreference = 'SilentlyContinue'\n"
-+		"  Write-Host 'Downloading (about 210 MB) ...' -ForegroundColor Green\n"
-+		"  Invoke-WebRequest -UseBasicParsing \"https://github.com/KianFloppa/floppa-studio/releases/download/v$ver/FloppaStudio-windows-x64.zip\" -OutFile $zip\n"
++		"  Write-Host \"Downloading ($size) ...\" -ForegroundColor Green\n"
++		"  Invoke-WebRequest -UseBasicParsing \"https://github.com/KianFloppa/floppa-studio/releases/download/v$ver/$file\" -OutFile $zip\n"
 +		"  if ($sha -and ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $sha)) { throw 'The download is damaged (SHA-256 does not match). Nothing was changed.' }\n"
 +		"  if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }\n"
 +		"  Write-Host 'Unpacking ...' -ForegroundColor Green\n"
@@ -479,7 +485,8 @@ index 75dac42..290b8c2 100644
 +		"if (-not (Test-Path $exe)) { $exe = Join-Path $root 'bin\\64bit\\FloppaStudio.exe' }\n"
 +		"Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe)\n")
 +			     .arg(QString(root).replace('/', '\\').replace(QStringLiteral("'"), QStringLiteral("''")), ver, sha)
-+			     .arg(QCoreApplication::applicationPid());
++			     .arg(QCoreApplication::applicationPid())
++			     .arg(QString::fromStdString(base), QString::fromStdString(updateSha256).toLower());
 +	f.write(ps.toUtf8());
 +	f.close();
 +	return QProcess::startDetached(QStringLiteral("powershell.exe"),
@@ -489,6 +496,8 @@ index 75dac42..290b8c2 100644
 +#else
 +	UNUSED_PARAMETER(version);
 +	UNUSED_PARAMETER(sha256);
++	UNUSED_PARAMETER(base);
++	UNUSED_PARAMETER(updateSha256);
 +	return false;
 +#endif
 +}
@@ -519,11 +528,13 @@ index 75dac42..290b8c2 100644
 +	}
 +	if (!error.empty() || text.empty())
 +		return;
-+	std::string latest, sha;
++	std::string latest, sha, base, upSha;
 +	try {
 +		auto j = nlohmann::json::parse(text);
 +		latest = j.value("version", "");
 +		sha = j.value("sha256", "");
++		base = j.value("base", "");
++		upSha = j.value("updateSha256", "");
 +	} catch (...) {
 +		return;
 +	}
@@ -546,7 +557,7 @@ index 75dac42..290b8c2 100644
 +	box.setEscapeButton(skip);
 +	box.exec();
 +	if (box.clickedButton() == now) {
-+		if (FloppaStartUpdate(latest, sha)) {
++		if (FloppaStartUpdate(latest, sha, base, upSha)) {
 +			QMetaObject::invokeMethod(parent, "close", Qt::QueuedConnection);
 +			return;
 +		}
@@ -560,7 +571,7 @@ index 75dac42..290b8c2 100644
  #ifdef _WIN32
  #define UPDATE_CHECK_INTERVAL (60 * 60 * 24 * 4) /* 4 days */
  #endif
-@@ -173,6 +320,8 @@ void OBSBasic::ShowWhatsNew(const QString &url)
+@@ -173,6 +331,8 @@ void OBSBasic::ShowWhatsNew(const QString &url)
  
  void OBSBasic::TimedCheckForUpdates()
  {
