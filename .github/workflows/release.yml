@@ -52,5 +52,11 @@ jobs:
           [ "$VERSION" = "$BUILT" ] || { echo "floppa.json says $VERSION, the build is $BUILT"; exit 1; }
           [ -f "notes/$VERSION.md" ] || { echo "notes/$VERSION.md is missing"; exit 1; }
           SHA=$(gh run view "$RUN_ID" --json headSha --jq .headSha)
-          gh release create "v$VERSION" dist/FloppaStudio-windows-x64.zip dist/FloppaStudio-windows-x64.zip.sha256 \
-            --target "$SHA" --title "Floppa Studio $VERSION" --notes-file "notes/$VERSION.md" --latest
+          echo "build commit $SHA"
+          # 1. the tag (shows a clear error if refs can't be written)
+          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$SHA" -i || \
+            gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" -i
+          # 2. the release on that tag, then the files
+          gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="v$VERSION" -f name="Floppa Studio $VERSION" \
+            -F body=@"notes/$VERSION.md" -F make_latest=true -i
+          gh release upload "v$VERSION" dist/FloppaStudio-windows-x64.zip dist/FloppaStudio-windows-x64.zip.sha256 --clobber
