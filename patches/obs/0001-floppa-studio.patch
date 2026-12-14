@@ -357,7 +357,7 @@ index 3883a53..822a8e3 100644
 -set_target_properties_obs(obs-studio PROPERTIES FOLDER frontend OUTPUT_NAME "$<IF:$<PLATFORM_ID:Windows>,obs64,obs>")
 +set_target_properties_obs(obs-studio PROPERTIES FOLDER frontend OUTPUT_NAME "$<IF:$<PLATFORM_ID:Windows>,FloppaStudio,obs>")
 diff --git a/frontend/OBSApp.cpp b/frontend/OBSApp.cpp
-index 72f1bd1..59b7a01 100644
+index 72f1bd1..299c6b7 100644
 --- a/frontend/OBSApp.cpp
 +++ b/frontend/OBSApp.cpp
 @@ -18,13 +18,11 @@
@@ -454,10 +454,11 @@ index 72f1bd1..59b7a01 100644
  QAccessibleInterface *alignmentSelectorFactory(const QString &classname, QObject *object)
  {
  	if (classname == QLatin1String("AlignmentSelector")) {
-@@ -844,118 +785,6 @@ bool OBSApp::InitLocale()
+@@ -843,119 +784,6 @@ bool OBSApp::InitLocale()
+ 	return true;
  }
  
- #if defined(_WIN32) || defined(ENABLE_SPARKLE_UPDATER)
+-#if defined(_WIN32) || defined(ENABLE_SPARKLE_UPDATER)
 -void ParseBranchesJson(const std::string &jsonString, vector<UpdateBranch> &out, std::string &error)
 -{
 -	JsonBranches branches;
@@ -573,7 +574,7 @@ index 72f1bd1..59b7a01 100644
  OBSApp::OBSApp(int &argc, char **argv, profiler_name_store_t *store)
  	: QApplication(argc, argv),
  	  profilerNameStore(store),
-@@ -1146,7 +975,6 @@ void OBSApp::AppInit()
+@@ -1146,7 +974,6 @@ void OBSApp::AppInit()
  	config_set_default_string(userConfig, "Basic", "ProfileDir", Str("Untitled"));
  	config_set_default_string(userConfig, "Basic", "SceneCollection", Str("Untitled"));
  	config_set_default_string(userConfig, "Basic", "SceneCollectionFile", Str("Untitled"));
@@ -581,7 +582,7 @@ index 72f1bd1..59b7a01 100644
  
  	const std::string_view profileName{config_get_string(userConfig, "Basic", "Profile")};
  
-@@ -1188,25 +1016,18 @@ void OBSApp::AppInit()
+@@ -1188,25 +1015,18 @@ void OBSApp::AppInit()
  void OBSApp::checkForUncleanShutdown()
  {
  	bool hasUncleanShutdown = crashHandler_->hasUncleanShutdown();
@@ -611,7 +612,7 @@ index 72f1bd1..59b7a01 100644
  #elif defined(__APPLE__) && defined(__aarch64__)
  	const char *renderer = config_get_string(appConfig, "Video", "Renderer");
  
-@@ -1334,9 +1155,7 @@ bool OBSApp::OBSInit()
+@@ -1334,9 +1154,7 @@ bool OBSApp::OBSInit()
  	blog(LOG_INFO, "Qt Version: %s (runtime), %s (compiled)", qVersion(), QT_VERSION_STR);
  	blog(LOG_INFO, "Portable mode: %s", portable_mode ? "true" : "false");
  
@@ -622,7 +623,7 @@ index 72f1bd1..59b7a01 100644
  		blog(LOG_WARNING, "Third-party plugins disabled.");
  	}
  
-@@ -1357,13 +1176,6 @@ bool OBSApp::OBSInit()
+@@ -1357,13 +1175,6 @@ bool OBSApp::OBSInit()
  		[this](Qt::ApplicationState state) { ResetHotkeyState(state == Qt::ApplicationActive); });
  	ResetHotkeyState(applicationState() == Qt::ApplicationActive);
  
@@ -636,7 +637,7 @@ index 72f1bd1..59b7a01 100644
  
  	return true;
  }
-@@ -1403,11 +1215,6 @@ bool OBSApp::IsPortableMode()
+@@ -1403,11 +1214,6 @@ bool OBSApp::IsPortableMode()
  	return portable_mode;
  }
  
@@ -648,7 +649,7 @@ index 72f1bd1..59b7a01 100644
  bool OBSApp::IsMissingFilesCheckDisabled()
  {
  	return opt_disable_missing_files_check;
-@@ -1458,25 +1265,6 @@ void OBSApp::openCrashLogDirectory() const
+@@ -1458,25 +1264,6 @@ void OBSApp::openCrashLogDirectory() const
  	QDesktopServices::openUrl(crashLogDirectoryURL);
  }
  
@@ -674,7 +675,7 @@ index 72f1bd1..59b7a01 100644
  OBS::LogFileState OBSApp::getLogFileState(OBS::LogFileType type) const
  {
  	switch (type) {
-@@ -2081,7 +1869,7 @@ void OBSApp::addLogLine(int logLevel, const QString &message)
+@@ -2081,7 +1868,7 @@ void OBSApp::addLogLine(int logLevel, const QString &message)
  void OBSApp::loadAppModules()
  {
  	using PluginMode = OBS::PluginManager::Mode;
@@ -3584,7 +3585,7 @@ index 15efbba..d212ab6 100644
  	for (auto &entry : installedPluginEntries) {
  		// Only prompt for restart when a loadable plugin entry changed.
 diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
-index 765bb29..60a3d5e 100644
+index 765bb29..2cef8e9 100644
 --- a/frontend/settings/OBSBasicSettings.cpp
 +++ b/frontend/settings/OBSBasicSettings.cpp
 @@ -53,7 +53,6 @@ using namespace std;
@@ -3653,10 +3654,11 @@ index 765bb29..60a3d5e 100644
  	addScaleFilter("Basic.Settings.Video.DownscaleFilter.Bicubic", OBS_SCALE_BICUBIC);
  	addScaleFilter("Basic.Settings.Video.DownscaleFilter.Lanczos", OBS_SCALE_LANCZOS);
  
-@@ -1211,68 +1209,6 @@ void OBSBasicSettings::LoadLanguageList()
+@@ -1210,69 +1208,6 @@ void OBSBasicSettings::LoadLanguageList()
+ 	ui->language->model()->sort(0);
  }
  
- #if defined(_WIN32) || defined(ENABLE_SPARKLE_UPDATER)
+-#if defined(_WIN32) || defined(ENABLE_SPARKLE_UPDATER)
 -void TranslateBranchInfo(const QString &name, QString &displayName, QString &description)
 -{
 -	QString translatedName = QTStr(QT_TO_UTF8(("Basic.Settings.General.ChannelName." + name)));
@@ -3722,7 +3724,7 @@ index 765bb29..60a3d5e 100644
  void OBSBasicSettings::LoadGeneralSettings()
  {
  	loading = true;
-@@ -1283,7 +1219,6 @@ void OBSBasicSettings::LoadGeneralSettings()
+@@ -1283,7 +1218,6 @@ void OBSBasicSettings::LoadGeneralSettings()
  	bool enableAutoUpdates = config_get_bool(App()->GetAppConfig(), "General", "EnableAutoUpdates");
  	ui->enableAutoUpdates->setChecked(enableAutoUpdates);
  
@@ -3730,7 +3732,7 @@ index 765bb29..60a3d5e 100644
  #endif
  	bool openStatsOnStartup = config_get_bool(main->Config(), "General", "OpenStatsOnStartup");
  	ui->openStatsOnStartup->setChecked(openStatsOnStartup);
-@@ -1430,14 +1365,10 @@ void OBSBasicSettings::LoadGeneralSettings()
+@@ -1430,14 +1364,10 @@ void OBSBasicSettings::LoadGeneralSettings()
  
  void OBSBasicSettings::LoadRendererList()
  {
@@ -3748,7 +3750,7 @@ index 765bb29..60a3d5e 100644
  	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
  	ui->renderer->addItem(QTStr("Basic.Settings.Video.Renderer.Experimental").arg("Metal"), QString("Metal"));
  #endif
-@@ -1598,21 +1529,10 @@ void OBSBasicSettings::LoadDownscaleFilters()
+@@ -1598,21 +1528,10 @@ void OBSBasicSettings::LoadDownscaleFilters()
  					     downscaleFilter);
  	} else {
  		ui->downscaleFilter->setEnabled(true);
@@ -3773,7 +3775,7 @@ index 765bb29..60a3d5e 100644
  	}
  }
  
-@@ -1670,9 +1590,10 @@ static inline void LoadFPSCommon(OBSBasic *main, Ui::OBSBasicSettings *ui)
+@@ -1670,9 +1589,10 @@ static inline void LoadFPSCommon(OBSBasic *main, Ui::OBSBasicSettings *ui)
  {
  	const char *val = config_get_string(main->Config(), "Video", "FPSCommon");
  
@@ -3785,7 +3787,7 @@ index 765bb29..60a3d5e 100644
  	}
  	ui->fpsCommon->setCurrentIndex(idx);
  }
-@@ -1699,7 +1620,7 @@ void OBSBasicSettings::LoadFPSData()
+@@ -1699,7 +1619,7 @@ void OBSBasicSettings::LoadFPSData()
  	LoadFPSFraction(main, ui.get());
  
  	uint32_t fpsType = config_get_uint(main->Config(), "Video", "FPSType");
@@ -3794,7 +3796,7 @@ index 765bb29..60a3d5e 100644
  		fpsType = 0;
  	}
  
-@@ -1874,6 +1795,8 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
+@@ -1874,6 +1794,8 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
  {
  	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RescaleRes");
  	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RescaleFilter");
@@ -3803,7 +3805,7 @@ index 765bb29..60a3d5e 100644
  	int trackIndex = config_get_int(main->Config(), "AdvOut", "TrackIndex");
  	int audioMixes = config_get_int(main->Config(), "AdvOut", "StreamMultiTrackAudioMixes");
  	ui->advOutRescale->setEnabled(rescaleFilter != OBS_SCALE_DISABLE);
-@@ -1991,6 +1914,8 @@ void OBSBasicSettings::LoadAdvOutputRecordingSettings()
+@@ -1991,6 +1913,8 @@ void OBSBasicSettings::LoadAdvOutputRecordingSettings()
  	bool noSpace = config_get_bool(main->Config(), "AdvOut", "RecFileNameWithoutSpace");
  	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RecRescaleRes");
  	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RecRescaleFilter");
@@ -3812,7 +3814,7 @@ index 765bb29..60a3d5e 100644
  	const char *muxCustom = config_get_string(main->Config(), "AdvOut", "RecMuxerCustom");
  	int tracks = config_get_int(main->Config(), "AdvOut", "RecTracks");
  	int flvTrack = config_get_int(main->Config(), "AdvOut", "FLVTrack");
-@@ -2506,17 +2431,11 @@ void OBSBasicSettings::LoadAudioSettings()
+@@ -2506,17 +2430,11 @@ void OBSBasicSettings::LoadAudioSettings()
  
  	loading = true;
  
@@ -3835,7 +3837,7 @@ index 765bb29..60a3d5e 100644
  
  	if (strcmp(speakers, "Mono") == 0) {
  		ui->channelSetup->setCurrentIndex(0);
-@@ -3043,13 +2962,6 @@ void OBSBasicSettings::SaveGeneralSettings()
+@@ -3043,13 +2961,6 @@ void OBSBasicSettings::SaveGeneralSettings()
  		config_set_bool(App()->GetAppConfig(), "General", "EnableAutoUpdates",
  				ui->enableAutoUpdates->isChecked());
  	}
@@ -3849,7 +3851,7 @@ index 765bb29..60a3d5e 100644
  #endif
  #ifdef _WIN32
  	if (ui->hideOBSFromCapture && WidgetChanged(ui->hideOBSFromCapture)) {
-@@ -3264,7 +3176,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
+@@ -3264,7 +3175,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
  {
  	QString lastMonitoringDevice = config_get_string(main->Config(), "Audio", "MonitoringDeviceId");
  
@@ -3858,7 +3860,7 @@ index 765bb29..60a3d5e 100644
  	if (WidgetChanged(ui->renderer)) {
  		config_set_string(App()->GetAppConfig(), "Video", "Renderer",
  				  QT_TO_UTF8(ui->renderer->currentData().toString()));
-@@ -3637,14 +3549,8 @@ void OBSBasicSettings::SaveAudioSettings()
+@@ -3637,14 +3548,8 @@ void OBSBasicSettings::SaveAudioSettings()
  		break;
  	}
  
@@ -3875,7 +3877,7 @@ index 765bb29..60a3d5e 100644
  
  	if (WidgetChanged(ui->channelSetup)) {
  		config_set_string(main->Config(), "Audio", "ChannelSetup", channelSetup);
-@@ -4217,11 +4123,6 @@ bool OBSBasicSettings::AskIfCanCloseSettings()
+@@ -4217,11 +4122,6 @@ bool OBSBasicSettings::AskIfCanCloseSettings()
  		forceAuthReload = false;
  	}
  
@@ -3887,7 +3889,7 @@ index 765bb29..60a3d5e 100644
  	return canCloseSettings;
  }
  
-@@ -4904,7 +4805,6 @@ void OBSBasicSettings::FillSimpleRecordingValues()
+@@ -4904,7 +4804,6 @@ void OBSBasicSettings::FillSimpleRecordingValues()
  	ADD_QUALITY("Lossless");
  
  	ui->simpleOutRecEncoder->addItem(ENCODER_STR("Software"), QString(SIMPLE_ENCODER_X264));
@@ -3895,7 +3897,7 @@ index 765bb29..60a3d5e 100644
  	if (EncoderAvailable("obs_qsv11")) {
  		ui->simpleOutRecEncoder->addItem(ENCODER_STR("Hardware.QSV.H264"), QString(SIMPLE_ENCODER_QSV));
  	}
-@@ -5419,7 +5319,7 @@ void OBSBasicSettings::SimpleRecordingEncoderChanged()
+@@ -5419,7 +5318,7 @@ void OBSBasicSettings::SimpleRecordingEncoderChanged()
  	} else if (qual != "Stream") {
  		QString enc = ui->simpleOutRecEncoder->currentData().toString();
  		QString streamEnc = ui->simpleOutStrEncoder->currentData().toString();
@@ -9594,7 +9596,7 @@ index 571de9f..cd5160c 100644
  	/* -------------------------------------
  	 * MARK: - OBSBasic_VirtualCam
 diff --git a/frontend/widgets/OBSBasic_MainControls.cpp b/frontend/widgets/OBSBasic_MainControls.cpp
-index 97db563..1c7ec69 100644
+index 97db563..6a2a263 100644
 --- a/frontend/widgets/OBSBasic_MainControls.cpp
 +++ b/frontend/widgets/OBSBasic_MainControls.cpp
 @@ -20,7 +20,6 @@
@@ -9605,7 +9607,7 @@ index 97db563..1c7ec69 100644
  #include <dialogs/OBSAbout.hpp>
  #include <dialogs/OBSBasicAdvAudio.hpp>
  #include <dialogs/OBSBasicFilters.hpp>
-@@ -37,11 +36,9 @@
+@@ -37,13 +36,10 @@
  #include <dialogs/OBSRemux.hpp>
  #include <settings/OBSBasicSettings.hpp>
  #ifdef _WIN32
@@ -9615,9 +9617,11 @@ index 97db563..1c7ec69 100644
  #if defined(_WIN32) || defined(WHATSNEW_ENABLED)
 -#include <utility/WhatsNewInfoThread.hpp>
  #endif
- #include <wizards/AutoConfig.hpp>
+-#include <wizards/AutoConfig.hpp>
  
-@@ -53,9 +50,7 @@
+ #include <qt-wrappers.hpp>
+ 
+@@ -53,9 +49,7 @@
  #include <sstream>
  
  extern bool restart;
@@ -9627,7 +9631,7 @@ index 97db563..1c7ec69 100644
  
  struct QCef;
  struct QCefCookieManager;
-@@ -64,8 +59,6 @@ extern QCef *cef;
+@@ -64,8 +58,6 @@ extern QCef *cef;
  extern QCefCookieManager *panel_cookies;
  
  using namespace std;
@@ -9636,7 +9640,7 @@ index 97db563..1c7ec69 100644
  
  void OBSBasic::CreateInteractionWindow(obs_source_t *source)
  {
-@@ -115,12 +108,6 @@ void OBSBasic::CreateFiltersWindow(obs_source_t *source)
+@@ -115,12 +107,6 @@ void OBSBasic::CreateFiltersWindow(obs_source_t *source)
  	filters->setAttribute(Qt::WA_DeleteOnClose, true);
  }
  
@@ -9649,7 +9653,7 @@ index 97db563..1c7ec69 100644
  void OBSBasic::ResetUI()
  {
  	bool studioPortraitLayout = config_get_bool(App()->GetUserConfig(), "BasicWindow", "StudioPortraitLayout");
-@@ -275,39 +262,6 @@ static BPtr<char> ReadLogFile(const char *subdir, const char *log)
+@@ -275,39 +261,6 @@ static BPtr<char> ReadLogFile(const char *subdir, const char *log)
  	return file;
  }
  
@@ -9689,7 +9693,7 @@ index 97db563..1c7ec69 100644
  void OBSBasic::on_actionShowLogs_triggered()
  {
  	char logDir[512];
-@@ -319,28 +273,6 @@ void OBSBasic::on_actionShowLogs_triggered()
+@@ -319,28 +272,6 @@ void OBSBasic::on_actionShowLogs_triggered()
  	QDesktopServices::openUrl(url);
  }
  
@@ -9718,7 +9722,7 @@ index 97db563..1c7ec69 100644
  void OBSBasic::on_actionViewCurrentLog_triggered()
  {
  	if (!logView) {
-@@ -358,101 +290,29 @@ void OBSBasic::on_actionShowCrashLogs_triggered()
+@@ -358,101 +289,29 @@ void OBSBasic::on_actionShowCrashLogs_triggered()
  	App()->openCrashLogDirectory();
  }
  
@@ -9823,7 +9827,7 @@ index 97db563..1c7ec69 100644
  void OBSBasic::on_actionReleaseNotes_triggered()
  {
  	QString addr("https://github.com/obsproject/obs-studio/releases");
-@@ -643,14 +503,6 @@ void OBSBasic::on_actionMainRedo_triggered()
+@@ -643,14 +502,6 @@ void OBSBasic::on_actionMainRedo_triggered()
  	undo_s.redo();
  }
  
