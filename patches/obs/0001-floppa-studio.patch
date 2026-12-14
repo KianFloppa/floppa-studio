@@ -6835,6 +6835,312 @@ index 397b703..87850a9 100644
  
  check_obs_browser()
  
+diff --git a/plugins/win-capture/CMakeLists.txt b/plugins/win-capture/CMakeLists.txt
+index 2214917..ec40e4c 100644
+--- a/plugins/win-capture/CMakeLists.txt
++++ b/plugins/win-capture/CMakeLists.txt
+@@ -38,13 +38,10 @@ target_sources(
+     compat-helpers.h
+     cursor-capture.c
+     cursor-capture.h
+-    dc-capture.c
+-    dc-capture.h
+     duplicator-monitor-capture.c
+     game-capture-file-init.c
+     game-capture.c
+     load-graphics-offsets.c
+-    monitor-capture.c
+     nt-stuff.c
+     nt-stuff.h
+     plugin-main.c
+diff --git a/plugins/win-capture/dc-capture.c b/plugins/win-capture/dc-capture.c
+deleted file mode 100644
+index 6a8d09e..0000000
+--- a/plugins/win-capture/dc-capture.c
++++ /dev/null
+@@ -1,242 +0,0 @@
+-#include "dc-capture.h"
+-
+-#define WIN32_LEAN_AND_MEAN
+-#include <windows.h>
+-
+-static inline void init_textures(struct dc_capture *capture)
+-{
+-	if (capture->compatibility) {
+-		capture->texture = gs_texture_create(capture->width, capture->height, GS_BGRA, 1, NULL, GS_DYNAMIC);
+-	} else {
+-		capture->texture = gs_texture_create_gdi(capture->width, capture->height);
+-
+-		if (capture->texture) {
+-			capture->extra_texture =
+-				gs_texture_create(capture->width, capture->height, GS_BGRA, 1, NULL, 0);
+-			if (!capture->extra_texture) {
+-				blog(LOG_WARNING, "[dc_capture_init] Failed to "
+-						  "create textures");
+-				gs_texture_destroy(capture->texture);
+-				capture->texture = NULL;
+-			}
+-		}
+-	}
+-
+-	if (!capture->texture) {
+-		blog(LOG_WARNING, "[dc_capture_init] Failed to "
+-				  "create textures");
+-		return;
+-	}
+-
+-	capture->valid = true;
+-}
+-
+-void dc_capture_init(struct dc_capture *capture, int x, int y, uint32_t width, uint32_t height, bool cursor,
+-		     bool compatibility)
+-{
+-	memset(capture, 0, sizeof(struct dc_capture));
+-
+-	capture->x = x;
+-	capture->y = y;
+-	capture->width = width;
+-	capture->height = height;
+-	capture->capture_cursor = cursor;
+-
+-	obs_enter_graphics();
+-
+-	if (!gs_gdi_texture_available())
+-		compatibility = true;
+-
+-	capture->compatibility = compatibility;
+-
+-	init_textures(capture);
+-
+-	obs_leave_graphics();
+-
+-	if (!capture->valid)
+-		return;
+-
+-	if (compatibility) {
+-		BITMAPINFO bi = {0};
+-		BITMAPINFOHEADER *bih = &bi.bmiHeader;
+-		bih->biSize = sizeof(BITMAPINFOHEADER);
+-		bih->biBitCount = 32;
+-		bih->biWidth = width;
+-		bih->biHeight = height;
+-		bih->biPlanes = 1;
+-
+-		const HDC hdc = CreateCompatibleDC(NULL);
+-		if (hdc) {
+-			const HBITMAP bmp =
+-				CreateDIBSection(capture->hdc, &bi, DIB_RGB_COLORS, (void **)&capture->bits, NULL, 0);
+-			if (bmp) {
+-				capture->hdc = hdc;
+-				capture->bmp = bmp;
+-				capture->old_bmp = SelectObject(capture->hdc, capture->bmp);
+-			} else {
+-				DeleteDC(hdc);
+-			}
+-		}
+-	}
+-}
+-
+-void dc_capture_free(struct dc_capture *capture)
+-{
+-	if (capture->hdc) {
+-		SelectObject(capture->hdc, capture->old_bmp);
+-		DeleteDC(capture->hdc);
+-		DeleteObject(capture->bmp);
+-	}
+-
+-	obs_enter_graphics();
+-	gs_texture_destroy(capture->extra_texture);
+-	gs_texture_destroy(capture->texture);
+-	obs_leave_graphics();
+-
+-	memset(capture, 0, sizeof(struct dc_capture));
+-}
+-
+-static void draw_cursor(struct dc_capture *capture, HDC hdc, HWND window)
+-{
+-	HICON icon;
+-	ICONINFO ii;
+-	CURSORINFO *ci = &capture->ci;
+-	POINT win_pos = {capture->x, capture->y};
+-
+-	if (!(capture->ci.flags & CURSOR_SHOWING))
+-		return;
+-
+-	icon = CopyIcon(capture->ci.hCursor);
+-	if (!icon)
+-		return;
+-
+-	if (GetIconInfo(icon, &ii)) {
+-		POINT pos;
+-
+-		if (window)
+-			ClientToScreen(window, &win_pos);
+-
+-		pos.x = ci->ptScreenPos.x - (int)ii.xHotspot - win_pos.x;
+-		pos.y = ci->ptScreenPos.y - (int)ii.yHotspot - win_pos.y;
+-
+-		DrawIconEx(hdc, pos.x, pos.y, icon, 0, 0, 0, NULL, DI_NORMAL);
+-
+-		DeleteObject(ii.hbmColor);
+-		DeleteObject(ii.hbmMask);
+-	}
+-
+-	DestroyIcon(icon);
+-}
+-
+-static inline HDC dc_capture_get_dc(struct dc_capture *capture)
+-{
+-	if (!capture->valid)
+-		return NULL;
+-
+-	if (capture->compatibility)
+-		return capture->hdc;
+-	else
+-		return gs_texture_get_dc(capture->texture);
+-}
+-
+-static inline void dc_capture_release_dc(struct dc_capture *capture)
+-{
+-	if (capture->compatibility) {
+-		gs_texture_set_image(capture->texture, capture->bits, capture->width * 4, false);
+-	} else {
+-		gs_texture_release_dc(capture->texture);
+-	}
+-}
+-
+-void dc_capture_capture(struct dc_capture *capture, HWND window)
+-{
+-	HDC hdc_target;
+-	HDC hdc;
+-
+-	if (capture->capture_cursor) {
+-		memset(&capture->ci, 0, sizeof(CURSORINFO));
+-		capture->ci.cbSize = sizeof(CURSORINFO);
+-		capture->cursor_captured = GetCursorInfo(&capture->ci);
+-	}
+-
+-	hdc = dc_capture_get_dc(capture);
+-	if (!hdc) {
+-		blog(LOG_WARNING, "[capture_screen] Failed to get "
+-				  "texture DC");
+-		return;
+-	}
+-
+-	hdc_target = GetDC(window);
+-
+-	BitBlt(hdc, 0, 0, capture->width, capture->height, hdc_target, capture->x, capture->y, SRCCOPY);
+-
+-	ReleaseDC(NULL, hdc_target);
+-
+-	if (capture->cursor_captured && !capture->cursor_hidden)
+-		draw_cursor(capture, hdc, window);
+-
+-	dc_capture_release_dc(capture);
+-
+-	capture->texture_written = true;
+-}
+-
+-void dc_capture_render(struct dc_capture *capture, bool texcoords_centered)
+-{
+-	if (capture->valid && capture->texture_written) {
+-		gs_texture_t *texture = capture->texture;
+-		const bool compatibility = capture->compatibility;
+-		bool linear_sample = compatibility;
+-		if (!linear_sample && !texcoords_centered) {
+-			gs_texture_t *const extra_texture = capture->extra_texture;
+-			gs_copy_texture(extra_texture, texture);
+-			texture = extra_texture;
+-			linear_sample = true;
+-		}
+-
+-		const char *tech_name = "Draw";
+-		float multiplier = 1.f;
+-		switch (gs_get_color_space()) {
+-		case GS_CS_SRGB_16F:
+-		case GS_CS_709_EXTENDED:
+-			if (!linear_sample)
+-				tech_name = "DrawSrgbDecompress";
+-			break;
+-		case GS_CS_709_SCRGB:
+-			if (linear_sample)
+-				tech_name = "DrawMultiply";
+-			else
+-				tech_name = "DrawSrgbDecompressMultiply";
+-			multiplier = obs_get_video_sdr_white_level() / 80.f;
+-		}
+-
+-		gs_effect_t *effect = obs_get_base_effect(OBS_EFFECT_OPAQUE);
+-		gs_technique_t *tech = gs_effect_get_technique(effect, tech_name);
+-		gs_eparam_t *image = gs_effect_get_param_by_name(effect, "image");
+-
+-		const bool previous = gs_framebuffer_srgb_enabled();
+-		gs_enable_framebuffer_srgb(linear_sample);
+-		gs_enable_blending(false);
+-
+-		if (linear_sample)
+-			gs_effect_set_texture_srgb(image, texture);
+-		else
+-			gs_effect_set_texture(image, texture);
+-
+-		gs_eparam_t *multiplier_param = gs_effect_get_param_by_name(effect, "multiplier");
+-		gs_effect_set_float(multiplier_param, multiplier);
+-
+-		const uint32_t flip = compatibility ? GS_FLIP_V : 0;
+-		const size_t passes = gs_technique_begin(tech);
+-		for (size_t i = 0; i < passes; i++) {
+-			if (gs_technique_begin_pass(tech, i)) {
+-				gs_draw_sprite(texture, flip, 0, 0);
+-
+-				gs_technique_end_pass(tech);
+-			}
+-		}
+-		gs_technique_end(tech);
+-
+-		gs_enable_blending(true);
+-		gs_enable_framebuffer_srgb(previous);
+-	}
+-}
+diff --git a/plugins/win-capture/dc-capture.h b/plugins/win-capture/dc-capture.h
+deleted file mode 100644
+index a0fd164..0000000
+--- a/plugins/win-capture/dc-capture.h
++++ /dev/null
+@@ -1,34 +0,0 @@
+-#pragma once
+-
+-#define WIN32_LEAN_AND_MEAN
+-#include <windows.h>
+-
+-#include <obs-module.h>
+-
+-struct dc_capture {
+-	gs_texture_t *texture;
+-	gs_texture_t *extra_texture;
+-	bool texture_written;
+-	int x, y;
+-	uint32_t width;
+-	uint32_t height;
+-
+-	bool compatibility;
+-	HDC hdc;
+-	HBITMAP bmp, old_bmp;
+-	BYTE *bits;
+-
+-	bool capture_cursor;
+-	bool cursor_captured;
+-	bool cursor_hidden;
+-	CURSORINFO ci;
+-
+-	bool valid;
+-};
+-
+-extern void dc_capture_init(struct dc_capture *capture, int x, int y, uint32_t width, uint32_t height, bool cursor,
+-			    bool compatibility);
+-extern void dc_capture_free(struct dc_capture *capture);
+-
+-extern void dc_capture_capture(struct dc_capture *capture, HWND window);
+-extern void dc_capture_render(struct dc_capture *capture, bool texcoords_centered);
 diff --git a/plugins/win-capture/game-capture.c b/plugins/win-capture/game-capture.c
 index 369e2ca..c92a46b 100644
 --- a/plugins/win-capture/game-capture.c
@@ -6881,11 +7187,315 @@ index 369e2ca..c92a46b 100644
  	obs_properties_add_bool(ppts, SETTING_TRANSPARENCY, TEXT_ALLOW_TRANSPARENCY);
  
  	obs_properties_add_bool(ppts, SETTING_PREMULTIPLIED_ALPHA, TEXT_PREMULTIPLIED_ALPHA);
+diff --git a/plugins/win-capture/monitor-capture.c b/plugins/win-capture/monitor-capture.c
+deleted file mode 100644
+index 133b6fd..0000000
+--- a/plugins/win-capture/monitor-capture.c
++++ /dev/null
+@@ -1,235 +0,0 @@
+-#include <util/dstr.h>
+-#include "dc-capture.h"
+-
+-/* clang-format off */
+-
+-#define TEXT_MONITOR_CAPTURE obs_module_text("MonitorCapture")
+-#define TEXT_CAPTURE_CURSOR  obs_module_text("CaptureCursor")
+-#define TEXT_COMPATIBILITY   obs_module_text("Compatibility")
+-#define TEXT_MONITOR         obs_module_text("Monitor")
+-#define TEXT_PRIMARY_MONITOR obs_module_text("PrimaryMonitor")
+-
+-/* clang-format on */
+-
+-struct monitor_capture {
+-	obs_source_t *source;
+-
+-	int monitor;
+-	bool capture_cursor;
+-	bool compatibility;
+-
+-	struct dc_capture data;
+-};
+-
+-struct monitor_info {
+-	int cur_id;
+-	int desired_id;
+-	int id;
+-	RECT rect;
+-};
+-
+-/* ------------------------------------------------------------------------- */
+-
+-static inline void do_log(int level, const char *msg, ...)
+-{
+-	va_list args;
+-	struct dstr str = {0};
+-
+-	va_start(args, msg);
+-
+-	dstr_copy(&str, "[GDI monitor capture]: ");
+-	dstr_vcatf(&str, msg, args);
+-	blog(level, "%s", str.array);
+-	dstr_free(&str);
+-
+-	va_end(args);
+-}
+-
+-static BOOL CALLBACK enum_monitor(HMONITOR handle, HDC hdc, LPRECT rect, LPARAM param)
+-{
+-	struct monitor_info *monitor = (struct monitor_info *)param;
+-
+-	if (monitor->cur_id == 0 || monitor->desired_id == monitor->cur_id) {
+-		monitor->rect = *rect;
+-		monitor->id = monitor->cur_id;
+-	}
+-
+-	UNUSED_PARAMETER(hdc);
+-	UNUSED_PARAMETER(handle);
+-	return (monitor->desired_id > monitor->cur_id++);
+-}
+-
+-static void update_monitor(struct monitor_capture *capture, obs_data_t *settings)
+-{
+-	struct monitor_info monitor = {0};
+-	uint32_t width, height;
+-
+-	monitor.desired_id = (int)obs_data_get_int(settings, "monitor");
+-	EnumDisplayMonitors(NULL, NULL, enum_monitor, (LPARAM)&monitor);
+-
+-	capture->monitor = monitor.id;
+-
+-	width = monitor.rect.right - monitor.rect.left;
+-	height = monitor.rect.bottom - monitor.rect.top;
+-
+-	dc_capture_init(&capture->data, monitor.rect.left, monitor.rect.top, width, height, capture->capture_cursor,
+-			capture->compatibility);
+-}
+-
+-static inline void update_settings(struct monitor_capture *capture, obs_data_t *settings)
+-{
+-	capture->monitor = (int)obs_data_get_int(settings, "monitor");
+-	capture->capture_cursor = obs_data_get_bool(settings, "capture_cursor");
+-	capture->compatibility = obs_data_get_bool(settings, "compatibility");
+-
+-	dc_capture_free(&capture->data);
+-	update_monitor(capture, settings);
+-}
+-
+-/* ------------------------------------------------------------------------- */
+-
+-static const char *monitor_capture_getname(void *unused)
+-{
+-	UNUSED_PARAMETER(unused);
+-	return TEXT_MONITOR_CAPTURE;
+-}
+-
+-static void monitor_capture_destroy(void *data)
+-{
+-	struct monitor_capture *capture = data;
+-
+-	obs_enter_graphics();
+-	dc_capture_free(&capture->data);
+-	obs_leave_graphics();
+-
+-	bfree(capture);
+-}
+-
+-static void monitor_capture_defaults(obs_data_t *settings)
+-{
+-	obs_data_set_default_int(settings, "monitor", 0);
+-	obs_data_set_default_bool(settings, "capture_cursor", true);
+-	obs_data_set_default_bool(settings, "compatibility", false);
+-}
+-
+-static void monitor_capture_update(void *data, obs_data_t *settings)
+-{
+-	struct monitor_capture *mc = data;
+-	update_settings(mc, settings);
+-}
+-
+-static void *monitor_capture_create(obs_data_t *settings, obs_source_t *source)
+-{
+-	struct monitor_capture *capture;
+-
+-	capture = bzalloc(sizeof(struct monitor_capture));
+-	capture->source = source;
+-
+-	update_settings(capture, settings);
+-
+-	return capture;
+-}
+-
+-static void monitor_capture_tick(void *data, float seconds)
+-{
+-	struct monitor_capture *capture = data;
+-
+-	if (!obs_source_showing(capture->source))
+-		return;
+-
+-	obs_enter_graphics();
+-	dc_capture_capture(&capture->data, NULL);
+-	obs_leave_graphics();
+-
+-	UNUSED_PARAMETER(seconds);
+-}
+-
+-static void monitor_capture_render(void *data, gs_effect_t *effect)
+-{
+-	struct monitor_capture *capture = data;
+-	dc_capture_render(&capture->data, obs_source_get_texcoords_centered(capture->source));
+-
+-	UNUSED_PARAMETER(effect);
+-}
+-
+-static uint32_t monitor_capture_width(void *data)
+-{
+-	struct monitor_capture *capture = data;
+-	return capture->data.width;
+-}
+-
+-static uint32_t monitor_capture_height(void *data)
+-{
+-	struct monitor_capture *capture = data;
+-	return capture->data.height;
+-}
+-
+-static BOOL CALLBACK enum_monitor_props(HMONITOR handle, HDC hdc, LPRECT rect, LPARAM param)
+-{
+-	UNUSED_PARAMETER(hdc);
+-	UNUSED_PARAMETER(rect);
+-
+-	obs_property_t *monitor_list = (obs_property_t *)param;
+-	MONITORINFO mi;
+-	size_t monitor_id = 0;
+-	struct dstr monitor_desc = {0};
+-	struct dstr resolution = {0};
+-	struct dstr format_string = {0};
+-
+-	monitor_id = obs_property_list_item_count(monitor_list);
+-
+-	mi.cbSize = sizeof(mi);
+-	GetMonitorInfo(handle, &mi);
+-
+-	dstr_catf(&resolution, "%dx%d @ %d,%d", mi.rcMonitor.right - mi.rcMonitor.left,
+-		  mi.rcMonitor.bottom - mi.rcMonitor.top, mi.rcMonitor.left, mi.rcMonitor.top);
+-
+-	dstr_copy(&format_string, "%s %d: %s");
+-	if (mi.dwFlags == MONITORINFOF_PRIMARY) {
+-		dstr_catf(&format_string, " (%s)", TEXT_PRIMARY_MONITOR);
+-	}
+-
+-	dstr_catf(&monitor_desc, format_string.array, TEXT_MONITOR, monitor_id + 1, resolution.array);
+-
+-	obs_property_list_add_int(monitor_list, monitor_desc.array, (int)monitor_id);
+-
+-	dstr_free(&monitor_desc);
+-	dstr_free(&resolution);
+-	dstr_free(&format_string);
+-
+-	return TRUE;
+-}
+-
+-static obs_properties_t *monitor_capture_properties(void *unused)
+-{
+-	UNUSED_PARAMETER(unused);
+-
+-	obs_properties_t *props = obs_properties_create();
+-
+-	obs_property_t *monitors =
+-		obs_properties_add_list(props, "monitor", TEXT_MONITOR, OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+-
+-	obs_properties_add_bool(props, "compatibility", TEXT_COMPATIBILITY);
+-	obs_properties_add_bool(props, "capture_cursor", TEXT_CAPTURE_CURSOR);
+-
+-	EnumDisplayMonitors(NULL, NULL, enum_monitor_props, (LPARAM)monitors);
+-
+-	return props;
+-}
+-
+-struct obs_source_info monitor_capture_info = {
+-	.id = "monitor_capture",
+-	.type = OBS_SOURCE_TYPE_INPUT,
+-	.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_DO_NOT_DUPLICATE | OBS_SOURCE_SRGB,
+-	.get_name = monitor_capture_getname,
+-	.create = monitor_capture_create,
+-	.destroy = monitor_capture_destroy,
+-	.video_render = monitor_capture_render,
+-	.video_tick = monitor_capture_tick,
+-	.update = monitor_capture_update,
+-	.get_width = monitor_capture_width,
+-	.get_height = monitor_capture_height,
+-	.get_defaults = monitor_capture_defaults,
+-	.get_properties = monitor_capture_properties,
+-	.icon_type = OBS_ICON_TYPE_DESKTOP_CAPTURE,
+-};
+diff --git a/plugins/win-capture/plugin-main.c b/plugins/win-capture/plugin-main.c
+index 98a38ef..01379fa 100644
+--- a/plugins/win-capture/plugin-main.c
++++ b/plugins/win-capture/plugin-main.c
+@@ -23,7 +23,6 @@ MODULE_EXPORT const char *obs_module_description(void)
+ }
+ 
+ extern struct obs_source_info duplicator_capture_info;
+-extern struct obs_source_info monitor_capture_info;
+ extern struct obs_source_info window_capture_info;
+ extern struct obs_source_info game_capture_info;
+ 
+@@ -103,16 +102,12 @@ bool wgc_supported = false;
+ 
+ bool obs_module_load(void)
+ {
+-	struct win_version_info ver;
+-	bool win8_or_above = false;
+ 	char *local_dir;
+ 	char *config_dir;
+ 
+ 	char update_url[128];
+ 	snprintf(update_url, sizeof(update_url), "%s/v%d", COMPAT_URL, COMPAT_FORMAT_VERSION);
+ 
+-	struct win_version_info win1903 = {.major = 10, .minor = 0, .build = 18362, .revis = 0};
+-
+ 	local_dir = obs_module_file(NULL);
+ 	config_dir = obs_module_config_path(NULL);
+ 	if (config_dir) {
+@@ -126,21 +121,14 @@ bool obs_module_load(void)
+ 	bfree(config_dir);
+ 	bfree(local_dir);
+ 
+-	get_win_ver(&ver);
+-
+-	win8_or_above = ver.major > 6 || (ver.major == 6 && ver.minor >= 2);
+-
+ 	obs_enter_graphics();
+ 	graphics_uses_d3d11 = gs_get_device_type() == GS_DEVICE_DIRECT3D_11;
+ 	obs_leave_graphics();
+ 
+-	if (graphics_uses_d3d11)
+-		wgc_supported = win_version_compare(&ver, &win1903) >= 0;
+-
+-	if (win8_or_above && graphics_uses_d3d11)
+-		obs_register_source(&duplicator_capture_info);
+-	else
+-		obs_register_source(&monitor_capture_info);
++	/* Floppa Studio: Windows 10/11 with Direct3D 11 only, so the modern captures are always there (the Windows 7/8
++	 * BitBlt display capture and its shared code are removed) */
++	wgc_supported = graphics_uses_d3d11;
++	obs_register_source(&duplicator_capture_info);
+ 
+ 	obs_register_source(&window_capture_info);
+ 
 diff --git a/plugins/win-capture/window-capture.c b/plugins/win-capture/window-capture.c
-index dc3cd06..218d677 100644
+index dc3cd06..37dce3b 100644
 --- a/plugins/win-capture/window-capture.c
 +++ b/plugins/win-capture/window-capture.c
-@@ -20,14 +20,12 @@
+@@ -3,7 +3,6 @@
+ #include <util/threading.h>
+ #include <util/windows/window-helpers.h>
+ 
+-#include "dc-capture.h"
+ #include "audio-helpers.h"
+ #include "compat-helpers.h"
+ #ifdef OBS_LEGACY
+@@ -20,14 +19,12 @@
  #define TEXT_WINDOW         obs_module_text("WindowCapture.Window")
  #define TEXT_METHOD         obs_module_text("WindowCapture.Method")
  #define TEXT_METHOD_AUTO    obs_module_text("WindowCapture.Method.Auto")
@@ -6900,7 +7510,7 @@ index dc3cd06..218d677 100644
  #define TEXT_CLIENT_AREA    obs_module_text("ClientArea")
  #define TEXT_FORCE_SDR      obs_module_text("ForceSdr")
  
-@@ -85,14 +83,11 @@ struct window_capture {
+@@ -85,14 +82,11 @@ struct window_capture {
  	enum window_capture_method method;
  	enum window_priority priority;
  	bool cursor;
@@ -6915,7 +7525,7 @@ index dc3cd06..218d677 100644
  	bool previously_failed;
  	void *winrt_module;
  	struct winrt_exports exports;
-@@ -110,62 +105,15 @@ struct window_capture {
+@@ -110,62 +104,15 @@ struct window_capture {
  	PFN_GetWindowDpiAwarenessContext get_window_dpi_awareness_context;
  };
  
@@ -6984,7 +7594,7 @@ index dc3cd06..218d677 100644
  }
  
  static const char *get_method_name(int method)
-@@ -175,9 +123,6 @@ static const char *get_method_name(int method)
+@@ -175,9 +122,6 @@ static const char *get_method_name(int method)
  	case METHOD_AUTO:
  		method_name = "Automatic";
  		break;
@@ -6994,7 +7604,7 @@ index dc3cd06..218d677 100644
  	case METHOD_WGC:
  		method_name = "WGC";
  		break;
-@@ -224,7 +169,6 @@ static void update_settings(struct window_capture *wc, obs_data_t *s)
+@@ -224,7 +168,6 @@ static void update_settings(struct window_capture *wc, obs_data_t *s)
  	wc->cursor = obs_data_get_bool(s, "cursor");
  	wc->capture_audio = obs_data_get_bool(s, "capture_audio");
  	wc->force_sdr = obs_data_get_bool(s, "force_sdr");
@@ -7002,7 +7612,7 @@ index dc3cd06..218d677 100644
  	wc->client_area = obs_data_get_bool(s, "client_area");
  
  	setup_audio_source(wc->source, &wc->audio_source, window, wc->capture_audio, wc->priority);
-@@ -356,10 +300,6 @@ static void wc_actual_destroy(void *data)
+@@ -356,10 +299,6 @@ static void wc_actual_destroy(void *data)
  		wc->exports.winrt_capture_free(wc->capture_winrt);
  	}
  
@@ -7013,7 +7623,7 @@ index dc3cd06..218d677 100644
  	bfree(wc->title);
  	bfree(wc->class);
  	bfree(wc->executable);
-@@ -415,7 +355,7 @@ static uint32_t wc_width(void *data)
+@@ -415,7 +354,7 @@ static uint32_t wc_width(void *data)
  	if (!window_normal(wc))
  		return 0;
  
@@ -7022,7 +7632,7 @@ index dc3cd06..218d677 100644
  }
  
  static uint32_t wc_height(void *data)
-@@ -425,7 +365,7 @@ static uint32_t wc_height(void *data)
+@@ -425,7 +364,7 @@ static uint32_t wc_height(void *data)
  	if (!window_normal(wc))
  		return 0;
  
@@ -7031,7 +7641,7 @@ index dc3cd06..218d677 100644
  }
  
  static void wc_defaults(obs_data_t *defaults)
-@@ -433,7 +373,6 @@ static void wc_defaults(obs_data_t *defaults)
+@@ -433,7 +372,6 @@ static void wc_defaults(obs_data_t *defaults)
  	obs_data_set_default_int(defaults, "method", METHOD_AUTO);
  	obs_data_set_default_bool(defaults, "cursor", true);
  	obs_data_set_default_bool(defaults, "force_sdr", false);
@@ -7039,7 +7649,7 @@ index dc3cd06..218d677 100644
  	obs_data_set_default_bool(defaults, "client_area", true);
  }
  
-@@ -442,16 +381,12 @@ static void update_settings_visibility(obs_properties_t *props, struct window_ca
+@@ -442,16 +380,12 @@ static void update_settings_visibility(obs_properties_t *props, struct window_ca
  	pthread_mutex_lock(&wc->update_mutex);
  
  	const enum window_capture_method method = wc->method;
@@ -7057,7 +7667,7 @@ index dc3cd06..218d677 100644
  
  	p = obs_properties_get(props, "client_area");
  	obs_property_set_visible(p, wgc_options);
-@@ -480,23 +415,6 @@ static void wc_check_compatibility(struct window_capture *wc, obs_properties_t *
+@@ -480,23 +414,6 @@ static void wc_check_compatibility(struct window_capture *wc, obs_properties_t *
  	compat_result_free(compat);
  }
  
@@ -7081,7 +7691,7 @@ index dc3cd06..218d677 100644
  static bool wc_window_changed(obs_properties_t *props, obs_property_t *p, obs_data_t *settings)
  {
  	struct window_capture *wc = obs_properties_get_param(props);
-@@ -535,13 +453,6 @@ static obs_properties_t *wc_properties(void *data)
+@@ -535,13 +452,6 @@ static obs_properties_t *wc_properties(void *data)
  	ms_fill_window_list(p, EXCLUDE_MINIMIZED, NULL);
  	obs_property_set_modified_callback(p, wc_window_changed);
  
@@ -7095,7 +7705,7 @@ index dc3cd06..218d677 100644
  	p = obs_properties_add_list(ppts, "priority", TEXT_MATCH_PRIORITY, OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
  	obs_property_list_add_int(p, TEXT_MATCH_TITLE, WINDOW_PRIORITY_TITLE);
  	obs_property_list_add_int(p, TEXT_MATCH_CLASS, WINDOW_PRIORITY_CLASS);
-@@ -557,8 +468,6 @@ static obs_properties_t *wc_properties(void *data)
+@@ -557,8 +467,6 @@ static obs_properties_t *wc_properties(void *data)
  
  	obs_properties_add_bool(ppts, "cursor", TEXT_CAPTURE_CURSOR);
  
@@ -7104,7 +7714,7 @@ index dc3cd06..218d677 100644
  	obs_properties_add_bool(ppts, "client_area", TEXT_CLIENT_AREA);
  
  	obs_properties_add_bool(ppts, "force_sdr", TEXT_FORCE_SDR);
-@@ -591,8 +500,6 @@ static void wc_hide(void *data)
+@@ -591,8 +499,6 @@ static void wc_hide(void *data)
  static void wc_tick(void *data, float seconds)
  {
  	struct window_capture *wc = data;
@@ -7113,7 +7723,7 @@ index dc3cd06..218d677 100644
  
  	if (!obs_source_showing(wc->source))
  		return;
-@@ -609,16 +516,12 @@ static void wc_tick(void *data, float seconds)
+@@ -609,16 +515,12 @@ static void wc_tick(void *data, float seconds)
  		}
  
  		if (!wc->title && !wc->class) {
@@ -7130,7 +7740,7 @@ index dc3cd06..218d677 100644
  			return;
  		}
  
-@@ -629,18 +532,13 @@ static void wc_tick(void *data, float seconds)
+@@ -629,18 +531,13 @@ static void wc_tick(void *data, float seconds)
  
  		wc->check_window_timer = 0.0f;
  
@@ -7151,7 +7761,7 @@ index dc3cd06..218d677 100644
  
  	} else if (IsIconic(wc->window) || !IsWindowVisible(wc->window)) {
  		return; /* If HWND is invisible, WGC module can't be initialized successfully */
-@@ -658,7 +556,6 @@ static void wc_tick(void *data, float seconds)
+@@ -658,7 +555,6 @@ static void wc_tick(void *data, float seconds)
  			target_pid = 0;
  
  		const bool cursor_hidden = foreground_pid && target_pid && foreground_pid != target_pid;
@@ -7159,7 +7769,7 @@ index dc3cd06..218d677 100644
  		if (wc->capture_winrt && !wc->exports.winrt_capture_show_cursor(wc->capture_winrt, !cursor_hidden)) {
  			force_reset(wc);
  			if (wc->hooked) {
-@@ -678,64 +575,8 @@ static void wc_tick(void *data, float seconds)
+@@ -678,64 +574,8 @@ static void wc_tick(void *data, float seconds)
  
  	obs_enter_graphics();
  
@@ -7226,7 +7836,7 @@ index dc3cd06..218d677 100644
  		if (wc->window && (wc->capture_winrt == NULL)) {
  			if (!wc->previously_failed) {
  				wc->capture_winrt = wc->exports.winrt_capture_init_window(
-@@ -790,8 +631,6 @@ static void wc_render(void *data, gs_effect_t *effect)
+@@ -790,8 +630,6 @@ static void wc_render(void *data, gs_effect_t *effect)
  				wc->capture_winrt = NULL;
  			}
  		}
@@ -7235,3 +7845,56 @@ index dc3cd06..218d677 100644
  	}
  
  	UNUSED_PARAMETER(effect);
+diff --git a/plugins/win-wasapi/plugin-main.cpp b/plugins/win-wasapi/plugin-main.cpp
+index 8704db3..a5e49ef 100644
+--- a/plugins/win-wasapi/plugin-main.cpp
++++ b/plugins/win-wasapi/plugin-main.cpp
+@@ -40,21 +40,10 @@ static void default_device_changed_callback(EDataFlow flow, ERole, LPCWSTR)
+ 
+ bool obs_module_load(void)
+ {
+-	/* MS says 20348, but process filtering seems to work earlier */
+-	struct win_version_info ver;
+-	get_win_ver(&ver);
+-	struct win_version_info minimum;
+-	minimum.major = 10;
+-	minimum.minor = 0;
+-	minimum.build = 19041;
+-	minimum.revis = 0;
+-	const bool process_filter_supported = win_version_compare(&ver, &minimum) >= 0;
+-
++	/* Floppa Studio: Windows 10 2004+ assumed, so application audio capture is always offered */
+ 	RegisterWASAPIInput();
+ 	RegisterWASAPIDeviceOutput();
+-	if (process_filter_supported) {
+-		RegisterWASAPIProcessOutput();
+-	}
++	RegisterWASAPIProcessOutput();
+ 
+ 	notify = new WASAPINotify();
+ 	notify->AddDefaultDeviceChangedCallback(obs_current_module(), default_device_changed_callback);
+diff --git a/plugins/win-wasapi/win-wasapi.cpp b/plugins/win-wasapi/win-wasapi.cpp
+index bcd6094..23827be 100644
+--- a/plugins/win-wasapi/win-wasapi.cpp
++++ b/plugins/win-wasapi/win-wasapi.cpp
+@@ -357,18 +357,8 @@ WASAPISource::WASAPISource(obs_data_t *settings, obs_source_t *source_, SourceTy
+ 	/* OBS will already load DLL on startup if it exists */
+ 	const HMODULE rtwq_module = GetModuleHandle(L"RTWorkQ.dll");
+ 
+-	// while RTWQ was introduced in Win 8.1, it silently fails
+-	// to capture Desktop Audio for some reason. Disable for now.
+-	struct win_version_info win1703 = {};
+-	win1703.major = 10;
+-	win1703.minor = 0;
+-	win1703.build = 15063;
+-	win1703.revis = 0;
+-	struct win_version_info ver;
+-	get_win_ver(&ver);
+-	if (win_version_compare(&ver, &win1703) >= 0) {
+-		rtwq_supported = rtwq_module != NULL;
+-	}
++	/* Floppa Studio: Windows 10 1703+ assumed */
++	rtwq_supported = rtwq_module != NULL;
+ 
+ 	if (rtwq_supported) {
+ 		rtwq_unlock_work_queue = (PFN_RtwqUnlockWorkQueue)GetProcAddress(rtwq_module, "RtwqUnlockWorkQueue");
