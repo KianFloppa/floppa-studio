@@ -560,7 +560,8 @@ def sitemap_and_more():
           f"- [Patch notes]({HOST}/patch-notes/)\n- [Privacy policy]({HOST}/privacy/)\n- [Source code]({GITHUB})\n")
     write(".well-known/security.txt", f"Contact: {CONTACT}\nExpires: {(TODAY + datetime.timedelta(days=365)).isoformat()}T00:00:00.000Z\nPreferred-Languages: en, de\nCanonical: {HOST}/.well-known/security.txt\n")
     write("_headers", HEADERS)
-    write("floppa_studio.bat", (ROOT / "tools" / "floppa_studio.bat").read_bytes())   # the setup script updates itself from here
+    write("floppa_studio.bat", (ROOT / "tools" / "floppa_studio.bat").read_bytes())
+    write("floppa_studio_build.bat", (ROOT / "tools" / "floppa_studio_build.bat").read_bytes())   # local build script, updates itself from here   # the setup script updates itself from here
 
 
 def main():

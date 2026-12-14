@@ -8,7 +8,9 @@ Read README.md first. Plans and findings: docs/NATIVE.md (Rust native sources), 
   and only with Kian's OK (he approved removing SLI/Crossfire mode and the BitBlt window method, 2026-12-14); never the
   hook, the injection or anything a game loads.
 - **Never use the OBS name or logo for branding** (OBS Project rule). Say "built from OBS Studio" only as credit.
-- Build and test on GitHub Actions only, never on Kian's PC. Builds are started by hand (`gh workflow run build.yml`),
+- Build and test on GitHub Actions by default; official releases always come from the cloud build. Kian may build
+  on his PC himself with tools/floppa_studio_build.bat (his ask, 2026-12-15; bump its VERSION with every change).
+  Never start builds on his PC for him. Builds are started by hand (`gh workflow run build.yml`),
   never on every push (docs/LIMITS.md in kianfloppa-site).
 - Changes to OBS or Aitum code go in `patches/` as patch files against the tags in `floppa.json`. Keep them small
   so new OBS versions stay easy. Prefer build switches (build/build.ps1) over deleting code.
