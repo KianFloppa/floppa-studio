@@ -1341,6 +1341,28 @@ index 39fb380..243b53b 100644
    <action name="actionOpenPluginManager">
     <property name="text">
      <string>Basic.OpenPluginManager</string>
+diff --git a/frontend/forms/OBSBasicSettings.ui b/frontend/forms/OBSBasicSettings.ui
+index f0e191c..7f7842d 100644
+--- a/frontend/forms/OBSBasicSettings.ui
++++ b/frontend/forms/OBSBasicSettings.ui
+@@ -5972,17 +5972,6 @@
+                    </item>
+                    <item row="0" column="1">
+                     <widget class="QComboBox" name="sampleRate">
+-                     <property name="currentText">
+-                      <string notr="true">44.1 kHz</string>
+-                     </property>
+-                     <property name="currentIndex">
+-                      <number>0</number>
+-                     </property>
+-                     <item>
+-                      <property name="text">
+-                       <string>44.1 kHz</string>
+-                      </property>
+-                     </item>
+                      <item>
+                       <property name="text">
+                        <string>48 kHz</string>
 diff --git a/frontend/obs-main.cpp b/frontend/obs-main.cpp
 index 96248b4..c7e6f54 100644
 --- a/frontend/obs-main.cpp
@@ -1375,7 +1397,7 @@ index 96248b4..c7e6f54 100644
  		} else if (arg_is(argv[i], "--disable-updater", nullptr)) {
  			opt_disable_updater = true;
 diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
-index 765bb29..7f6b8c3 100644
+index 765bb29..0300531 100644
 --- a/frontend/settings/OBSBasicSettings.cpp
 +++ b/frontend/settings/OBSBasicSettings.cpp
 @@ -53,7 +53,6 @@ using namespace std;
@@ -1485,7 +1507,30 @@ index 765bb29..7f6b8c3 100644
  	const char *muxCustom = config_get_string(main->Config(), "AdvOut", "RecMuxerCustom");
  	int tracks = config_get_int(main->Config(), "AdvOut", "RecTracks");
  	int flvTrack = config_get_int(main->Config(), "AdvOut", "FLVTrack");
-@@ -3264,7 +3262,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
+@@ -2506,17 +2504,11 @@ void OBSBasicSettings::LoadAudioSettings()
+ 
+ 	loading = true;
+ 
+-	const char *str;
+-	if (sampleRate == 48000) {
+-		str = "48 kHz";
+-	} else {
+-		str = "44.1 kHz";
+-	}
+-
+-	int sampleRateIdx = ui->sampleRate->findText(str);
+-	if (sampleRateIdx != -1) {
+-		ui->sampleRate->setCurrentIndex(sampleRateIdx);
+-	}
++	/* Floppa Studio: 48 kHz is the only sample rate (44.1 kHz removed), so the row is hidden */
++	UNUSED_PARAMETER(sampleRate);
++	ui->sampleRate->setCurrentIndex(0);
++	ui->sampleRate->setVisible(false);
++	ui->label_14->setVisible(false);
+ 
+ 	if (strcmp(speakers, "Mono") == 0) {
+ 		ui->channelSetup->setCurrentIndex(0);
+@@ -3264,7 +3256,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
  {
  	QString lastMonitoringDevice = config_get_string(main->Config(), "Audio", "MonitoringDeviceId");
  
@@ -1494,7 +1539,24 @@ index 765bb29..7f6b8c3 100644
  	if (WidgetChanged(ui->renderer)) {
  		config_set_string(App()->GetAppConfig(), "Video", "Renderer",
  				  QT_TO_UTF8(ui->renderer->currentData().toString()));
-@@ -4904,7 +4902,6 @@ void OBSBasicSettings::FillSimpleRecordingValues()
+@@ -3637,14 +3629,8 @@ void OBSBasicSettings::SaveAudioSettings()
+ 		break;
+ 	}
+ 
+-	int sampleRate = 44100;
+-	if (sampleRateStr == "48 kHz") {
+-		sampleRate = 48000;
+-	}
+-
+-	if (WidgetChanged(ui->sampleRate)) {
+-		config_set_uint(main->Config(), "Audio", "SampleRate", sampleRate);
+-	}
++	UNUSED_PARAMETER(sampleRateStr);
++	config_set_uint(main->Config(), "Audio", "SampleRate", 48000); /* Floppa Studio: always 48 kHz */
+ 
+ 	if (WidgetChanged(ui->channelSetup)) {
+ 		config_set_string(main->Config(), "Audio", "ChannelSetup", channelSetup);
+@@ -4904,7 +4890,6 @@ void OBSBasicSettings::FillSimpleRecordingValues()
  	ADD_QUALITY("Lossless");
  
  	ui->simpleOutRecEncoder->addItem(ENCODER_STR("Software"), QString(SIMPLE_ENCODER_X264));
@@ -1502,7 +1564,7 @@ index 765bb29..7f6b8c3 100644
  	if (EncoderAvailable("obs_qsv11")) {
  		ui->simpleOutRecEncoder->addItem(ENCODER_STR("Hardware.QSV.H264"), QString(SIMPLE_ENCODER_QSV));
  	}
-@@ -5419,7 +5416,7 @@ void OBSBasicSettings::SimpleRecordingEncoderChanged()
+@@ -5419,7 +5404,7 @@ void OBSBasicSettings::SimpleRecordingEncoderChanged()
  	} else if (qual != "Stream") {
  		QString enc = ui->simpleOutRecEncoder->currentData().toString();
  		QString streamEnc = ui->simpleOutStrEncoder->currentData().toString();
@@ -1681,8 +1743,21 @@ index 46d6fc3..7d8f3a9 100644
  
  	SimpleOutput(OBSBasic *main_);
  
+diff --git a/frontend/utility/audio-encoders.cpp b/frontend/utility/audio-encoders.cpp
+index 1b2b825..8dd83b9 100644
+--- a/frontend/utility/audio-encoders.cpp
++++ b/frontend/utility/audio-encoders.cpp
+@@ -74,7 +74,7 @@ static void HandleSampleRate(obs_property_t *prop, const char *id)
+ 		return;
+ 	}
+ 
+-	uint32_t sampleRate = config_get_uint(main->Config(), "Audio", "SampleRate");
++	uint32_t sampleRate = 48000; /* Floppa Studio: always 48 kHz */
+ 
+ 	obs_data_set_int(data.get(), "samplerate", sampleRate);
+ 
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..6298bd1 100644
+index 049a8b8..4e96221 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -337,7 +337,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
@@ -1755,6 +1830,15 @@ index 049a8b8..6298bd1 100644
  }
  
  static inline enum video_format GetVideoFormatFromName(const char *name)
+@@ -1528,7 +1530,7 @@ bool OBSBasic::ResetAudio()
+ 	ProfileScope("OBSBasic::ResetAudio");
+ 
+ 	struct obs_audio_info2 ai = {};
+-	ai.samples_per_sec = config_get_uint(activeConfiguration, "Audio", "SampleRate");
++	ai.samples_per_sec = 48000; /* Floppa Studio: always 48 kHz (44.1 kHz removed) */
+ 
+ 	const char *channelSetupStr = config_get_string(activeConfiguration, "Audio", "ChannelSetup");
+ 
 @@ -1982,18 +1984,13 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");

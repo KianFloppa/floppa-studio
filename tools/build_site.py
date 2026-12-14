@@ -195,6 +195,7 @@ DIFF = [
     ("OpenGL renderer (fallback for old PCs)", "selectable", "taken out; always Direct3D 11"),
     ("Ignore streaming service recommendations", "checkbox", "taken out; the platforms' limits are always followed"),
     ("Downscale filters", "Bilinear, Area, Bicubic, Lanczos", "Lanczos (default) and Bicubic"),
+    ("Audio sample rate", "44.1 or 48 kHz", "always 48 kHz"),
     ("x264 low CPU usage preset", "in Simple output", "taken out"),
     ("Updates", "OBS updater", "own updater: asks UPDATE NOW or SKIP VERSION at start, small update downloads"),
 ]
