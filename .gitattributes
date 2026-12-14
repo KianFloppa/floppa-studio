@@ -1,0 +1,2 @@
+# Keep patches byte-exact on Windows runners (actions/checkout uses core.autocrlf=true there)
+*.patch -text
