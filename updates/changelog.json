@@ -1,7 +1,7 @@
 [
   {
     "version": "0.3.0",
-    "date": "",
+    "date": "2026-12-14",
     "notes": "Spout2 output built in (the official Off World Live plugin, signed by them), so apps that read the Floppa Studio picture over Spout work without installing anything. Aitum's dock titles have no emoji any more. The remote request set_output_target can start the output right away, for Floppa StreamChat's Instagram Live button. No chat in Floppa Studio: chat and its overlay are Floppa StreamChat's job."
   },
   {
