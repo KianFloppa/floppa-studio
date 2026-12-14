@@ -177,7 +177,7 @@ index 248fb30..6830f58 100644
  Basic.Settings.General.WarnBeforeStoppingStream="Show confirmation dialogue when stopping streams"
  Basic.Settings.General.WarnBeforeStoppingRecord="Show confirmation dialogue when stopping recording"
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..fae5600 100644
+index 3046ec3..1985c46 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
 @@ -127,13 +127,13 @@ PluginsFailedToLoad.Title="Plugin Load Error"
@@ -285,6 +285,17 @@ index 3046ec3..fae5600 100644
  Basic.Settings.General.WarnBeforeStartingStream="Show confirmation dialog when starting streams"
  Basic.Settings.General.WarnBeforeStoppingStream="Show confirmation dialog when stopping streams"
  Basic.Settings.General.WarnBeforeStoppingRecord="Show confirmation dialog when stopping recording"
+@@ -1233,8 +1233,8 @@ Basic.Settings.Video.ScaledResolution="Output (Scaled) Resolution"
+ Basic.Settings.Video.DownscaleFilter="Downscale Filter"
+ Basic.Settings.Video.DownscaleFilter.Unavailable="[Resolutions match, no downscaling required]"
+ Basic.Settings.Video.FPS="FPS"
+-Basic.Settings.Video.FPSCommon="Common FPS Values"
+-Basic.Settings.Video.FPSInteger="Integer FPS Value"
++Basic.Settings.Video.FPSCommon="30 or 60 FPS"
++Basic.Settings.Video.FPSInteger="Custom FPS"
+ Basic.Settings.Video.FPSFraction="Fractional FPS Value"
+ Basic.Settings.Video.Numerator="Numerator"
+ Basic.Settings.Video.Denominator="Denominator"
 @@ -1503,7 +1503,7 @@ BrowserSource.EnableHardwareAcceleration="Enable Browser Source Hardware Acceler
  
  # about dialog
@@ -1342,7 +1353,7 @@ index 39fb380..243b53b 100644
     <property name="text">
      <string>Basic.OpenPluginManager</string>
 diff --git a/frontend/forms/OBSBasicSettings.ui b/frontend/forms/OBSBasicSettings.ui
-index f0e191c..7f7842d 100644
+index f0e191c..8a1ce51 100644
 --- a/frontend/forms/OBSBasicSettings.ui
 +++ b/frontend/forms/OBSBasicSettings.ui
 @@ -5972,17 +5972,6 @@
@@ -1363,6 +1374,76 @@ index f0e191c..7f7842d 100644
                       <item>
                        <property name="text">
                         <string>48 kHz</string>
+@@ -6554,11 +6543,6 @@
+                 <string>Basic.Settings.Video.FPSInteger</string>
+                </property>
+               </item>
+-              <item>
+-               <property name="text">
+-                <string>Basic.Settings.Video.FPSFraction</string>
+-               </property>
+-              </item>
+              </widget>
+             </item>
+             <item row="3" column="1">
+@@ -6586,56 +6570,16 @@
+                 <item alignment="Qt::AlignmentFlag::AlignTop">
+                  <widget class="QComboBox" name="fpsCommon">
+                   <property name="currentText">
+-                   <string notr="true">10</string>
++                   <string notr="true">60</string>
+                   </property>
+                   <property name="currentIndex">
+                    <number>0</number>
+                   </property>
+-                  <item>
+-                   <property name="text">
+-                    <string notr="true">10</string>
+-                   </property>
+-                  </item>
+-                  <item>
+-                   <property name="text">
+-                    <string notr="true">20</string>
+-                   </property>
+-                  </item>
+-                  <item>
+-                   <property name="text">
+-                    <string>24 NTSC</string>
+-                   </property>
+-                  </item>
+-                  <item>
+-                   <property name="text">
+-                    <string>25 PAL</string>
+-                   </property>
+-                  </item>
+-                  <item>
+-                   <property name="text">
+-                    <string notr="true">29.97</string>
+-                   </property>
+-                  </item>
+                   <item>
+                    <property name="text">
+                     <string notr="true">30</string>
+                    </property>
+                   </item>
+-                  <item>
+-                   <property name="text">
+-                    <string notr="true">48</string>
+-                   </property>
+-                  </item>
+-                  <item>
+-                   <property name="text">
+-                    <string>50 PAL</string>
+-                   </property>
+-                  </item>
+-                  <item>
+-                   <property name="text">
+-                    <string notr="true">59.94</string>
+-                   </property>
+-                  </item>
+                   <item>
+                    <property name="text">
+                     <string notr="true">60</string>
 diff --git a/frontend/obs-main.cpp b/frontend/obs-main.cpp
 index 96248b4..c7e6f54 100644
 --- a/frontend/obs-main.cpp
@@ -1397,7 +1478,7 @@ index 96248b4..c7e6f54 100644
  		} else if (arg_is(argv[i], "--disable-updater", nullptr)) {
  			opt_disable_updater = true;
 diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
-index 765bb29..0300531 100644
+index 765bb29..418b05a 100644
 --- a/frontend/settings/OBSBasicSettings.cpp
 +++ b/frontend/settings/OBSBasicSettings.cpp
 @@ -53,7 +53,6 @@ using namespace std;
@@ -1489,7 +1570,28 @@ index 765bb29..0300531 100644
  	}
  }
  
-@@ -1874,6 +1868,8 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
+@@ -1670,9 +1664,10 @@ static inline void LoadFPSCommon(OBSBasic *main, Ui::OBSBasicSettings *ui)
+ {
+ 	const char *val = config_get_string(main->Config(), "Video", "FPSCommon");
+ 
++	/* Floppa Studio: only 30 and 60 (old TV/film values removed); anything else shows 60 */
+ 	int idx = ui->fpsCommon->findText(val);
+ 	if (idx == -1) {
+-		idx = 4;
++		idx = ui->fpsCommon->findText("60");
+ 	}
+ 	ui->fpsCommon->setCurrentIndex(idx);
+ }
+@@ -1699,7 +1694,7 @@ void OBSBasicSettings::LoadFPSData()
+ 	LoadFPSFraction(main, ui.get());
+ 
+ 	uint32_t fpsType = config_get_uint(main->Config(), "Video", "FPSType");
+-	if (fpsType > 2) {
++	if (fpsType > 1) { /* Floppa Studio: no fractional FPS any more */
+ 		fpsType = 0;
+ 	}
+ 
+@@ -1874,6 +1869,8 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
  {
  	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RescaleRes");
  	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RescaleFilter");
@@ -1498,7 +1600,7 @@ index 765bb29..0300531 100644
  	int trackIndex = config_get_int(main->Config(), "AdvOut", "TrackIndex");
  	int audioMixes = config_get_int(main->Config(), "AdvOut", "StreamMultiTrackAudioMixes");
  	ui->advOutRescale->setEnabled(rescaleFilter != OBS_SCALE_DISABLE);
-@@ -1991,6 +1987,8 @@ void OBSBasicSettings::LoadAdvOutputRecordingSettings()
+@@ -1991,6 +1988,8 @@ void OBSBasicSettings::LoadAdvOutputRecordingSettings()
  	bool noSpace = config_get_bool(main->Config(), "AdvOut", "RecFileNameWithoutSpace");
  	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RecRescaleRes");
  	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RecRescaleFilter");
@@ -1507,7 +1609,7 @@ index 765bb29..0300531 100644
  	const char *muxCustom = config_get_string(main->Config(), "AdvOut", "RecMuxerCustom");
  	int tracks = config_get_int(main->Config(), "AdvOut", "RecTracks");
  	int flvTrack = config_get_int(main->Config(), "AdvOut", "FLVTrack");
-@@ -2506,17 +2504,11 @@ void OBSBasicSettings::LoadAudioSettings()
+@@ -2506,17 +2505,11 @@ void OBSBasicSettings::LoadAudioSettings()
  
  	loading = true;
  
@@ -1530,7 +1632,7 @@ index 765bb29..0300531 100644
  
  	if (strcmp(speakers, "Mono") == 0) {
  		ui->channelSetup->setCurrentIndex(0);
-@@ -3264,7 +3256,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
+@@ -3264,7 +3257,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
  {
  	QString lastMonitoringDevice = config_get_string(main->Config(), "Audio", "MonitoringDeviceId");
  
@@ -1539,7 +1641,7 @@ index 765bb29..0300531 100644
  	if (WidgetChanged(ui->renderer)) {
  		config_set_string(App()->GetAppConfig(), "Video", "Renderer",
  				  QT_TO_UTF8(ui->renderer->currentData().toString()));
-@@ -3637,14 +3629,8 @@ void OBSBasicSettings::SaveAudioSettings()
+@@ -3637,14 +3630,8 @@ void OBSBasicSettings::SaveAudioSettings()
  		break;
  	}
  
@@ -1556,7 +1658,7 @@ index 765bb29..0300531 100644
  
  	if (WidgetChanged(ui->channelSetup)) {
  		config_set_string(main->Config(), "Audio", "ChannelSetup", channelSetup);
-@@ -4904,7 +4890,6 @@ void OBSBasicSettings::FillSimpleRecordingValues()
+@@ -4904,7 +4891,6 @@ void OBSBasicSettings::FillSimpleRecordingValues()
  	ADD_QUALITY("Lossless");
  
  	ui->simpleOutRecEncoder->addItem(ENCODER_STR("Software"), QString(SIMPLE_ENCODER_X264));
@@ -1564,7 +1666,7 @@ index 765bb29..0300531 100644
  	if (EncoderAvailable("obs_qsv11")) {
  		ui->simpleOutRecEncoder->addItem(ENCODER_STR("Hardware.QSV.H264"), QString(SIMPLE_ENCODER_QSV));
  	}
-@@ -5419,7 +5404,7 @@ void OBSBasicSettings::SimpleRecordingEncoderChanged()
+@@ -5419,7 +5405,7 @@ void OBSBasicSettings::SimpleRecordingEncoderChanged()
  	} else if (qual != "Stream") {
  		QString enc = ui->simpleOutRecEncoder->currentData().toString();
  		QString streamEnc = ui->simpleOutStrEncoder->currentData().toString();
@@ -1757,7 +1859,7 @@ index 1b2b825..8dd83b9 100644
  	obs_data_set_int(data.get(), "samplerate", sampleRate);
  
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..4e96221 100644
+index 049a8b8..b748e6b 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -337,7 +337,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
@@ -1839,7 +1941,72 @@ index 049a8b8..4e96221 100644
  
  	const char *channelSetupStr = config_get_string(activeConfiguration, "Audio", "ChannelSetup");
  
-@@ -1982,18 +1984,13 @@ void OBSBasic::UpdateTitleBar()
+@@ -1660,39 +1662,10 @@ void OBSBasic::changeEvent(QEvent *event)
+ 
+ void OBSBasic::GetFPSCommon(uint32_t &num, uint32_t &den) const
+ {
++	/* Floppa Studio: 30 or 60 only (10, 20, 24 NTSC, 25 PAL, 29.97, 48, 50 PAL and 59.94 removed); anything else is 60 */
+ 	const char *val = config_get_string(activeConfiguration, "Video", "FPSCommon");
+-
+-	if (strcmp(val, "10") == 0) {
+-		num = 10;
+-		den = 1;
+-	} else if (strcmp(val, "20") == 0) {
+-		num = 20;
+-		den = 1;
+-	} else if (strcmp(val, "24 NTSC") == 0) {
+-		num = 24000;
+-		den = 1001;
+-	} else if (strcmp(val, "25 PAL") == 0) {
+-		num = 25;
+-		den = 1;
+-	} else if (strcmp(val, "29.97") == 0) {
+-		num = 30000;
+-		den = 1001;
+-	} else if (strcmp(val, "48") == 0) {
+-		num = 48;
+-		den = 1;
+-	} else if (strcmp(val, "50 PAL") == 0) {
+-		num = 50;
+-		den = 1;
+-	} else if (strcmp(val, "59.94") == 0) {
+-		num = 60000;
+-		den = 1001;
+-	} else if (strcmp(val, "60") == 0) {
+-		num = 60;
+-		den = 1;
+-	} else {
+-		num = 30;
+-		den = 1;
+-	}
++	num = (val && strcmp(val, "30") == 0) ? 30 : 60;
++	den = 1;
+ }
+ 
+ void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
+@@ -1701,12 +1674,6 @@ void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
+ 	den = 1;
+ }
+ 
+-void OBSBasic::GetFPSFraction(uint32_t &num, uint32_t &den) const
+-{
+-	num = (uint32_t)config_get_uint(activeConfiguration, "Video", "FPSNum");
+-	den = (uint32_t)config_get_uint(activeConfiguration, "Video", "FPSDen");
+-}
+-
+ void OBSBasic::GetFPSNanoseconds(uint32_t &num, uint32_t &den) const
+ {
+ 	num = 1000000000;
+@@ -1719,8 +1686,6 @@ void OBSBasic::GetConfigFPS(uint32_t &num, uint32_t &den) const
+ 
+ 	if (type == 1) { //"Integer"
+ 		GetFPSInteger(num, den);
+-	} else if (type == 2) { //"Fraction"
+-		GetFPSFraction(num, den);
+ 	}
+ 	/*
+ 	 * 	else if (false) //"Nanoseconds", currently not implemented
+@@ -1982,18 +1947,13 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -1861,7 +2028,7 @@ index 049a8b8..4e96221 100644
  	name << " - " << Str("TitleBar.Profile") << ": " << profile;
  	name << " - " << Str("TitleBar.Scenes") << ": " << sceneCollection;
 diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
-index 571de9f..4fcae09 100644
+index 571de9f..c47f4e7 100644
 --- a/frontend/widgets/OBSBasic.hpp
 +++ b/frontend/widgets/OBSBasic.hpp
 @@ -75,7 +75,6 @@ enum class ItemPasteType { Invalid, Reference, Duplicate, Both };
@@ -1881,7 +2048,15 @@ index 571de9f..4fcae09 100644
  	friend class ExtraBrowsersModel;
  	friend class OBSYoutubeActions;
  	friend struct BasicOutputHandler;
-@@ -652,7 +649,6 @@ private slots:
+@@ -276,7 +273,6 @@ private:
+ 
+ 	void GetFPSCommon(uint32_t &num, uint32_t &den) const;
+ 	void GetFPSInteger(uint32_t &num, uint32_t &den) const;
+-	void GetFPSFraction(uint32_t &num, uint32_t &den) const;
+ 	void GetFPSNanoseconds(uint32_t &num, uint32_t &den) const;
+ 	void GetConfigFPS(uint32_t &num, uint32_t &den) const;
+ 
+@@ -652,7 +648,6 @@ private slots:
  	void on_toggleListboxToolbars_toggled(bool visible);
  	void on_toggleStatusBar_toggled(bool visible);
  
@@ -1889,7 +2064,7 @@ index 571de9f..4fcae09 100644
  	void on_stats_triggered();
  	void on_idianPlayground_triggered();
  
-@@ -695,7 +691,6 @@ private:
+@@ -695,7 +690,6 @@ private:
  	{
  		if (ui->profileMenu->isEnabled() || force) {
  			ui->profileMenu->setEnabled(false);
@@ -1897,7 +2072,7 @@ index 571de9f..4fcae09 100644
  			App()->IncrementSleepInhibition();
  			UpdateProcessPriority();
  
-@@ -721,7 +716,6 @@ private:
+@@ -721,7 +715,6 @@ private:
  	{
  		if (!outputHandler->Active() && !ui->profileMenu->isEnabled()) {
  			ui->profileMenu->setEnabled(true);
@@ -1905,7 +2080,7 @@ index 571de9f..4fcae09 100644
  			App()->DecrementSleepInhibition();
  			ClearProcessPriority();
  
-@@ -905,7 +899,7 @@ signals:
+@@ -905,7 +898,7 @@ signals:
  private:
  	OBSProfileCache profiles{};
  
