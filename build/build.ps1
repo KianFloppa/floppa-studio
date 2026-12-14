@@ -157,7 +157,15 @@ New-Item -ItemType Directory -Path (Join-Path $Out 'plugins') -Force | Out-Null
 foreach ($P in $Spec.plugins) {
     $PDir = Join-Path $Work "plugin-$($P.name)"
     New-Item -ItemType Directory -Path $PDir | Out-Null
-    gh release download $P.tag --repo $P.repo --pattern $P.asset --dir $PDir
+    if (Get-Command gh -ErrorAction SilentlyContinue) {
+        gh release download $P.tag --repo $P.repo --pattern $P.asset --dir $PDir
+    } else {
+        # local build (floppa_studio_build.bat): no gh login, read the public release through GitHub's API
+        $Rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($P.repo)/releases/tags/$($P.tag)" -Headers @{ 'User-Agent' = 'floppa-studio-build' }
+        $Asset = $Rel.assets | Where-Object { $_.name -like $P.asset } | Select-Object -First 1
+        if (-not $Asset) { throw "No $($P.asset) in $($P.repo) release $($P.tag)" }
+        Invoke-WebRequest -Uri $Asset.browser_download_url -OutFile (Join-Path $PDir $Asset.name)
+    }
     $PZip = Get-ChildItem -Path $PDir -Filter '*.zip' | Select-Object -First 1
     if (-not $PZip) { throw "No $($P.asset) in $($P.repo) release $($P.tag)" }
     $PHash = (Get-FileHash $PZip.FullName -Algorithm SHA256).Hash.ToLower()
@@ -257,13 +265,29 @@ Set-Content -Path (Join-Path $Out 'base.txt') -Value $Base -NoNewline
 Write-Host 'Modules:'
 Get-ChildItem -Path (Join-Path $Out 'core') -Directory | ForEach-Object { Write-Host "  $($_.Name)" }
 
+# 7-Zip in the cloud; on a PC without it (local build) .NET's zip writer, same files
+function New-Zip([string] $Dir, [string] $ZipPath, [string] $Skip = '') {
+    if (Get-Command 7z -ErrorAction SilentlyContinue) {
+        if ($Skip) { 7z a -tzip -mx=9 $ZipPath "$Dir\*" "-xr!$Skip" | Out-Null } else { 7z a -tzip -mx=9 $ZipPath "$Dir\*" | Out-Null }
+        return
+    }
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $Z = [System.IO.Compression.ZipFile]::Open($ZipPath, 'Create')
+    try {
+        Get-ChildItem $Dir -Recurse -File | ForEach-Object {
+            $Rel = $_.FullName.Substring($Dir.Length).TrimStart('\').Replace('\', '/')
+            if ($Skip -and ($Rel -split '/') -contains $Skip) { return }
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($Z, $_.FullName, $Rel, 'Optimal')
+        }
+    } finally { $Z.Dispose() }
+}
 $Zip = Join-Path $Dist 'FloppaStudio-windows-x64.zip'
-7z a -tzip -mx=9 $Zip "$Out\*" | Out-Null
+New-Zip $Out $Zip
 $UpZip = Join-Path $Dist 'FloppaStudio-windows-x64-update.zip'
-7z a -tzip -mx=9 $UpZip "$Out\*" '-xr!obs-browser' | Out-Null
+New-Zip $Out $UpZip 'obs-browser'
 $UpHash = (Get-FileHash $UpZip -Algorithm SHA256).Hash.ToLower()
 $UpSize = [math]::Round((Get-Item $UpZip).Length / 1MB, 1)
-7z a -tzip -mx=7 (Join-Path $Dist 'FloppaStudio-windows-x64-pdbs.zip') "$Pdbs\*" | Out-Null
+New-Zip $Pdbs (Join-Path $Dist 'FloppaStudio-windows-x64-pdbs.zip')
 $ZipHash = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower()
 $Size = [math]::Round((Get-Item $Zip).Length / 1MB, 1)
 Set-Content -Path (Join-Path $Dist 'FloppaStudio-windows-x64.zip.sha256') -Value "$ZipHash  FloppaStudio-windows-x64.zip"

@@ -87521,7 +87521,7 @@ index fd2107b..ff24bd1 100644
      <file>media/recording.svg</file>
      <file>media/stream.svg</file>
 diff --git a/src/aitum-stream-suite.cpp b/src/aitum-stream-suite.cpp
-index 4a1c2d5..62a7221 100644
+index 4a1c2d5..d155ae1 100644
 --- a/src/aitum-stream-suite.cpp
 +++ b/src/aitum-stream-suite.cpp
 @@ -1,7 +1,6 @@
@@ -87532,7 +87532,15 @@ index 4a1c2d5..62a7221 100644
  #include "docks/canvas-clone-dock.hpp"
  #include "docks/canvas-dock.hpp"
  #include "docks/capture-dock.hpp"
-@@ -40,13 +39,11 @@ OBS_DECLARE_MODULE()
+@@ -21,6 +20,7 @@
+ #include "version.h"
+ #include <obs-frontend-api.h>
+ #include <obs-module.h>
++#include <util/platform.h>
+ #include <QApplication>
+ #include <QDesktopServices>
+ #include <QDockWidget>
+@@ -40,13 +40,11 @@ OBS_DECLARE_MODULE()
  OBS_MODULE_AUTHOR("Aitum");
  OBS_MODULE_USE_DEFAULT_LOCALE("aitum-stream-suite", "en-US")
  
@@ -87546,7 +87554,7 @@ index 4a1c2d5..62a7221 100644
  QAction *studioModeAction = nullptr;
  
  OBSBasicSettings *configDialog = nullptr;
-@@ -61,8 +58,6 @@ ScenesDock *scenes_dock = nullptr;
+@@ -61,8 +59,6 @@ ScenesDock *scenes_dock = nullptr;
  SourcesDock *sources_dock = nullptr;
  TransitionsDock *transitions_dock = nullptr;
  
@@ -87555,7 +87563,7 @@ index 4a1c2d5..62a7221 100644
  QTimer load_dock_state_timer;
  QList<QString> loaded_docks;
  
-@@ -71,195 +66,11 @@ extern std::list<CanvasCloneDock *> canvas_clone_docks;
+@@ -71,195 +67,11 @@ extern std::list<CanvasCloneDock *> canvas_clone_docks;
  extern obs_websocket_vendor vendor;
  
  std::list<QFrame *> empty_docks;
@@ -87751,7 +87759,7 @@ index 4a1c2d5..62a7221 100644
  void transition_start(void *, calldata_t *)
  {
  	QMetaObject::invokeMethod(live_scenes_dock, "MainSceneChanged", Qt::QueuedConnection);
-@@ -747,87 +558,10 @@ void reset_overlays_dock_state()
+@@ -747,87 +559,10 @@ void reset_overlays_dock_state()
  		Qt::QueuedConnection);
  }
  
@@ -87841,7 +87849,7 @@ index 4a1c2d5..62a7221 100644
  //,{"Design", reset_design_dock_state, QString::fromUtf8("🎨"), false}};
  
  static bool scene_collection_changing = false;
-@@ -941,12 +675,6 @@ void load_dock_state(QString mode)
+@@ -941,12 +676,6 @@ void load_dock_state(QString mode)
  	if (reset_func) {
  		reset_func();
  	} else {
@@ -87854,7 +87862,7 @@ index 4a1c2d5..62a7221 100644
  		QMetaObject::invokeMethod(main_window, [] { fill_central_widget(); }, Qt::QueuedConnection);
  	}
  }
-@@ -1142,7 +870,7 @@ void load_canvas(bool check_new_canvas)
+@@ -1142,7 +871,7 @@ void load_canvas(bool check_new_canvas)
  				ccd->UpdateSettings(t);
  			} else {
  				ccd = new CanvasCloneDock(t, main_window);
@@ -87863,7 +87871,7 @@ index 4a1c2d5..62a7221 100644
  				title += name;
  				if (obs_frontend_add_dock_by_id(name, title.c_str(), ccd)) {
  					canvas_clone_docks.push_back(ccd);
-@@ -1197,11 +925,17 @@ void load_canvas(bool check_new_canvas)
+@@ -1197,11 +926,17 @@ void load_canvas(bool check_new_canvas)
  				cd->UpdateSettings(t);
  			} else {
  				cd = new CanvasDock(t, main_window);
@@ -87882,7 +87890,7 @@ index 4a1c2d5..62a7221 100644
  						cd->parentWidget()->show();
  						obs_data_set_bool(t, "has_loaded", true);
  					}
-@@ -1344,7 +1078,7 @@ void load_current_profile_config()
+@@ -1344,7 +1079,7 @@ void load_current_profile_config()
  			[](obs_data_t *data, void *param) {
  				UNUSED_PARAMETER(param);
  				auto empty_dock = new QFrame;
@@ -87891,7 +87899,7 @@ index 4a1c2d5..62a7221 100644
  				title += obs_data_get_string(data, "name");
  				if (obs_frontend_add_dock_by_id(obs_data_get_string(data, "name"), title.c_str(), empty_dock)) {
  					empty_docks.push_back(empty_dock);
-@@ -1503,17 +1237,10 @@ void load_current_profile_config()
+@@ -1503,17 +1238,10 @@ void load_current_profile_config()
  			}
  			std::string ss = "tab_show_" + std::get<0>(it);
  			auto show = obs_data_get_int(current_profile_config, ss.c_str());
@@ -87913,7 +87921,7 @@ index 4a1c2d5..62a7221 100644
  			break;
  		}
  	}
-@@ -1545,70 +1272,6 @@ void load_current_profile_config()
+@@ -1545,70 +1273,6 @@ void load_current_profile_config()
  		Qt::QueuedConnection);
  }
  
@@ -87984,7 +87992,7 @@ index 4a1c2d5..62a7221 100644
  static bool all_string_settings_the_same(obs_data_t *settings_a, obs_data_t *settings_b)
  {
  	size_t string_count = 0;
-@@ -1671,9 +1334,6 @@ static void log_same_sources()
+@@ -1671,9 +1335,6 @@ static void log_same_sources()
  	}
  }
  
@@ -87994,7 +88002,7 @@ index 4a1c2d5..62a7221 100644
  static bool restart = false;
  
  static void frontend_event(enum obs_frontend_event event, void *private_data)
-@@ -1696,7 +1356,6 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
+@@ -1696,7 +1357,6 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
  			return;
  		}
  		log_same_sources();
@@ -88002,7 +88010,7 @@ index 4a1c2d5..62a7221 100644
  		size_t scene_count = 0;
  		obs_enum_scenes(
  			[](void *param, obs_source_t *) {
-@@ -1769,16 +1428,10 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
+@@ -1769,16 +1429,10 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
  		if (scenes_dock) {
  			QMetaObject::invokeMethod(scenes_dock, "FinishedLoading", Qt::QueuedConnection);
  		}
@@ -88019,7 +88027,7 @@ index 4a1c2d5..62a7221 100644
  	} else if (event == OBS_FRONTEND_EVENT_EXIT || event == OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN) {
  		if (current_profile_config) {
  			obs_data_release(current_profile_config);
-@@ -1794,33 +1447,6 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
+@@ -1794,33 +1448,6 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
  			obs_frontend_remove_dock(it->parentWidget()->objectName().toUtf8().constData());
  		}
  		empty_docks.clear();
@@ -88053,7 +88061,7 @@ index 4a1c2d5..62a7221 100644
  	} else if (event == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED) {
  		if (studioModeAction && !studioModeAction->isChecked()) {
  			studioModeAction->setChecked(true);
-@@ -1984,7 +1610,6 @@ void open_config_dialog(int tab, const char *create_type)
+@@ -1984,7 +1611,6 @@ void open_config_dialog(int tab, const char *create_type)
  	}
  
  	configDialog->LoadSettings(settings);
@@ -88061,7 +88069,7 @@ index 4a1c2d5..62a7221 100644
  	if (tab > 0) {
  		configDialog->ShowTab(tab);
  	}
-@@ -2120,7 +1745,7 @@ bool obs_module_load(void)
+@@ -2120,7 +1746,7 @@ bool obs_module_load(void)
  	for (auto it : fixed_tabs) {
  		auto index = modesTabBar->addTab(QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
  		modesTabBar->setTabData(index, QString::fromUtf8(std::get<0>(it).c_str()));
@@ -88070,7 +88078,7 @@ index 4a1c2d5..62a7221 100644
  		modesTabBar->setTabVisible(index, !std::get<3>(it) || QString::fromUtf8("Overlays") == modesTabBar->tabData(index));
  		modesTabBar->setTabToolTip(index, QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
  	}
-@@ -2200,7 +1825,9 @@ bool obs_module_load(void)
+@@ -2200,7 +1826,9 @@ bool obs_module_load(void)
  		if (tab >= 0) {
  			auto d = modesTabBar->tabData(tab);
  			if (!d.isNull() && d.isValid() && !d.toString().isEmpty()) {
@@ -88081,7 +88089,7 @@ index 4a1c2d5..62a7221 100644
  				auto a = sm->addAction(QString::fromUtf8(obs_module_text("IconOnly")), [tab, d] {
  					for (auto it : fixed_tabs) {
  						if (std::get<0>(it) == d.toString().toUtf8().constData()) {
-@@ -2331,7 +1958,7 @@ bool obs_module_load(void)
+@@ -2331,7 +1959,7 @@ bool obs_module_load(void)
  			if (NameDialog::AskForName(main_window, QString::fromUtf8(obs_module_text("EmptyDockName")), name)) {
  				//break;
  				auto empty_dock = new QFrame;
@@ -88090,7 +88098,7 @@ index 4a1c2d5..62a7221 100644
  				title += name;
  				if (obs_frontend_add_dock_by_id(name.c_str(), title.c_str(), empty_dock)) {
  					empty_dock->parentWidget()->show();
-@@ -2388,26 +2015,7 @@ bool obs_module_load(void)
+@@ -2388,26 +2016,7 @@ bool obs_module_load(void)
  	aitumSettingsWidget->setObjectName("AitumStreamSuiteSettingsButton");
  	QObject::connect(aitumSettingsAction, &QAction::triggered, [] { open_config_dialog(0, nullptr); });
  
@@ -88118,7 +88126,7 @@ index 4a1c2d5..62a7221 100644
  	auto addCanvas = toolbar->addAction(QString::fromUtf8(obs_module_text("AddCanvas")));
  	QAction::connect(addCanvas, &QAction::triggered, [] { open_config_dialog(1, nullptr); });
  
-@@ -2479,15 +2087,7 @@ bool obs_module_load(void)
+@@ -2479,15 +2088,7 @@ bool obs_module_load(void)
  	obs_frontend_add_dock_by_id("AitumStreamSuiteTransitions", obs_module_text("AitumStreamSuiteTransitions"),
  				    transitions_dock);
  
@@ -88135,7 +88143,7 @@ index 4a1c2d5..62a7221 100644
  	return true;
  }
  
-@@ -2616,10 +2216,6 @@ void obs_module_unload()
+@@ -2616,10 +2217,6 @@ void obs_module_unload()
  	unload_obs_websocket();
  	obs_frontend_remove_save_callback(save_load, nullptr);
  	obs_frontend_remove_event_callback(frontend_event, nullptr);
@@ -88146,7 +88154,7 @@ index 4a1c2d5..62a7221 100644
  	if (current_profile_config) {
  		obs_data_release(current_profile_config);
  		current_profile_config = nullptr;
-@@ -2651,11 +2247,6 @@ void obs_module_unload()
+@@ -2651,11 +2248,6 @@ void obs_module_unload()
  	}
  	empty_docks.clear();
  
