@@ -22,7 +22,7 @@ Floppa Studio is not made by or connected with the OBS Project or Aitum. Both pr
 | VLC video source, VST audio plugins, WebRTC/WHIP output | yes | taken out |
 | Lua/Python scripts | yes | taken out |
 | Virtual camera | yes | taken out |
-| What's New window, OBS updater, crash and log upload to OBS | yes | taken out (updates come from floppastudio.pages.dev) |
+| What's New window, OBS updater, crash and log upload to OBS | yes | taken out (updates come from floppastudio.pages.dev: once per start the app reads the newest version number there, sends nothing, and says when a new version is out) |
 | Service list and capture compatibility downloads from OBS servers | yes | taken out (each release brings the current lists) |
 | Aitum: version check to api.aitum.tv (sent the install ID, showed partner ads) | yes | taken out |
 | Aitum: online docks (chat, activity, info, portal, overlays from chat.aitumsuite.tv) | yes | taken out, each was a hidden Chromium page |

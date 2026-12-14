@@ -180,7 +180,7 @@ DIFF = [
     ("VLC video source, VST audio plugins, WebRTC output", "yes", "taken out"),
     ("Lua and Python scripts", "yes", "taken out"),
     ("Virtual camera", "yes", "taken out"),
-    ("Updater, What's New window, crash and log uploads", "yes", "taken out"),
+    ("Updater, What's New window, crash and log uploads", "yes", "taken out; a short notice when a new version is out"),
     ("Service list and capture list downloads", "from the OBS servers", "come with each release"),
     ("Aitum version check (sent an install ID, showed partner ads)", "with the plugin", "taken out"),
     ("Aitum online docks (chat, activity, info, portal, overlays)", "with the plugin", "taken out"),
@@ -225,7 +225,7 @@ def home():
 <a class="fact" href="/features/#vertical"><b>Vertical canvas</b><span>A second 9:16 canvas with its own scenes for TikTok, Instagram Live and Shorts, next to your normal stream.</span></a>
 <a class="fact" href="/anti-cheat/"><b>Game capture anti-cheats allow</b><span>The official, signed OBS capture files of the same version, checked during every build.</span></a>
 <a class="fact" href="/features/#taken-out"><b>Nothing extra</b><span>No NVIDIA or Intel parts on an AMD PC, no capture card drivers you don't have, no scripts, no virtual camera.</span></a>
-<a class="fact" href="/privacy/"><b>Nothing calls home</b><span>No updater, no crash or log uploads, no install ID sent anywhere, no online docks.</span></a>
+<a class="fact" href="/privacy/"><b>Nothing calls home</b><span>No crash or log uploads, no install ID sent anywhere, no online docks. It only reads the newest version number from this site.</span></a>
 <a class="fact" href="/download/#install"><b>Next to your OBS</b><span>Settings stay in the app's own folder, so your OBS install and its scenes stay exactly as they are.</span></a>
 </div></div>
 <div class="wrap"><div class="support">
@@ -387,7 +387,7 @@ def privacy():
 <h2>3. The download</h2>
 <p>The zip file is too big for this website, so it is delivered by GitHub, Inc. (San Francisco, USA) from the project's GitHub releases. GitHub then processes your IP address and request in the same way, under its own privacy statement.</p>
 <h2>4. The app</h2>
-<p>Floppa Studio runs on your PC and keeps its settings, scenes, stream keys and logs in its own folder. The built-in input overlay reads your keyboard, mouse and controller only on your PC, to draw them on your stream; nothing of it leaves your PC except in the picture you stream. It has no telemetry, no updater, and no crash or log uploads. It connects to the internet only for what you set up: the streaming services you send to, browser sources and docks you add, and the bandwidth test if you run it. When you open <b>Help &gt; About</b>, it loads the list of OBS supporters from obsproject.com, like OBS Studio does.</p>
+<p>Floppa Studio runs on your PC and keeps its settings, scenes, stream keys and logs in its own folder. The built-in input overlay reads your keyboard, mouse and controller only on your PC, to draw them on your stream; nothing of it leaves your PC except in the picture you stream. It has no telemetry and no crash or log uploads. Once per start it reads the newest version number from this website (the file release.json), sends nothing about you, and tells you when a new version is out. Otherwise it connects to the internet only for what you set up: the streaming services you send to, browser sources and docks you add, and the bandwidth test if you run it. When you open <b>Help &gt; About</b>, it loads the list of OBS supporters from obsproject.com, like OBS Studio does.</p>
 <h2>5. Links to other sites</h2>
 <p>Links to GitHub, Patreon, Discord, my other sites and the imprint provider send nothing until you click them. Then their own privacy policies apply.</p>
 <h2>6. Email</h2>

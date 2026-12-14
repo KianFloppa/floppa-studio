@@ -264,7 +264,7 @@ index 96248b4..23c282c 100644
  string opt_starting_collection;
  string opt_starting_profile;
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..c623fc6 100644
+index 049a8b8..9397ad1 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -337,7 +337,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
@@ -276,27 +276,24 @@ index 049a8b8..c623fc6 100644
  	blog(LOG_INFO, "%s", name.str().c_str());
  	blog(LOG_INFO, "---------------------------------");
  
-@@ -1228,6 +1228,19 @@ void OBSBasic::OBSInit()
+@@ -1228,6 +1228,16 @@ void OBSBasic::OBSInit()
  	}
  #endif
  
 +#ifdef _WIN32
-+	/* Floppa Studio: no OBS updater, no uploads to the OBS Project's log server, no OBS support links
-+	 * (OBS support is for OBS Studio, not for this modified build) */
++	/* Floppa Studio: no OBS updater, no uploads to the OBS Project's log server. Help, website and Discord point to
++	 * Floppa Studio's own pages (OBS support is for OBS Studio, not for this modified build). */
 +	ui->actionCheckForUpdates->setVisible(false);
 +	ui->actionRepair->setVisible(false);
 +	ui->actionUploadCurrentLog->setVisible(false);
 +	ui->actionUploadLastLog->setVisible(false);
 +	ui->actionUploadLastCrashLog->setVisible(false);
-+	ui->actionHelpPortal->setVisible(false);
-+	ui->actionWebsite->setVisible(false);
-+	ui->actionDiscord->setVisible(false);
 +#endif
 +
  #ifndef WHATSNEW_ENABLED
  	delete ui->actionShowWhatsNew;
  	ui->actionShowWhatsNew = nullptr;
-@@ -1982,18 +1995,13 @@ void OBSBasic::UpdateTitleBar()
+@@ -1982,18 +1992,13 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -317,6 +314,33 @@ index 049a8b8..c623fc6 100644
  
  	name << " - " << Str("TitleBar.Profile") << ": " << profile;
  	name << " - " << Str("TitleBar.Scenes") << ": " << sceneCollection;
+diff --git a/frontend/widgets/OBSBasic_MainControls.cpp b/frontend/widgets/OBSBasic_MainControls.cpp
+index 97db563..ca7552c 100644
+--- a/frontend/widgets/OBSBasic_MainControls.cpp
++++ b/frontend/widgets/OBSBasic_MainControls.cpp
+@@ -417,19 +417,19 @@ void OBSBasic::logUploadFinished(const std::string &text, const std::string &err
+ 
+ void OBSBasic::on_actionHelpPortal_triggered()
+ {
+-	QUrl url = QUrl("https://obsproject.com/help", QUrl::TolerantMode);
++	QUrl url = QUrl("https://floppastudio.pages.dev/contact/", QUrl::TolerantMode); /* Floppa Studio */
+ 	QDesktopServices::openUrl(url);
+ }
+ 
+ void OBSBasic::on_actionWebsite_triggered()
+ {
+-	QUrl url = QUrl("https://obsproject.com", QUrl::TolerantMode);
++	QUrl url = QUrl("https://floppastudio.pages.dev/", QUrl::TolerantMode); /* Floppa Studio */
+ 	QDesktopServices::openUrl(url);
+ }
+ 
+ void OBSBasic::on_actionDiscord_triggered()
+ {
+-	QUrl url = QUrl("https://obsproject.com/discord", QUrl::TolerantMode);
++	QUrl url = QUrl("https://discord.gg/eMkAEEGpPB", QUrl::TolerantMode); /* Floppa Studio: the Floppa Discord */
+ 	QDesktopServices::openUrl(url);
+ }
+ 
 diff --git a/frontend/widgets/OBSBasic_SysTray.cpp b/frontend/widgets/OBSBasic_SysTray.cpp
 index d2a2c3a..a7af5c0 100644
 --- a/frontend/widgets/OBSBasic_SysTray.cpp
@@ -339,6 +363,88 @@ index d2a2c3a..a7af5c0 100644
  	}
  }
  
+diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
+index 75dac42..48e4d09 100644
+--- a/frontend/widgets/OBSBasic_Updater.cpp
++++ b/frontend/widgets/OBSBasic_Updater.cpp
+@@ -38,6 +38,68 @@
+ #endif
+ #include <qt-wrappers.hpp>
+ 
++#include <utility/RemoteTextThread.hpp>
++#include <nlohmann/json.hpp>
++#include <QDesktopServices>
++#include <QMessageBox>
++#include <QPushButton>
++#include <QUrl>
++#include <sstream>
++#include <vector>
++
++/* Floppa Studio: once per start, read the newest version number from floppastudio.pages.dev/release.json (a plain
++ * file, nothing is sent) and tell the user once per new version. Updating itself is done by floppa_studio.bat. */
++static std::vector<int> FloppaVersionParts(const std::string &v)
++{
++	std::vector<int> parts;
++	std::stringstream ss(v);
++	std::string item;
++	while (std::getline(ss, item, '.'))
++		parts.push_back(atoi(item.c_str()));
++	while (parts.size() < 3)
++		parts.push_back(0);
++	return parts;
++}
++
++static void FloppaCheckForUpdate(QWidget *parent)
++{
++	auto *thread = new RemoteTextThread("https://floppastudio.pages.dev/release.json", "application/json", "", 10);
++	QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
++	QObject::connect(
++		thread, &RemoteTextThread::Result, parent,
++		[parent](const std::string &text, const std::string &error) {
++			if (!error.empty() || text.empty())
++				return;
++			std::string latest;
++			try {
++				latest = nlohmann::json::parse(text).value("version", "");
++			} catch (...) {
++				return;
++			}
++			if (latest.empty() || FloppaVersionParts(latest) <= FloppaVersionParts(FLOPPA_STUDIO_VERSION))
++				return;
++			const char *told = config_get_string(App()->GetAppConfig(), "FloppaStudio", "UpdateToldFor");
++			if (told && latest == told)
++				return;
++			config_set_string(App()->GetAppConfig(), "FloppaStudio", "UpdateToldFor", latest.c_str());
++			config_save_safe(App()->GetAppConfig(), "tmp", nullptr);
++
++			QMessageBox box(parent);
++			box.setWindowTitle(QStringLiteral("Floppa Studio update"));
++			box.setText(QStringLiteral("Floppa Studio %1 is out. You have %2.")
++					    .arg(QString::fromStdString(latest), QStringLiteral(FLOPPA_STUDIO_VERSION)));
++			box.setInformativeText(QStringLiteral(
++				"Close Floppa Studio and run floppa_studio.bat again to update, or get it on the download page. Your settings stay."));
++			QPushButton *open = box.addButton(QStringLiteral("Open download page"), QMessageBox::AcceptRole);
++			box.addButton(QStringLiteral("Later"), QMessageBox::RejectRole);
++			box.exec();
++			if (box.clickedButton() == open)
++				QDesktopServices::openUrl(QUrl(QStringLiteral("https://floppastudio.pages.dev/download/")));
++		},
++		Qt::QueuedConnection);
++	thread->start();
++}
++
+ #ifdef _WIN32
+ #define UPDATE_CHECK_INTERVAL (60 * 60 * 24 * 4) /* 4 days */
+ #endif
+@@ -173,6 +235,8 @@ void OBSBasic::ShowWhatsNew(const QString &url)
+ 
+ void OBSBasic::TimedCheckForUpdates()
+ {
++	FloppaCheckForUpdate(this);
++
+ 	if (App()->IsUpdaterDisabled()) {
+ 		return;
+ 	}
 diff --git a/plugins/CMakeLists.txt b/plugins/CMakeLists.txt
 index 397b703..87850a9 100644
 --- a/plugins/CMakeLists.txt

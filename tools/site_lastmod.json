@@ -1,7 +1,7 @@
 {
  "/": {
   "date": "2026-12-14",
-  "hash": "5c0459149c1827d53a82a0f276bf5bfc6578ce6d039b0eee0470c4dbf775cc74"
+  "hash": "39470967a7e5a2a07993416bf455f676da290dc25c4a4a95f0b6ff2eabcda443"
  },
  "/anti-cheat/": {
   "date": "2026-12-14",
@@ -17,7 +17,7 @@
  },
  "/features/": {
   "date": "2026-12-14",
-  "hash": "2206852c8d30f6548f21da90432f61149f71416d8383016e85db731fe7e9ddfb"
+  "hash": "9d3c5cc6ff9bab8777bce51df21d7c6db3315394b8b8e5e2b9faf34df7d30744"
  },
  "/legal/": {
   "date": "2026-12-14",
@@ -25,10 +25,10 @@
  },
  "/patch-notes/": {
   "date": "2026-12-14",
-  "hash": "ac641233a69b1f03b6f71bc16653d9756f8f138b9d0d800ee55e4beef0adae7e"
+  "hash": "73d7e7529a39d906f45207c2dd690589c235d515b536aef0823be8a2fd5cd84f"
  },
  "/privacy/": {
   "date": "2026-12-14",
-  "hash": "84e1186ab0837d2ede79beeea3c158a5615405782ef96084acf456c9a4de0eee"
+  "hash": "559dc47627baf4b38d90f27febf536665a0de4abec142d803dd6245ee14da00c"
  }
 }
