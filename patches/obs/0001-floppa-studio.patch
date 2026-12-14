@@ -1,0 +1,149 @@
+diff --git a/frontend/CMakeLists.txt b/frontend/CMakeLists.txt
+index 3883a53..b5346de 100644
+--- a/frontend/CMakeLists.txt
++++ b/frontend/CMakeLists.txt
+@@ -31,6 +31,10 @@ endif()
+ add_executable(obs-studio)
+ add_executable(OBS::studio ALIAS obs-studio)
+ 
++# Floppa Studio version (set by the Floppa Studio build from floppa.json)
++set(FLOPPA_STUDIO_VERSION "0.0.0" CACHE STRING "Floppa Studio version")
++target_compile_definitions(obs-studio PRIVATE FLOPPA_STUDIO_VERSION="${FLOPPA_STUDIO_VERSION}")
++
+ target_link_libraries(
+   obs-studio
+   PRIVATE
+diff --git a/frontend/OBSApp.cpp b/frontend/OBSApp.cpp
+index 72f1bd1..510e3be 100644
+--- a/frontend/OBSApp.cpp
++++ b/frontend/OBSApp.cpp
+@@ -1191,7 +1191,7 @@ void OBSApp::checkForUncleanShutdown()
+ 	bool hasNewCrashLog = crashHandler_->hasNewCrashLog();
+ 
+ 	if (hasUncleanShutdown) {
+-		UncleanLaunchAction launchAction = handleUncleanShutdown(hasNewCrashLog);
++		UncleanLaunchAction launchAction = handleUncleanShutdown(false); /* Floppa Studio: no crash upload */
+ 
+ 		safe_mode = launchAction.useSafeMode;
+ 
+diff --git a/frontend/obs-main.cpp b/frontend/obs-main.cpp
+index 96248b4..23c282c 100644
+--- a/frontend/obs-main.cpp
++++ b/frontend/obs-main.cpp
+@@ -56,7 +56,7 @@ static log_handler_t def_log_handler;
+ extern string currentLogFile;
+ extern string lastLogFile;
+ 
+-bool portable_mode = false;
++bool portable_mode = true; /* Floppa Studio: config lives next to the app */
+ bool steam = false;
+ bool safe_mode = false;
+ bool disable_3p_plugins = false;
+@@ -72,7 +72,7 @@ bool opt_start_virtualcam = false;
+ bool opt_minimize_tray = false;
+ bool opt_allow_opengl = false;
+ bool opt_always_on_top = false;
+-bool opt_disable_updater = false;
++bool opt_disable_updater = true; /* Floppa Studio: updates come from floppastudio.pages.dev, not the OBS updater */
+ bool opt_disable_missing_files_check = false;
+ string opt_starting_collection;
+ string opt_starting_profile;
+diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
+index 049a8b8..c623fc6 100644
+--- a/frontend/widgets/OBSBasic.cpp
++++ b/frontend/widgets/OBSBasic.cpp
+@@ -337,7 +337,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
+ 	installEventFilter(shortcutFilter);
+ 
+ 	stringstream name;
+-	name << "OBS " << App()->GetVersionString();
++	name << "Floppa Studio " FLOPPA_STUDIO_VERSION " (built from OBS Studio " << App()->GetVersionString() << ")";
+ 	blog(LOG_INFO, "%s", name.str().c_str());
+ 	blog(LOG_INFO, "---------------------------------");
+ 
+@@ -1228,6 +1228,19 @@ void OBSBasic::OBSInit()
+ 	}
+ #endif
+ 
++#ifdef _WIN32
++	/* Floppa Studio: no OBS updater, no uploads to the OBS Project's log server, no OBS support links
++	 * (OBS support is for OBS Studio, not for this modified build) */
++	ui->actionCheckForUpdates->setVisible(false);
++	ui->actionRepair->setVisible(false);
++	ui->actionUploadCurrentLog->setVisible(false);
++	ui->actionUploadLastLog->setVisible(false);
++	ui->actionUploadLastCrashLog->setVisible(false);
++	ui->actionHelpPortal->setVisible(false);
++	ui->actionWebsite->setVisible(false);
++	ui->actionDiscord->setVisible(false);
++#endif
++
+ #ifndef WHATSNEW_ENABLED
+ 	delete ui->actionShowWhatsNew;
+ 	ui->actionShowWhatsNew = nullptr;
+@@ -1982,18 +1995,13 @@ void OBSBasic::UpdateTitleBar()
+ 	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
+ 	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
+ 
+-	name << "OBS ";
++	name << "Floppa Studio " FLOPPA_STUDIO_VERSION;
+ 	if (previewProgramMode) {
+-		name << "Studio ";
++		name << " (Studio Mode)";
+ 	}
+-
+-	name << App()->GetVersionString(false);
+ 	if (safe_mode) {
+ 		name << " (" << Str("TitleBar.SafeMode") << ")";
+ 	}
+-	if (App()->IsPortableMode()) {
+-		name << " - " << Str("TitleBar.PortableMode");
+-	}
+ 
+ 	name << " - " << Str("TitleBar.Profile") << ": " << profile;
+ 	name << " - " << Str("TitleBar.Scenes") << ": " << sceneCollection;
+diff --git a/frontend/widgets/OBSBasic_SysTray.cpp b/frontend/widgets/OBSBasic_SysTray.cpp
+index d2a2c3a..a7af5c0 100644
+--- a/frontend/widgets/OBSBasic_SysTray.cpp
++++ b/frontend/widgets/OBSBasic_SysTray.cpp
+@@ -30,7 +30,7 @@ void OBSBasic::SystemTrayInit()
+ 	QIcon trayIconFile = QIcon(":/res/images/obs.png");
+ #endif
+ 	trayIcon = new QSystemTrayIcon(QIcon::fromTheme("obs-tray", trayIconFile), this);
+-	trayIcon->setToolTip("OBS Studio");
++	trayIcon->setToolTip("Floppa Studio");
+ 
+ 	trayMenu = new QMenu(this);
+ 
+@@ -102,7 +102,7 @@ void OBSBasic::SysTrayNotify(const QString &text, QSystemTrayIcon::MessageIcon n
+ {
+ 	if (trayIcon && trayIcon->isVisible() && QSystemTrayIcon::supportsMessages()) {
+ 		QSystemTrayIcon::MessageIcon icon = QSystemTrayIcon::MessageIcon(n);
+-		trayIcon->showMessage("OBS Studio", text, icon, 10000);
++		trayIcon->showMessage("Floppa Studio", text, icon, 10000);
+ 	}
+ }
+ 
+diff --git a/plugins/CMakeLists.txt b/plugins/CMakeLists.txt
+index 397b703..87850a9 100644
+--- a/plugins/CMakeLists.txt
++++ b/plugins/CMakeLists.txt
+@@ -49,6 +49,8 @@ add_core_module(
+     WITH_MESSAGE
+ )
+ add_core_module(aja-output-ui PLATFORMS WINDOWS MACOS LINUX WITH_MESSAGE)
++# Floppa Studio: Aitum Stream Suite (multistream + vertical canvas) built in, source copied to plugins/aitum-stream-suite
++add_core_module(aitum-stream-suite PLATFORMS WINDOWS)
+ add_core_module(coreaudio-encoder PLATFORMS WINDOWS MACOS)
+ add_core_module(
+     decklink
+@@ -82,7 +84,8 @@ add_core_module(mac-capture PLATFORMS MACOS)
+ add_core_module(mac-syphon PLATFORMS MACOS)
+ add_core_module(mac-videotoolbox PLATFORMS MACOS)
+ add_core_module(mac-virtualcam PLATFORMS MACOS)
+-add_core_module(nv-filters PLATFORMS WINDOWS)
++# Floppa Studio: NVIDIA effects filters left out (no NVIDIA card / SDK)
++# add_core_module(nv-filters PLATFORMS WINDOWS)
+ 
+ check_obs_browser()
+ 

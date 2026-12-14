@@ -1,0 +1,187 @@
+# Floppa Studio Windows build (runs on GitHub Actions, never on Kian's PC).
+#
+# 1. Gets OBS Studio and Aitum Stream Suite at the exact versions in floppa.json, from their official GitHub repos.
+# 2. Applies our changes from patches/ and builds with the parts we don't need switched off.
+# 3. Puts in the official, signed game capture hook files from the matching official OBS release
+#    (anti-cheats only allow those; a self-built hook would be blocked or flagged). Their signatures are checked.
+# 4. Packs FloppaStudio-windows-x64.zip.
+#
+# Usage (pwsh): ./build/build.ps1 [-Config RelWithDebInfo] [-Work C:\fs]
+
+param(
+    [string] $Config = 'RelWithDebInfo',
+    [string] $Work = 'C:\fs'
+)
+
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+
+$Root = (Resolve-Path "$PSScriptRoot/..").Path
+$Spec = Get-Content "$Root/floppa.json" -Raw | ConvertFrom-Json
+$Version = $Spec.version
+$ObsTag = $Spec.obs.tag
+$AitumTag = $Spec.aitum.tag
+
+function Step($Text) { Write-Host "::group::$Text"; Write-Host "== $Text" }
+function EndStep { Write-Host '::endgroup::' }
+
+Write-Host "Floppa Studio $Version from OBS Studio $ObsTag + Aitum Stream Suite $AitumTag"
+
+# Short paths: OBS + CEF run into the Windows path length limit in deep folders.
+if (Test-Path $Work) { Remove-Item $Work -Recurse -Force }
+New-Item -ItemType Directory -Path $Work | Out-Null
+$Obs = Join-Path $Work 'obs'
+$Out = Join-Path $Work 'out'
+$Dist = Join-Path $Root 'dist'
+if (Test-Path $Dist) { Remove-Item $Dist -Recurse -Force }
+New-Item -ItemType Directory -Path $Dist | Out-Null
+
+# --- 1. Sources --------------------------------------------------------------------------------------------------
+Step 'Get sources'
+# Our patches use LF line endings: keep the sources exactly as they are in the repos.
+git config --global core.autocrlf false
+git config --global advice.detachedHead false
+git clone --depth 1 --branch $ObsTag --recurse-submodules --shallow-submodules $Spec.obs.repo $Obs
+git clone --depth 1 --branch $AitumTag $Spec.aitum.repo (Join-Path $Obs 'plugins/aitum-stream-suite')
+EndStep
+
+Step 'Apply Floppa Studio changes'
+foreach ($p in Get-ChildItem "$Root/patches/obs/*.patch" | Sort-Object Name) {
+    Write-Host "OBS: $($p.Name)"
+    git -C $Obs apply --verbose $p.FullName
+}
+foreach ($p in Get-ChildItem "$Root/patches/aitum/*.patch" | Sort-Object Name) {
+    Write-Host "Aitum: $($p.Name)"
+    git -C (Join-Path $Obs 'plugins/aitum-stream-suite') apply --verbose $p.FullName
+}
+EndStep
+
+# --- 2. Build ----------------------------------------------------------------------------------------------------
+# Parts switched off: they can't work on this PC (no AJA/DeckLink cards, no NVIDIA or Intel encoder, CoreAudio is a
+# Mac encoder) or aren't used (VLC source, VST, WebRTC/WHIP output, Lua/Python scripting, virtual camera,
+# What's New). Service list and capture compatibility updates from the OBS servers are off: each Floppa Studio
+# release brings the current lists.
+$CmakeArgs = @(
+    '--preset', 'windows-x64',
+    "-DOBS_VERSION_OVERRIDE=$ObsTag",
+    "-DFLOPPA_STUDIO_VERSION=$Version",
+    '-DENABLE_AJA=OFF',
+    '-DENABLE_DECKLINK=OFF',
+    '-DENABLE_NVENC=OFF',
+    '-DENABLE_NVAFX=OFF',
+    '-DENABLE_NVVFX=OFF',
+    '-DENABLE_QSV11=OFF',
+    '-DENABLE_COREAUDIO_ENCODER=OFF',
+    '-DENABLE_VLC=OFF',
+    '-DENABLE_VST=OFF',
+    '-DENABLE_WEBRTC=OFF',
+    '-DENABLE_SCRIPTING=OFF',
+    '-DENABLE_VIRTUALCAM=OFF',
+    '-DENABLE_WHATSNEW=OFF',
+    '-DENABLE_SERVICE_UPDATES=OFF',
+    '-DENABLE_COMPAT_UPDATES=OFF'
+)
+
+Push-Location $Obs
+try {
+    Step 'Configure'
+    cmake @CmakeArgs
+    EndStep
+
+    Step 'Build'
+    cmake --build --preset windows-x64 --config $Config --parallel -- /consoleLoggerParameters:Summary /noLogo
+    EndStep
+
+    Step 'Install'
+    cmake --install build_x64 --prefix $Out --config $Config
+    EndStep
+} finally {
+    Pop-Location
+}
+
+# --- 3. Official signed game capture hook --------------------------------------------------------------------------
+Step 'Official signed capture hook'
+$OfficialZip = Join-Path $Work 'official.zip'
+$Url = "https://github.com/obsproject/obs-studio/releases/download/$ObsTag/$($Spec.obs.officialZip)"
+Invoke-WebRequest -Uri $Url -OutFile $OfficialZip
+$Hash = (Get-FileHash $OfficialZip -Algorithm SHA256).Hash.ToLower()
+if ($Hash -ne $Spec.obs.officialZipSha256) {
+    throw "Official OBS zip has SHA-256 $Hash, floppa.json expects $($Spec.obs.officialZipSha256)"
+}
+$Official = Join-Path $Work 'official'
+Expand-Archive -Path $OfficialZip -DestinationPath $Official
+$HookSrc = Get-ChildItem -Path $Official -Recurse -Filter 'graphics-hook64.dll' | Select-Object -First 1
+if (-not $HookSrc) { throw 'graphics-hook64.dll not found in the official zip' }
+$HookSrcDir = $HookSrc.DirectoryName
+$HookDst = Join-Path $Out 'core/win-capture/data'
+if (-not (Test-Path $HookDst)) { throw "Our build has no $HookDst (layout changed?)" }
+
+$HookFiles = @(
+    'graphics-hook32.dll', 'graphics-hook64.dll',
+    'inject-helper32.exe', 'inject-helper64.exe',
+    'get-graphics-offsets32.exe', 'get-graphics-offsets64.exe',
+    'obs-vulkan32.json', 'obs-vulkan64.json'
+)
+$Report = @("Game capture hook files: official, signed copies from $($Spec.obs.officialZip) (SHA-256 $Hash)", '')
+foreach ($f in $HookFiles) {
+    $src = Join-Path $HookSrcDir $f
+    if (-not (Test-Path $src)) { throw "Official zip has no $f" }
+    if ($f.EndsWith('.dll') -or $f.EndsWith('.exe')) {
+        $sig = Get-AuthenticodeSignature $src
+        $signer = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { 'not signed' }
+        # The hook DLLs are what gets loaded into games: they must carry a valid signature.
+        if ($f.StartsWith('graphics-hook') -and $sig.Status -ne 'Valid') { throw "$f signature is $($sig.Status)" }
+        $Report += "$f  signature: $($sig.Status), $signer"
+    }
+    Copy-Item $src (Join-Path $HookDst $f) -Force
+    $Report += "$f  SHA-256 $((Get-FileHash $src -Algorithm SHA256).Hash.ToLower())"
+}
+$Report | ForEach-Object { Write-Host $_ }
+EndStep
+
+# --- 4. Package --------------------------------------------------------------------------------------------------
+Step 'Package'
+# Debug symbols go in a separate zip (kept as a build artifact for crash reports, not in the download).
+$Pdbs = Join-Path $Work 'pdbs'
+New-Item -ItemType Directory -Path $Pdbs | Out-Null
+Get-ChildItem -Path $Out -Recurse -Filter '*.pdb' | ForEach-Object {
+    $rel = $_.FullName.Substring($Out.Length + 1)
+    $dst = Join-Path $Pdbs $rel
+    New-Item -ItemType Directory -Path (Split-Path $dst) -Force | Out-Null
+    Move-Item $_.FullName $dst
+}
+
+# Portable: settings stay in this folder (the build already defaults to it; the file makes it obvious).
+Set-Content -Path (Join-Path $Out 'portable_mode.txt') -Value 'Floppa Studio keeps its settings in the config folder next to it.'
+Copy-Item "$Root/LICENSE" (Join-Path $Out 'LICENSE.txt')
+@(
+    "Floppa Studio $Version",
+    '',
+    "Built from OBS Studio $ObsTag ($($Spec.obs.repo)) and Aitum Stream Suite $AitumTag ($($Spec.aitum.repo)),",
+    'both GPL-2.0. Floppa Studio is not made by or connected with the OBS Project or Aitum.',
+    '',
+    'Source code of this exact build, with every change: https://github.com/KianFloppa/floppa-studio',
+    "  (floppa.json pins the versions, patches/ holds the changes, build/build.ps1 is the build).",
+    '',
+    'Start: bin\64bit\obs64.exe',
+    'Website: https://floppastudio.pages.dev',
+    '',
+    $Report
+) | Set-Content -Path (Join-Path $Out 'README.txt')
+
+# What is in the build (for the log and the release notes)
+Write-Host 'Modules:'
+Get-ChildItem -Path (Join-Path $Out 'core') -Directory | ForEach-Object { Write-Host "  $($_.Name)" }
+
+$Zip = Join-Path $Dist 'FloppaStudio-windows-x64.zip'
+7z a -tzip -mx=7 $Zip "$Out\*" | Out-Null
+7z a -tzip -mx=7 (Join-Path $Dist 'FloppaStudio-windows-x64-pdbs.zip') "$Pdbs\*" | Out-Null
+$ZipHash = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower()
+$Size = [math]::Round((Get-Item $Zip).Length / 1MB, 1)
+Set-Content -Path (Join-Path $Dist 'FloppaStudio-windows-x64.zip.sha256') -Value "$ZipHash  FloppaStudio-windows-x64.zip"
+Set-Content -Path (Join-Path $Dist 'build-info.json') -Value (@{
+    version = $Version; obs = $ObsTag; aitum = $AitumTag; sha256 = $ZipHash; sizeMB = $Size
+    modules = @(Get-ChildItem -Path (Join-Path $Out 'core') -Directory | ForEach-Object { $_.Name })
+} | ConvertTo-Json)
+Write-Host "FloppaStudio-windows-x64.zip: $Size MB, SHA-256 $ZipHash"
+EndStep

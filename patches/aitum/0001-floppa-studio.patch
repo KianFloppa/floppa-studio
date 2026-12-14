@@ -1,0 +1,61 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 6cb0c1b..7433f22 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -37,9 +37,7 @@ if((OS_LINUX OR OS_FREEBSD OR OS_OPENBSD) AND Qt6_VERSION VERSION_LESS "6.9.0")
+   target_link_libraries(${PROJECT_NAME} PRIVATE Qt::GuiPrivate)
+ endif()
+ 
+-if(BUILD_OUT_OF_TREE)
+-  find_package(CURL REQUIRED)
+-endif()
++find_package(CURL REQUIRED)
+ target_link_libraries(${PROJECT_NAME} PRIVATE CURL::libcurl)
+ 
+ target_compile_options(
+diff --git a/src/aitum-stream-suite.cpp b/src/aitum-stream-suite.cpp
+index 4a1c2d5..2e43d9f 100644
+--- a/src/aitum-stream-suite.cpp
++++ b/src/aitum-stream-suite.cpp
+@@ -825,9 +825,8 @@ void reset_extensions_dock_state()
+ 
+ std::vector<std::tuple<std::string, void (*)(void), QString, bool>> fixed_tabs = {
+ 	{"Live", reset_live_dock_state, QString::fromUtf8("📡"), false},
+-	{"Build", reset_build_dock_state, QString::fromUtf8("🔨"), false},
+-	{"Overlays", reset_overlays_dock_state, QString::fromUtf8("✨"), true},
+-	{"Extensions", reset_extensions_dock_state, QString::fromUtf8("🔌"), true}};
++	{"Build", reset_build_dock_state, QString::fromUtf8("🔨"), false}};
++/* Floppa Studio: "Overlays" and "Extensions" tabs removed (online docks only) */
+ //,{"Design", reset_design_dock_state, QString::fromUtf8("🎨"), false}};
+ 
+ static bool scene_collection_changing = false;
+@@ -1549,6 +1548,9 @@ bool load_cef();
+ 
+ void load_browser_panels()
+ {
++	/* Floppa Studio: Aitum's online docks are left out (each is a Chromium page talking to chat.aitumsuite.tv).
++	 * Chat comes from Floppa StreamChat instead. */
++#if 0
+ 	if (!load_cef()) {
+ 		return;
+ 	}
+@@ -1597,6 +1599,7 @@ void load_browser_panels()
+ 	}
+ 	obs_frontend_add_dock_by_id("AitumStreamSuiteSelect", obs_module_text("AitumStreamSuiteSelect"),
+ 				    new BrowserDock("select", url.c_str(), main_window));
++#endif
+ }
+ 
+ void unload_browser_panels()
+@@ -2486,8 +2489,9 @@ bool obs_module_load(void)
+ 		url += pguid;
+ 	}
+ 
+-	version_download_info =
+-		download_info_create_single("[Aitum Stream Suite]", "OBS", url.c_str(), version_info_downloaded, nullptr);
++	/* Floppa Studio: no version/partner/extension request to api.aitum.tv (updates come with Floppa Studio) */
++	UNUSED_PARAMETER(url);
++	version_download_info = nullptr;
+ 	return true;
+ }
+ 

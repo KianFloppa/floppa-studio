@@ -1,0 +1,14 @@
+{
+  "name": "Floppa Studio",
+  "version": "0.1.0",
+  "obs": {
+    "tag": "33.0.3",
+    "repo": "https://github.com/obsproject/obs-studio",
+    "officialZip": "OBS-Studio-33.0.3-Windows-x64.zip",
+    "officialZipSha256": "18a68c325adbda6f6082d5281021a8d1e35a6432842800618e8690b71925c107"
+  },
+  "aitum": {
+    "tag": "1.2.6",
+    "repo": "https://github.com/Aitum/obs-aitum-stream-suite"
+  }
+}
