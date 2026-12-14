@@ -15,9 +15,12 @@ Every browser source is its own hidden Chromium renderer (RAM, CPU, GPU time, pl
 Kian's MAIN GAMING scene has five: two StreamElements alert overlays (2560x1440), inStreamly, a third-party chat,
 and the FINALS DATA popups. Native sources draw the same things straight with OBS's graphics API.
 
+No chat in Floppa Studio (Kian, 2026-12-14: "the obs doesn't need any chat built in, our StreamChat is way better"):
+chat and the chat overlay stay in Floppa StreamChat. Aitum's chat docks are already gone, and Twitch/YouTube chat docks
+aren't built.
+
 | Native source | Replaces | Data comes from |
 |---|---|---|
-| Floppa Chat | the chat browser source | Floppa StreamChat (local overlay server, `http://localhost:17564/events`, same look settings) |
 | FINALS DATA popups | `127.0.0.1:47392/popups` browser source | the FINALS DATA app's local event stream (same events, window positions) |
 | Alerts (later) | StreamElements alert overlays | Floppa StreamChat (follows, subs, gifts, raids it already receives) |
 
@@ -36,6 +39,5 @@ and the FINALS DATA popups. Native sources draw the same things straight with OB
 
 ## Order
 
-1. Floppa Chat (biggest everyday win, and StreamChat already sends everything needed).
-2. FINALS DATA popups.
-3. Alerts, once StreamChat has every event type the alerts use.
+1. FINALS DATA popups.
+2. Alerts, once StreamChat has every event type the alerts use.

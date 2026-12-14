@@ -320,7 +320,7 @@ def features():
 <h2>What stays</h2>
 <ul class="ticks">{kept}</ul>
 <h2>Chat</h2>
-<p>Aitum's online chat docks are left out. For chat from Twitch, YouTube, Kick and TikTok in one window, with an OBS overlay, use <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a>.</p>
+<p>Floppa Studio has no chat built in: Aitum's chat docks are left out, and the Twitch and YouTube chat docks aren't included. Chat from Twitch, YouTube, Kick and TikTok in one window, with its own overlay for your stream, is what <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a> does.</p>
 <h2>Good to know</h2>
 <ul class="ticks">
 <li><b>Windows 10 and 11, 64-bit</b><span>Built and tested for gaming PCs with an AMD graphics card; x264 works on any PC.</span></li>
