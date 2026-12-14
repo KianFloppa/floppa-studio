@@ -3927,7 +3927,7 @@ index 0922880..ae427a6 100644
  	/* stream */
  	void InitStreamPage();
 diff --git a/frontend/settings/OBSBasicSettings_Stream.cpp b/frontend/settings/OBSBasicSettings_Stream.cpp
-index 1307e26..2ce17c8 100644
+index 1307e26..3c3fb73 100644
 --- a/frontend/settings/OBSBasicSettings_Stream.cpp
 +++ b/frontend/settings/OBSBasicSettings_Stream.cpp
 @@ -51,10 +51,10 @@ void OBSBasicSettings::InitStreamPage()
@@ -4054,7 +4054,33 @@ index 1307e26..2ce17c8 100644
  	ui->enforceSettingsLabel->setVisible(!customServer);
  
  	OBSService service = GetStream1Service();
-@@ -1288,7 +1270,7 @@ bool OBSBasicSettings::UpdateResFPSLimits()
+@@ -1191,7 +1173,24 @@ bool OBSBasicSettings::ResFPSValid(obs_service_resolution *res_list, size_t res_
+ 	return true;
+ }
+ 
+-extern void set_closest_res(int &cx, int &cy, struct obs_service_resolution *res_list, size_t count);
++/* was in the removed Auto-Configuration Wizard */
++static void set_closest_res(int &cx, int &cy, struct obs_service_resolution *res_list, size_t count)
++{
++	int best_pixel_diff = 0x7FFFFFFF;
++	int start_cx = cx;
++	int start_cy = cy;
++
++	for (size_t i = 0; i < count; i++) {
++		struct obs_service_resolution &res = res_list[i];
++		int pixel_diff = abs(start_cx - res.cx) + abs(start_cy - res.cy);
++
++		if (pixel_diff < best_pixel_diff) {
++			best_pixel_diff = pixel_diff;
++			cx = res.cx;
++			cy = res.cy;
++		}
++	}
++}
+ 
+ /* Checks for and updates the resolution and FPS limits of a service, if any.
+  *
+@@ -1288,7 +1287,7 @@ bool OBSBasicSettings::UpdateResFPSLimits()
  	if (!valid) {
  		/* if the user was already on facebook with an incompatible
  		 * resolution, assume it's an upgrade */
