@@ -44,10 +44,87 @@ index 3883a53..a7b6172 100644
 -set_target_properties_obs(obs-studio PROPERTIES FOLDER frontend OUTPUT_NAME "$<IF:$<PLATFORM_ID:Windows>,obs64,obs>")
 +set_target_properties_obs(obs-studio PROPERTIES FOLDER frontend OUTPUT_NAME "$<IF:$<PLATFORM_ID:Windows>,FloppaStudio,obs>")
 diff --git a/frontend/OBSApp.cpp b/frontend/OBSApp.cpp
-index 72f1bd1..092bd4d 100644
+index 72f1bd1..69583f1 100644
 --- a/frontend/OBSApp.cpp
 +++ b/frontend/OBSApp.cpp
-@@ -1146,7 +1146,6 @@ void OBSApp::AppInit()
+@@ -64,7 +64,6 @@ string lastLogFile;
+ string lastCrashLogFile;
+ 
+ extern bool portable_mode;
+-extern bool safe_mode;
+ extern bool multi;
+ extern bool disable_3p_plugins;
+ extern bool opt_disable_updater;
+@@ -82,11 +81,6 @@ constexpr double kDefaultSnapDistance = 5.0;
+ 
+ namespace {
+ 
+-typedef struct UncleanLaunchAction {
+-	bool useSafeMode = false;
+-	bool sendCrashReport = false;
+-} UncleanLaunchAction;
+-
+ enum class PluginFailureAction { Continue, OpenPluginManager };
+ 
+ PluginFailureAction handlePluginFailure()
+@@ -116,56 +110,6 @@ PluginFailureAction handlePluginFailure()
+ 	}
+ }
+ 
+-UncleanLaunchAction handleUncleanShutdown(bool enableCrashUpload)
+-{
+-	UncleanLaunchAction launchAction;
+-
+-	blog(LOG_WARNING, "Crash or unclean shutdown detected");
+-
+-	QMessageBox crashWarning;
+-
+-	crashWarning.setIcon(QMessageBox::Warning);
+-	crashWarning.setOption(QMessageBox::Option::DontUseNativeDialog);
+-	crashWarning.setWindowTitle(QTStr("CrashHandling.Dialog.Title"));
+-	crashWarning.setText(QTStr("CrashHandling.Labels.Text"));
+-
+-	if (enableCrashUpload) {
+-		crashWarning.setInformativeText(QTStr("CrashHandling.Labels.PrivacyNotice"));
+-
+-		QCheckBox *sendCrashReportCheckbox = new QCheckBox(QTStr("CrashHandling.Checkbox.SendReport"));
+-		crashWarning.setCheckBox(sendCrashReportCheckbox);
+-	}
+-
+-	QPushButton *launchSafeButton =
+-		crashWarning.addButton(QTStr("CrashHandling.Buttons.LaunchSafe"), QMessageBox::AcceptRole);
+-	QPushButton *launchNormalButton =
+-		crashWarning.addButton(QTStr("CrashHandling.Buttons.LaunchNormal"), QMessageBox::RejectRole);
+-
+-	crashWarning.setDefaultButton(launchNormalButton);
+-
+-	crashWarning.exec();
+-
+-	bool useSafeMode = crashWarning.clickedButton() == launchSafeButton;
+-
+-	if (useSafeMode) {
+-		launchAction.useSafeMode = true;
+-
+-		blog(LOG_INFO, "[Safe Mode] Safe mode launch selected, loading third-party plugins is disabled");
+-	} else {
+-		blog(LOG_WARNING, "[Safe Mode] Normal launch selected, loading third-party plugins is enabled");
+-	}
+-
+-	bool sendCrashReport = (enableCrashUpload) ? crashWarning.checkBox()->isChecked() : false;
+-
+-	if (sendCrashReport) {
+-		launchAction.sendCrashReport = true;
+-
+-		blog(LOG_INFO, "User selected to send crash report");
+-	}
+-
+-	return launchAction;
+-}
+-
+ QAccessibleInterface *alignmentSelectorFactory(const QString &classname, QObject *object)
+ {
+ 	if (classname == QLatin1String("AlignmentSelector")) {
+@@ -1146,7 +1090,6 @@ void OBSApp::AppInit()
  	config_set_default_string(userConfig, "Basic", "ProfileDir", Str("Untitled"));
  	config_set_default_string(userConfig, "Basic", "SceneCollection", Str("Untitled"));
  	config_set_default_string(userConfig, "Basic", "SceneCollectionFile", Str("Untitled"));
@@ -55,16 +132,25 @@ index 72f1bd1..092bd4d 100644
  
  	const std::string_view profileName{config_get_string(userConfig, "Basic", "Profile")};
  
-@@ -1191,7 +1190,7 @@ void OBSApp::checkForUncleanShutdown()
- 	bool hasNewCrashLog = crashHandler_->hasNewCrashLog();
+@@ -1188,25 +1131,18 @@ void OBSApp::AppInit()
+ void OBSApp::checkForUncleanShutdown()
+ {
+ 	bool hasUncleanShutdown = crashHandler_->hasUncleanShutdown();
+-	bool hasNewCrashLog = crashHandler_->hasNewCrashLog();
  
++	/* Floppa Studio: no Safe Mode and no crash dialog; the crash is only written to the log */
  	if (hasUncleanShutdown) {
 -		UncleanLaunchAction launchAction = handleUncleanShutdown(hasNewCrashLog);
-+		UncleanLaunchAction launchAction = handleUncleanShutdown(false); /* Floppa Studio: no crash upload */
+-
+-		safe_mode = launchAction.useSafeMode;
+-
+-		if (launchAction.sendCrashReport) {
+-			crashHandler_->uploadLastCrashLog();
+-		}
++		blog(LOG_WARNING, "Crash or unclean shutdown detected");
+ 	}
+ }
  
- 		safe_mode = launchAction.useSafeMode;
- 
-@@ -1204,9 +1203,8 @@ void OBSApp::checkForUncleanShutdown()
  const char *OBSApp::GetRenderModule() const
  {
  #if defined(_WIN32)
@@ -76,6 +162,47 @@ index 72f1bd1..092bd4d 100644
  #elif defined(__APPLE__) && defined(__aarch64__)
  	const char *renderer = config_get_string(appConfig, "Video", "Renderer");
  
+@@ -1334,9 +1270,7 @@ bool OBSApp::OBSInit()
+ 	blog(LOG_INFO, "Qt Version: %s (runtime), %s (compiled)", qVersion(), QT_VERSION_STR);
+ 	blog(LOG_INFO, "Portable mode: %s", portable_mode ? "true" : "false");
+ 
+-	if (safe_mode) {
+-		blog(LOG_WARNING, "Safe Mode enabled.");
+-	} else if (disable_3p_plugins) {
++	if (disable_3p_plugins) {
+ 		blog(LOG_WARNING, "Third-party plugins disabled.");
+ 	}
+ 
+@@ -2081,7 +2015,7 @@ void OBSApp::addLogLine(int logLevel, const QString &message)
+ void OBSApp::loadAppModules()
+ {
+ 	using PluginMode = OBS::PluginManager::Mode;
+-	PluginMode mode = (disable_3p_plugins || safe_mode) ? PluginMode::CoreOnly : PluginMode::Full;
++	PluginMode mode = disable_3p_plugins ? PluginMode::CoreOnly : PluginMode::Full;
+ 	pluginManager_->setPluginMode(mode);
+ 
+ 	pluginManager_->loadAllPlugins(portable_mode);
+diff --git a/frontend/OBSStudioAPI.cpp b/frontend/OBSStudioAPI.cpp
+index 5f5a1e7..da3b476 100644
+--- a/frontend/OBSStudioAPI.cpp
++++ b/frontend/OBSStudioAPI.cpp
+@@ -11,7 +11,6 @@ extern volatile bool recording_active;
+ extern volatile bool recording_paused;
+ extern volatile bool replaybuf_active;
+ extern volatile bool virtualcam_active;
+-extern bool safe_mode;
+ 
+ template<typename T>
+ inline size_t GetCallbackIdx(std::vector<OBSStudioCallback<T>> &callbacks, T callback, void *private_data)
+@@ -724,7 +723,7 @@ void OBSStudioAPI::obs_frontend_paste_sceneitem(obs_scene_t *scene, bool duplica
+ 
+ bool OBSStudioAPI::obs_frontend_is_safe_mode_enabled()
+ {
+-	return safe_mode;
++	return false; /* Floppa Studio: Safe Mode removed (kept for plugins that ask) */
+ }
+ 
+ void OBSStudioAPI::on_load(obs_data_t *settings)
 diff --git a/frontend/cmake/ui-qt.cmake b/frontend/cmake/ui-qt.cmake
 index f730b86..c464165 100644
 --- a/frontend/cmake/ui-qt.cmake
@@ -1324,10 +1451,18 @@ index fc671c9..0000000
 - <connections/>
 -</ui>
 diff --git a/frontend/forms/OBSBasic.ui b/frontend/forms/OBSBasic.ui
-index 39fb380..243b53b 100644
+index 39fb380..5c5f973 100644
 --- a/frontend/forms/OBSBasic.ui
 +++ b/frontend/forms/OBSBasic.ui
-@@ -946,7 +946,6 @@
+@@ -759,7 +759,6 @@
+     <addaction name="separator"/>
+     <addaction name="actionRepair"/>
+     <addaction name="actionCheckForUpdates"/>
+-    <addaction name="actionRestartSafe"/>
+     <addaction name="actionShowMacPermissions"/>
+     <addaction name="separator"/>
+     <addaction name="actionShowWhatsNew"/>
+@@ -946,7 +945,6 @@
      <property name="title">
       <string>Basic.MainMenu.Tools</string>
      </property>
@@ -1335,7 +1470,19 @@ index 39fb380..243b53b 100644
      <addaction name="idianPlayground"/>
      <addaction name="actionOpenPluginManager"/>
      <addaction name="separator"/>
-@@ -2032,16 +2031,6 @@
+@@ -1852,11 +1850,6 @@
+     <string>Basic.MainMenu.Help.Repair</string>
+    </property>
+   </action>
+-  <action name="actionRestartSafe">
+-   <property name="text">
+-    <string>Basic.MainMenu.Help.RestartSafeMode</string>
+-   </property>
+-  </action>
+   <action name="actionReleaseNotes">
+    <property name="text">
+     <string>Basic.MainMenu.Help.ReleaseNotes</string>
+@@ -2032,16 +2025,6 @@
      <string>Idian Playground</string>
     </property>
    </action>
@@ -1487,19 +1634,21 @@ index aead7c0..50c1bd1 100644
  	obs_service_update(service, settings);
  }
 diff --git a/frontend/obs-main.cpp b/frontend/obs-main.cpp
-index 96248b4..c7e6f54 100644
+index 96248b4..43701c6 100644
 --- a/frontend/obs-main.cpp
 +++ b/frontend/obs-main.cpp
-@@ -56,7 +56,7 @@ static log_handler_t def_log_handler;
+@@ -56,9 +56,8 @@ static log_handler_t def_log_handler;
  extern string currentLogFile;
  extern string lastLogFile;
  
 -bool portable_mode = false;
 +bool portable_mode = true; /* Floppa Studio: config lives next to the app */
  bool steam = false;
- bool safe_mode = false;
+-bool safe_mode = false;
  bool disable_3p_plugins = false;
-@@ -70,9 +70,8 @@ bool opt_studio_mode = false;
+ static bool unclean_shutdown = false;
+ bool multi = false;
+@@ -70,16 +69,14 @@ bool opt_studio_mode = false;
  bool opt_start_replaybuffer = false;
  bool opt_start_virtualcam = false;
  bool opt_minimize_tray = false;
@@ -1510,7 +1659,40 @@ index 96248b4..c7e6f54 100644
  bool opt_disable_missing_files_check = false;
  string opt_starting_collection;
  string opt_starting_profile;
-@@ -1016,8 +1015,6 @@ int main(int argc, char *argv[])
+ string opt_starting_scene;
+ 
+ bool restart = false;
+-bool restart_safe = false;
+ static QStringList arguments;
+ 
+ string CurrentTimeString()
+@@ -700,14 +697,9 @@ static int run_program(fstream &logFile, int argc, char *argv[])
+ 		OBSErrorBox(nullptr, "%s", error);
+ 	}
+ 
+-	if (restart || restart_safe) {
++	if (restart) {
+ 		arguments = qApp->arguments();
+-
+-		if (restart_safe) {
+-			arguments.append("--safe-mode");
+-		} else {
+-			arguments.removeAll("--safe-mode");
+-		}
++		arguments.removeAll("--safe-mode");
+ 	}
+ 
+ 	return ret;
+@@ -971,8 +963,6 @@ int main(int argc, char *argv[])
+ 		} else if (arg_is(argv[i], "--verbose", nullptr)) {
+ 			log_verbose = true;
+ 
+-		} else if (arg_is(argv[i], "--safe-mode", nullptr)) {
+-			safe_mode = true;
+ 
+ 		} else if (arg_is(argv[i], "--only-bundled-plugins", nullptr)) {
+ 			disable_3p_plugins = true;
+@@ -1016,8 +1006,6 @@ int main(int argc, char *argv[])
  		} else if (arg_is(argv[i], "--studio-mode", nullptr)) {
  			opt_studio_mode = true;
  
@@ -1519,6 +1701,79 @@ index 96248b4..c7e6f54 100644
  
  		} else if (arg_is(argv[i], "--disable-updater", nullptr)) {
  			opt_disable_updater = true;
+@@ -1045,7 +1033,6 @@ int main(int argc, char *argv[])
+ 				"--portable, -p: Use portable mode.\n"
+ #endif
+ 				"--multi, -m: Don't warn when launching multiple instances.\n\n"
+-				"--safe-mode: Run in Safe Mode (disables third-party plugins, scripting, and WebSockets).\n"
+ 				"--only-bundled-plugins: Only load included (first-party) plugins\n"
+ 				"--verbose: Make log more verbose.\n"
+ 				"--always-on-top: Start in 'always on top' mode.\n\n"
+@@ -1104,7 +1091,7 @@ int main(int argc, char *argv[])
+ 	blog(LOG_INFO, "Number of memory leaks: %ld", bnum_allocs());
+ 	base_set_log_handler(nullptr, nullptr);
+ 
+-	if (restart || restart_safe) {
++	if (restart) {
+ 		auto executable = arguments.takeFirst();
+ 		QProcess::startDetached(executable, arguments);
+ 	}
+diff --git a/frontend/plugin-manager/PluginManagerWindow.cpp b/frontend/plugin-manager/PluginManagerWindow.cpp
+index 15efbba..d212ab6 100644
+--- a/frontend/plugin-manager/PluginManagerWindow.cpp
++++ b/frontend/plugin-manager/PluginManagerWindow.cpp
+@@ -36,7 +36,6 @@
+ 
+ #include "moc_PluginManagerWindow.cpp"
+ 
+-extern bool safe_mode;
+ 
+ namespace {
+ using Category = OBS::PluginManagerWindow::Category;
+@@ -121,22 +120,6 @@ void PluginManagerWindow::setupInstalledPage(std::vector<std::string> failedModu
+ 						   QTStr("PluginManager.Section.Missing.Description"));
+ 	missingPluginList->addHeader(missingHeader);
+ 
+-	bool isSafeMode = obs_frontend_is_safe_mode_enabled();
+-	if (isSafeMode) {
+-		auto *safeModeFrame = new QFrame{};
+-		safeModeFrame->setLayout(new QVBoxLayout);
+-		safeModeFrame->layout()->setContentsMargins(0, 0, 0, 0);
+-		safeModeFrame->setProperty("class", "frame-notice");
+-
+-		auto *safeModeLabel = new QLabel(ui->modulesList);
+-		safeModeLabel->setText(QTStr("PluginManager.SafeMode"));
+-		safeModeLabel->setAlignment(Qt::AlignCenter);
+-		safeModeLabel->setIndent(0);
+-
+-		safeModeFrame->layout()->addWidget(safeModeLabel);
+-		ui->installedPage->layout()->addWidget(safeModeFrame);
+-	}
+-
+ 	ui->modulesList->layout()->addWidget(installedPluginList);
+ 	ui->modulesList->layout()->addWidget(errorPluginList);
+ 	ui->modulesList->layout()->addWidget(missingPluginList);
+@@ -208,9 +191,6 @@ void PluginManagerWindow::setupInstalledPage(std::vector<std::string> failedModu
+ 
+ 	QWidget *previousRow{nullptr};
+ 	for (Entry &entry : installedPluginEntries) {
+-		if (isSafeMode) {
+-			entry.category = Category::Installed;
+-		}
+ 		auto newRow = new InstalledPluginRow(ui->modulesList, entry);
+ 
+ 		if (!previousRow) {
+@@ -305,10 +285,6 @@ void PluginManagerWindow::setSection(int sidebarRow)
+ 
+ bool PluginManagerWindow::isEnabledPluginsChanged()
+ {
+-	if (obs_frontend_is_safe_mode_enabled()) {
+-		return false;
+-	}
+-
+ 	bool result = false;
+ 	for (auto &entry : installedPluginEntries) {
+ 		// Only prompt for restart when a loadable plugin entry changed.
 diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
 index 765bb29..913d8b2 100644
 --- a/frontend/settings/OBSBasicSettings.cpp
@@ -1950,10 +2205,18 @@ index 1b2b825..8dd83b9 100644
  	obs_data_set_int(data.get(), "samplerate", sampleRate);
  
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..52bb835 100644
+index 049a8b8..4c32e93 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
-@@ -337,7 +337,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
+@@ -82,7 +82,6 @@ extern bool opt_minimize_tray;
+ extern std::string opt_starting_profile;
+ extern std::string opt_starting_collection;
+ 
+-extern bool safe_mode;
+ extern bool opt_start_recording;
+ extern bool opt_start_replaybuffer;
+ extern bool opt_start_virtualcam;
+@@ -337,7 +336,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
  	installEventFilter(shortcutFilter);
  
  	stringstream name;
@@ -1962,7 +2225,7 @@ index 049a8b8..52bb835 100644
  	blog(LOG_INFO, "%s", name.str().c_str());
  	blog(LOG_INFO, "---------------------------------");
  
-@@ -736,11 +736,11 @@ bool OBSBasic::InitBasicConfigDefaults()
+@@ -736,11 +735,11 @@ bool OBSBasic::InitBasicConfigDefaults()
  	}
  
  	config_set_default_uint(activeConfiguration, "Video", "FPSType", 0);
@@ -1976,7 +2239,7 @@ index 049a8b8..52bb835 100644
  	config_set_default_string(activeConfiguration, "Video", "ColorFormat", "NV12");
  	config_set_default_string(activeConfiguration, "Video", "ColorSpace", "709");
  	config_set_default_string(activeConfiguration, "Video", "ColorRange", "Partial");
-@@ -1162,9 +1162,8 @@ void OBSBasic::OBSInit()
+@@ -1162,9 +1161,8 @@ void OBSBasic::OBSInit()
  		config_save_safe(App()->GetUserConfig(), "tmp", nullptr);
  	}
  
@@ -1988,7 +2251,7 @@ index 049a8b8..52bb835 100644
  
  #if (defined(_WIN32) || defined(__APPLE__)) && (OBS_RELEASE_CANDIDATE > 0 || OBS_BETA > 0)
  	/* Automatically set branch to "beta" the first time a pre-release build is run. */
-@@ -1228,6 +1227,16 @@ void OBSBasic::OBSInit()
+@@ -1228,15 +1226,21 @@ void OBSBasic::OBSInit()
  	}
  #endif
  
@@ -2005,7 +2268,16 @@ index 049a8b8..52bb835 100644
  #ifndef WHATSNEW_ENABLED
  	delete ui->actionShowWhatsNew;
  	ui->actionShowWhatsNew = nullptr;
-@@ -1299,7 +1308,6 @@ void OBSBasic::applicationShutdown() noexcept
+ #endif
+ 
+-	if (safe_mode) {
+-		ui->actionRestartSafe->setText(QTStr("Basic.MainMenu.Help.RestartNormal"));
+-	}
+-
+ 	UpdatePreviewProgramIndicators();
+ 	OnFirstLoad();
+ 
+@@ -1299,7 +1303,6 @@ void OBSBasic::applicationShutdown() noexcept
  	delete colorMenu;
  	delete colorWidgetAction;
  	delete colorSelect;
@@ -2013,7 +2285,7 @@ index 049a8b8..52bb835 100644
  	delete perSceneTransitionMenu;
  	delete shortcutFilter;
  	delete programOptions;
-@@ -1380,15 +1388,8 @@ static inline enum obs_scale_type GetScaleType(ConfigFile &activeConfiguration)
+@@ -1380,15 +1383,8 @@ static inline enum obs_scale_type GetScaleType(ConfigFile &activeConfiguration)
  {
  	const char *scaleTypeStr = config_get_string(activeConfiguration, "Video", "ScaleType");
  
@@ -2031,7 +2303,7 @@ index 049a8b8..52bb835 100644
  }
  
  static inline enum video_format GetVideoFormatFromName(const char *name)
-@@ -1528,7 +1529,7 @@ bool OBSBasic::ResetAudio()
+@@ -1528,7 +1524,7 @@ bool OBSBasic::ResetAudio()
  	ProfileScope("OBSBasic::ResetAudio");
  
  	struct obs_audio_info2 ai = {};
@@ -2040,7 +2312,7 @@ index 049a8b8..52bb835 100644
  
  	const char *channelSetupStr = config_get_string(activeConfiguration, "Audio", "ChannelSetup");
  
-@@ -1660,39 +1661,10 @@ void OBSBasic::changeEvent(QEvent *event)
+@@ -1660,39 +1656,10 @@ void OBSBasic::changeEvent(QEvent *event)
  
  void OBSBasic::GetFPSCommon(uint32_t &num, uint32_t &den) const
  {
@@ -2083,7 +2355,7 @@ index 049a8b8..52bb835 100644
  }
  
  void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
-@@ -1701,12 +1673,6 @@ void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
+@@ -1701,12 +1668,6 @@ void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
  	den = 1;
  }
  
@@ -2096,7 +2368,7 @@ index 049a8b8..52bb835 100644
  void OBSBasic::GetFPSNanoseconds(uint32_t &num, uint32_t &den) const
  {
  	num = 1000000000;
-@@ -1719,8 +1685,6 @@ void OBSBasic::GetConfigFPS(uint32_t &num, uint32_t &den) const
+@@ -1719,8 +1680,6 @@ void OBSBasic::GetConfigFPS(uint32_t &num, uint32_t &den) const
  
  	if (type == 1) { //"Integer"
  		GetFPSInteger(num, den);
@@ -2105,7 +2377,7 @@ index 049a8b8..52bb835 100644
  	}
  	/*
  	 * 	else if (false) //"Nanoseconds", currently not implemented
-@@ -1982,18 +1946,13 @@ void OBSBasic::UpdateTitleBar()
+@@ -1982,17 +1941,9 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -2113,21 +2385,20 @@ index 049a8b8..52bb835 100644
 +	name << "Floppa Studio " FLOPPA_STUDIO_VERSION;
  	if (previewProgramMode) {
 -		name << "Studio ";
-+		name << " (Studio Mode)";
- 	}
+-	}
 -
 -	name << App()->GetVersionString(false);
- 	if (safe_mode) {
- 		name << " (" << Str("TitleBar.SafeMode") << ")";
- 	}
+-	if (safe_mode) {
+-		name << " (" << Str("TitleBar.SafeMode") << ")";
+-	}
 -	if (App()->IsPortableMode()) {
 -		name << " - " << Str("TitleBar.PortableMode");
--	}
++		name << " (Studio Mode)";
+ 	}
  
  	name << " - " << Str("TitleBar.Profile") << ": " << profile;
- 	name << " - " << Str("TitleBar.Scenes") << ": " << sceneCollection;
 diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
-index 571de9f..6154c19 100644
+index 571de9f..5327ac6 100644
 --- a/frontend/widgets/OBSBasic.hpp
 +++ b/frontend/widgets/OBSBasic.hpp
 @@ -75,7 +75,6 @@ enum class ItemPasteType { Invalid, Reference, Duplicate, Both };
@@ -2163,7 +2434,15 @@ index 571de9f..6154c19 100644
  
  	QPointer<QWidgetAction> colorWidgetAction;
  	QPointer<ColorSelect> colorSelect;
-@@ -652,7 +647,6 @@ private slots:
+@@ -632,7 +627,6 @@ private slots:
+ 	void on_actionCheckForUpdates_triggered();
+ 	void on_actionRepair_triggered();
+ 	void on_actionShowWhatsNew_triggered();
+-	void on_actionRestartSafe_triggered();
+ 
+ 	void on_actionShowCrashLogs_triggered();
+ 	void on_actionUploadLastCrashLog_triggered();
+@@ -652,7 +646,6 @@ private slots:
  	void on_toggleListboxToolbars_toggled(bool visible);
  	void on_toggleStatusBar_toggled(bool visible);
  
@@ -2171,7 +2450,7 @@ index 571de9f..6154c19 100644
  	void on_stats_triggered();
  	void on_idianPlayground_triggered();
  
-@@ -695,7 +689,6 @@ private:
+@@ -695,7 +688,6 @@ private:
  	{
  		if (ui->profileMenu->isEnabled() || force) {
  			ui->profileMenu->setEnabled(false);
@@ -2179,7 +2458,7 @@ index 571de9f..6154c19 100644
  			App()->IncrementSleepInhibition();
  			UpdateProcessPriority();
  
-@@ -721,7 +714,6 @@ private:
+@@ -721,7 +713,6 @@ private:
  	{
  		if (!outputHandler->Active() && !ui->profileMenu->isEnabled()) {
  			ui->profileMenu->setEnabled(true);
@@ -2187,7 +2466,7 @@ index 571de9f..6154c19 100644
  			App()->DecrementSleepInhibition();
  			ClearProcessPriority();
  
-@@ -905,7 +897,7 @@ signals:
+@@ -905,7 +896,7 @@ signals:
  private:
  	OBSProfileCache profiles{};
  
@@ -2196,7 +2475,7 @@ index 571de9f..6154c19 100644
  	void SetupDuplicateProfile(const std::string &profileName);
  	void SetupRenameProfile(const std::string &profileName);
  
-@@ -1196,8 +1188,6 @@ private slots:
+@@ -1196,8 +1187,6 @@ private slots:
  	void ReorderSources(OBSScene scene);
  	void RefreshSources(OBSScene scene);
  
@@ -2205,7 +2484,7 @@ index 571de9f..6154c19 100644
  
  	void SetScaleFilter();
  
-@@ -1246,7 +1236,6 @@ private slots:
+@@ -1246,7 +1235,6 @@ private slots:
  public:
  	void ResetAudioDevice(const char *sourceId, const char *deviceId, const char *deviceDesc, int channel);
  
@@ -2214,10 +2493,39 @@ index 571de9f..6154c19 100644
  	QMenu *AddBlendingMethodMenu(QMenu *menu, obs_sceneitem_t *item);
  	QMenu *AddBlendingModeMenu(QMenu *menu, obs_sceneitem_t *item);
 diff --git a/frontend/widgets/OBSBasic_MainControls.cpp b/frontend/widgets/OBSBasic_MainControls.cpp
-index 97db563..b6a0a75 100644
+index 97db563..3076d7b 100644
 --- a/frontend/widgets/OBSBasic_MainControls.cpp
 +++ b/frontend/widgets/OBSBasic_MainControls.cpp
-@@ -417,19 +417,19 @@ void OBSBasic::logUploadFinished(const std::string &text, const std::string &err
+@@ -53,9 +53,7 @@
+ #include <sstream>
+ 
+ extern bool restart;
+-extern bool restart_safe;
+ extern volatile long insideEventLoop;
+-extern bool safe_mode;
+ 
+ struct QCef;
+ struct QCefCookieManager;
+@@ -389,18 +387,6 @@ void OBSBasic::on_actionRepair_triggered()
+ #endif
+ }
+ 
+-void OBSBasic::on_actionRestartSafe_triggered()
+-{
+-	QMessageBox::StandardButton button = OBSMessageBox::question(
+-		this, QTStr("Restart"), safe_mode ? QTStr("SafeMode.RestartNormal") : QTStr("SafeMode.Restart"));
+-
+-	if (button == QMessageBox::Yes) {
+-		restart = safe_mode;
+-		restart_safe = !safe_mode;
+-		close();
+-	}
+-}
+-
+ void OBSBasic::logUploadFinished(const std::string &text, const std::string &error, LogUploadType uploadType)
+ {
+ 	OBSApp *app = App();
+@@ -417,19 +403,19 @@ void OBSBasic::logUploadFinished(const std::string &text, const std::string &err
  
  void OBSBasic::on_actionHelpPortal_triggered()
  {
@@ -2240,7 +2548,7 @@ index 97db563..b6a0a75 100644
  	QDesktopServices::openUrl(url);
  }
  
-@@ -643,14 +643,6 @@ void OBSBasic::on_actionMainRedo_triggered()
+@@ -643,14 +629,6 @@ void OBSBasic::on_actionMainRedo_triggered()
  	undo_s.redo();
  }
  
@@ -2321,6 +2629,47 @@ index f960323..5fd4312 100644
  	} catch (const std::invalid_argument &error) {
  		blog(LOG_ERROR, "%s", error.what());
  	} catch (const std::logic_error &error) {
+diff --git a/frontend/widgets/OBSBasic_SceneCollections.cpp b/frontend/widgets/OBSBasic_SceneCollections.cpp
+index 8885dd7..2616388 100644
+--- a/frontend/widgets/OBSBasic_SceneCollections.cpp
++++ b/frontend/widgets/OBSBasic_SceneCollections.cpp
+@@ -30,7 +30,6 @@
+ #include <string>
+ #include <vector>
+ 
+-extern bool safe_mode;
+ extern bool opt_start_streaming;
+ extern bool opt_start_recording;
+ extern bool opt_start_virtualcam;
+@@ -1477,24 +1476,24 @@ retryScene:
+ 		opt_starting_scene.clear();
+ 	}
+ 
+-	if (opt_start_streaming && !safe_mode) {
++	if (opt_start_streaming) {
+ 		blog(LOG_INFO, "Starting stream due to command line parameter");
+ 		QMetaObject::invokeMethod(this, &OBSBasic::StartStreaming, Qt::QueuedConnection);
+ 		opt_start_streaming = false;
+ 	}
+ 
+-	if (opt_start_recording && !safe_mode) {
++	if (opt_start_recording) {
+ 		blog(LOG_INFO, "Starting recording due to command line parameter");
+ 		QMetaObject::invokeMethod(this, &OBSBasic::StartRecording, Qt::QueuedConnection);
+ 		opt_start_recording = false;
+ 	}
+ 
+-	if (opt_start_replaybuffer && !safe_mode) {
++	if (opt_start_replaybuffer) {
+ 		QMetaObject::invokeMethod(this, &OBSBasic::StartReplayBuffer, Qt::QueuedConnection);
+ 		opt_start_replaybuffer = false;
+ 	}
+ 
+-	if (opt_start_virtualcam && !safe_mode) {
++	if (opt_start_virtualcam) {
+ 		QMetaObject::invokeMethod(this, &OBSBasic::StartVirtualCam, Qt::QueuedConnection);
+ 		opt_start_virtualcam = false;
+ 	}
 diff --git a/frontend/widgets/OBSBasic_SceneItems.cpp b/frontend/widgets/OBSBasic_SceneItems.cpp
 index 14229d5..d5c07bc 100644
 --- a/frontend/widgets/OBSBasic_SceneItems.cpp
@@ -2513,6 +2862,27 @@ index d2a2c3a..a7af5c0 100644
  	}
  }
  
+diff --git a/frontend/widgets/OBSBasic_Transitions.cpp b/frontend/widgets/OBSBasic_Transitions.cpp
+index bd34efb..eb28894 100644
+--- a/frontend/widgets/OBSBasic_Transitions.cpp
++++ b/frontend/widgets/OBSBasic_Transitions.cpp
+@@ -31,7 +31,6 @@
+ #include <QWidgetAction>
+ 
+ extern bool disable_3p_plugins;
+-extern bool safe_mode;
+ 
+ static inline QString MakeQuickTransitionText(QuickTransition *qt)
+ {
+@@ -1477,7 +1476,7 @@ void OBSBasic::LoadTransitions(obs_data_array_t *transitionsData, obs_load_sourc
+ 			if (cb) {
+ 				cb(private_data, source);
+ 			}
+-		} else if (safe_mode || disable_3p_plugins) {
++		} else if (disable_3p_plugins) {
+ 			safeModeTransitions.push_back(std::move(item));
+ 		}
+ 	}
 diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
 index 75dac42..7a95fe1 100644
 --- a/frontend/widgets/OBSBasic_Updater.cpp
