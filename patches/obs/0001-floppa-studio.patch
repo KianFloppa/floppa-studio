@@ -52,10 +52,16 @@ index 3883a53..822a8e3 100644
 -set_target_properties_obs(obs-studio PROPERTIES FOLDER frontend OUTPUT_NAME "$<IF:$<PLATFORM_ID:Windows>,obs64,obs>")
 +set_target_properties_obs(obs-studio PROPERTIES FOLDER frontend OUTPUT_NAME "$<IF:$<PLATFORM_ID:Windows>,FloppaStudio,obs>")
 diff --git a/frontend/OBSApp.cpp b/frontend/OBSApp.cpp
-index 72f1bd1..237cbd8 100644
+index 72f1bd1..59b7a01 100644
 --- a/frontend/OBSApp.cpp
 +++ b/frontend/OBSApp.cpp
-@@ -24,7 +24,6 @@
+@@ -18,13 +18,11 @@
+ #include "OBSApp.hpp"
+ 
+ #include <components/Multiview.hpp>
+-#include <dialogs/LogUploadDialog.hpp>
+ #include <plugin-manager/PluginManager.hpp>
+ #include <utility/CrashHandler.hpp>
  #include <utility/OBSEventFilter.hpp>
  #include <utility/OBSProxyStyle.hpp>
  #if defined(_WIN32) || defined(ENABLE_SPARKLE_UPDATER)
@@ -63,7 +69,7 @@ index 72f1bd1..237cbd8 100644
  #endif
  #include <widgets/OBSBasic.hpp>
  
-@@ -64,10 +63,8 @@ string lastLogFile;
+@@ -64,10 +62,8 @@ string lastLogFile;
  string lastCrashLogFile;
  
  extern bool portable_mode;
@@ -74,7 +80,7 @@ index 72f1bd1..237cbd8 100644
  extern bool opt_disable_missing_files_check;
  extern string opt_starting_collection;
  extern string opt_starting_profile;
-@@ -82,11 +79,6 @@ constexpr double kDefaultSnapDistance = 5.0;
+@@ -82,11 +78,6 @@ constexpr double kDefaultSnapDistance = 5.0;
  
  namespace {
  
@@ -86,7 +92,7 @@ index 72f1bd1..237cbd8 100644
  enum class PluginFailureAction { Continue, OpenPluginManager };
  
  PluginFailureAction handlePluginFailure()
-@@ -116,56 +108,6 @@ PluginFailureAction handlePluginFailure()
+@@ -116,56 +107,6 @@ PluginFailureAction handlePluginFailure()
  	}
  }
  
@@ -143,7 +149,7 @@ index 72f1bd1..237cbd8 100644
  QAccessibleInterface *alignmentSelectorFactory(const QString &classname, QObject *object)
  {
  	if (classname == QLatin1String("AlignmentSelector")) {
-@@ -844,118 +786,6 @@ bool OBSApp::InitLocale()
+@@ -844,118 +785,6 @@ bool OBSApp::InitLocale()
  }
  
  #if defined(_WIN32) || defined(ENABLE_SPARKLE_UPDATER)
@@ -262,7 +268,7 @@ index 72f1bd1..237cbd8 100644
  OBSApp::OBSApp(int &argc, char **argv, profiler_name_store_t *store)
  	: QApplication(argc, argv),
  	  profilerNameStore(store),
-@@ -1146,7 +976,6 @@ void OBSApp::AppInit()
+@@ -1146,7 +975,6 @@ void OBSApp::AppInit()
  	config_set_default_string(userConfig, "Basic", "ProfileDir", Str("Untitled"));
  	config_set_default_string(userConfig, "Basic", "SceneCollection", Str("Untitled"));
  	config_set_default_string(userConfig, "Basic", "SceneCollectionFile", Str("Untitled"));
@@ -270,7 +276,7 @@ index 72f1bd1..237cbd8 100644
  
  	const std::string_view profileName{config_get_string(userConfig, "Basic", "Profile")};
  
-@@ -1188,25 +1017,18 @@ void OBSApp::AppInit()
+@@ -1188,25 +1016,18 @@ void OBSApp::AppInit()
  void OBSApp::checkForUncleanShutdown()
  {
  	bool hasUncleanShutdown = crashHandler_->hasUncleanShutdown();
@@ -300,7 +306,7 @@ index 72f1bd1..237cbd8 100644
  #elif defined(__APPLE__) && defined(__aarch64__)
  	const char *renderer = config_get_string(appConfig, "Video", "Renderer");
  
-@@ -1334,9 +1156,7 @@ bool OBSApp::OBSInit()
+@@ -1334,9 +1155,7 @@ bool OBSApp::OBSInit()
  	blog(LOG_INFO, "Qt Version: %s (runtime), %s (compiled)", qVersion(), QT_VERSION_STR);
  	blog(LOG_INFO, "Portable mode: %s", portable_mode ? "true" : "false");
  
@@ -311,7 +317,21 @@ index 72f1bd1..237cbd8 100644
  		blog(LOG_WARNING, "Third-party plugins disabled.");
  	}
  
-@@ -1403,11 +1223,6 @@ bool OBSApp::IsPortableMode()
+@@ -1357,13 +1176,6 @@ bool OBSApp::OBSInit()
+ 		[this](Qt::ApplicationState state) { ResetHotkeyState(state == Qt::ApplicationActive); });
+ 	ResetHotkeyState(applicationState() == Qt::ApplicationActive);
+ 
+-	connect(crashHandler_.get(), &OBS::CrashHandler::crashLogUploadFailed, this,
+-		[this](const QString &errorMessage) {
+-			emit this->logUploadFailed(OBS::LogFileType::CrashLog, errorMessage);
+-		});
+-
+-	connect(crashHandler_.get(), &OBS::CrashHandler::crashLogUploadFinished, this,
+-		[this](const QString &fileUrl) { emit this->logUploadFinished(OBS::LogFileType::CrashLog, fileUrl); });
+ 
+ 	return true;
+ }
+@@ -1403,11 +1215,6 @@ bool OBSApp::IsPortableMode()
  	return portable_mode;
  }
  
@@ -323,7 +343,33 @@ index 72f1bd1..237cbd8 100644
  bool OBSApp::IsMissingFilesCheckDisabled()
  {
  	return opt_disable_missing_files_check;
-@@ -2081,7 +1896,7 @@ void OBSApp::addLogLine(int logLevel, const QString &message)
+@@ -1458,25 +1265,6 @@ void OBSApp::openCrashLogDirectory() const
+ 	QDesktopServices::openUrl(crashLogDirectoryURL);
+ }
+ 
+-void OBSApp::uploadLastAppLog() const
+-{
+-	OBSBasic *basicWindow = static_cast<OBSBasic *>(GetMainWindow());
+-
+-	basicWindow->UploadLog("obs-studio/logs", GetLastLog(), OBS::LogFileType::LastAppLog);
+-}
+-
+-void OBSApp::uploadCurrentAppLog() const
+-{
+-	OBSBasic *basicWindow = static_cast<OBSBasic *>(GetMainWindow());
+-
+-	basicWindow->UploadLog("obs-studio/logs", GetCurrentLog(), OBS::LogFileType::CurrentAppLog);
+-}
+-
+-void OBSApp::uploadLastCrashLog()
+-{
+-	crashHandler_->uploadLastCrashLog();
+-}
+-
+ OBS::LogFileState OBSApp::getLogFileState(OBS::LogFileType type) const
+ {
+ 	switch (type) {
+@@ -2081,7 +1869,7 @@ void OBSApp::addLogLine(int logLevel, const QString &message)
  void OBSApp::loadAppModules()
  {
  	using PluginMode = OBS::PluginManager::Mode;
@@ -333,7 +379,7 @@ index 72f1bd1..237cbd8 100644
  
  	pluginManager_->loadAllPlugins(portable_mode);
 diff --git a/frontend/OBSApp.hpp b/frontend/OBSApp.hpp
-index 23e245d..737678d 100644
+index 23e245d..dbfe84d 100644
 --- a/frontend/OBSApp.hpp
 +++ b/frontend/OBSApp.hpp
 @@ -55,14 +55,6 @@ enum class LogFileState { NoState, New, Uploaded };
@@ -367,7 +413,15 @@ index 23e245d..737678d 100644
  
  	inline lookup_t *GetTextLookup() const { return textLookup; }
  
-@@ -194,7 +184,6 @@ public:
+@@ -186,15 +176,11 @@ public:
+ 	const char *GetCurrentLog() const;
+ 
+ 	void openCrashLogDirectory() const;
+-	void uploadLastAppLog() const;
+-	void uploadCurrentAppLog() const;
+-	void uploadLastCrashLog();
+ 
+ 	OBS::LogFileState getLogFileState(OBS::LogFileType type) const;
  
  	std::string GetVersionString(bool platform = true) const;
  	bool IsPortableMode();
@@ -375,6 +429,15 @@ index 23e245d..737678d 100644
  	bool IsMissingFilesCheckDisabled();
  
  	const char *InputAudioSource() const;
+@@ -255,8 +241,6 @@ signals:
+ 	void logLineAdded(int logLevel, const QString &message);
+ 	void StyleChanged();
+ 
+-	void logUploadFinished(OBS::LogFileType, const QString &fileUrl);
+-	void logUploadFailed(OBS::LogFileType, const QString &errorMessage);
+ };
+ 
+ int GetAppConfigPath(char *path, size_t size, const char *name);
 diff --git a/frontend/OBSStudioAPI.cpp b/frontend/OBSStudioAPI.cpp
 index 5f5a1e7..da3b476 100644
 --- a/frontend/OBSStudioAPI.cpp
@@ -515,10 +578,19 @@ index e9777cf..2bbe3ec 100644
  set_property(TARGET obs-studio APPEND PROPERTY AUTORCC_OPTIONS --format-version 1)
  
 diff --git a/frontend/cmake/ui-dialogs.cmake b/frontend/cmake/ui-dialogs.cmake
-index ec1c96c..eb3db09 100644
+index ec1c96c..1cd6436 100644
 --- a/frontend/cmake/ui-dialogs.cmake
 +++ b/frontend/cmake/ui-dialogs.cmake
-@@ -41,6 +41,4 @@ target_sources(
+@@ -13,8 +13,6 @@ target_link_libraries(obs-studio PRIVATE OBS::properties-view)
+ target_sources(
+   obs-studio
+   PRIVATE
+-    dialogs/LogUploadDialog.cpp
+-    dialogs/LogUploadDialog.hpp
+     dialogs/NameDialog.cpp
+     dialogs/NameDialog.hpp
+     dialogs/OAuthLogin.cpp
+@@ -41,6 +39,4 @@ target_sources(
      dialogs/OBSMissingFiles.hpp
      dialogs/OBSRemux.cpp
      dialogs/OBSRemux.hpp
@@ -526,10 +598,10 @@ index ec1c96c..eb3db09 100644
 -    dialogs/OBSWhatsNew.hpp
  )
 diff --git a/frontend/cmake/ui-qt.cmake b/frontend/cmake/ui-qt.cmake
-index f730b86..c464165 100644
+index f730b86..52a310b 100644
 --- a/frontend/cmake/ui-qt.cmake
 +++ b/frontend/cmake/ui-qt.cmake
-@@ -26,12 +26,6 @@ set_property(TARGET obs-studio APPEND PROPERTY AUTOUIC_SEARCH_PATHS forms forms/
+@@ -26,14 +26,7 @@ set_property(TARGET obs-studio APPEND PROPERTY AUTOUIC_SEARCH_PATHS forms forms/
  target_sources(
    obs-studio
    PRIVATE
@@ -540,8 +612,10 @@ index f730b86..c464165 100644
 -    forms/AutoConfigTestPage.ui
 -    forms/AutoConfigVideoPage.ui
      forms/ColorSelect.ui
-     forms/LogUploadDialog.ui
+-    forms/LogUploadDialog.ui
      forms/OBSAbout.ui
+     forms/OBSAdvAudio.ui
+     forms/OBSBasic.ui
 diff --git a/frontend/cmake/ui-wizards.cmake b/frontend/cmake/ui-wizards.cmake
 deleted file mode 100644
 index 2dfc3f6..0000000
@@ -800,6 +874,298 @@ index 3046ec3..89162f2 100644
  PluginManager.Section.Discover="Browse"
  PluginManager.Section.Manage="Installed"
  PluginManager.Section.Updates="Updates"
+diff --git a/frontend/dialogs/LogUploadDialog.cpp b/frontend/dialogs/LogUploadDialog.cpp
+deleted file mode 100644
+index fc21de3..0000000
+--- a/frontend/dialogs/LogUploadDialog.cpp
++++ /dev/null
+@@ -1,150 +0,0 @@
+-/******************************************************************************
+-    Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
+-
+-    This program is free software: you can redistribute it and/or modify
+-    it under the terms of the GNU General Public License as published by
+-    the Free Software Foundation, either version 2 of the License, or
+-    (at your option) any later version.
+-
+-    This program is distributed in the hope that it will be useful,
+-    but WITHOUT ANY WARRANTY; without even the implied warranty of
+-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-    GNU General Public License for more details.
+-
+-    You should have received a copy of the GNU General Public License
+-    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+-******************************************************************************/
+-
+-#include "LogUploadDialog.hpp"
+-
+-#include <OBSApp.hpp>
+-
+-#include <QClipboard>
+-#include <QDesktopServices>
+-#include <QTimer>
+-#include <QUrlQuery>
+-
+-#include "moc_LogUploadDialog.cpp"
+-
+-struct DialogPage {
+-	static constexpr int Start = 0;
+-	static constexpr int Success = 1;
+-	static constexpr int Error = 2;
+-};
+-
+-namespace OBS {
+-LogUploadDialog::LogUploadDialog(QWidget *parent, LogFileType uploadType)
+-	: QDialog(parent),
+-	  ui(new Ui::LogUploadDialog),
+-	  uploadType_(uploadType)
+-{
+-	uploadStatusTimer_ = std::make_unique<QTimer>(this);
+-
+-	setWindowFlags(windowFlags() & ~Qt::WindowContextHelpButtonHint);
+-	ui->setupUi(this);
+-
+-	ui->stackedWidget->setCurrentIndex(DialogPage::Start);
+-
+-	ui->privacyNotice->setText(QTStr("LogUploadDialog.Labels.PrivacyNotice"));
+-
+-	if (uploadType_ == LogFileType::CrashLog) {
+-		ui->analyzeURL->hide();
+-		ui->description->setText(Str("LogUploadDialog.Labels.Description.CrashLog"));
+-	}
+-
+-	connect(ui->confirmUploadButton, &QPushButton::clicked, this, &LogUploadDialog::startLogUpload);
+-	connect(ui->retryButton, &QPushButton::clicked, this, &LogUploadDialog::startLogUpload);
+-	connect(ui->copyURL, &QPushButton::clicked, this, &LogUploadDialog::copyToClipBoard);
+-	connect(ui->analyzeURL, &QPushButton::clicked, this, &LogUploadDialog::openAnalyzeURL);
+-	connect(ui->closeButton, &QPushButton::clicked, this, &QDialog::reject);
+-	connect(ui->retryCloseButton, &QPushButton::clicked, this, &QDialog::reject);
+-
+-	OBSApp *app = App();
+-	connect(app, &OBSApp::logUploadFinished, this, &LogUploadDialog::handleUploadSuccess);
+-	connect(app, &OBSApp::logUploadFailed, this, &LogUploadDialog::handleUploadFailure);
+-
+-	installEventFilter(CreateShortcutFilter());
+-
+-	LogFileState uploadState = app->getLogFileState(uploadType);
+-	switch (uploadState) {
+-	case LogFileState::Uploaded:
+-		startLogUpload();
+-		break;
+-	default:
+-		break;
+-	}
+-}
+-
+-void LogUploadDialog::startLogUpload()
+-{
+-	if (uploadType_ == LogFileType::NoType) {
+-		return;
+-	}
+-
+-	ui->confirmUploadButton->setEnabled(false);
+-
+-	connect(uploadStatusTimer_.get(), &QTimer::timeout, this, [this]() {
+-		ui->uploadProgress->setText(Str("LogUploadDialog.Labels.Progress"));
+-		setCursor(Qt::WaitCursor);
+-	});
+-
+-	uploadStatusTimer_->setSingleShot(true);
+-	uploadStatusTimer_->start(1000);
+-
+-	OBSApp *app = App();
+-
+-	switch (uploadType_) {
+-	case LogFileType::CrashLog:
+-		app->uploadLastCrashLog();
+-		break;
+-	case LogFileType::CurrentAppLog:
+-		app->uploadCurrentAppLog();
+-		break;
+-	case LogFileType::LastAppLog:
+-		app->uploadLastAppLog();
+-		break;
+-	default:
+-		break;
+-	}
+-}
+-
+-void LogUploadDialog::handleUploadSuccess(LogFileType, const QString &fileURL)
+-{
+-	uploadStatusTimer_->stop();
+-	unsetCursor();
+-	ui->confirmUploadButton->setEnabled(true);
+-	ui->uploadProgress->setText("");
+-
+-	ui->urlEdit->setText(fileURL);
+-	ui->stackedWidget->setCurrentIndex(DialogPage::Success);
+-}
+-
+-void LogUploadDialog::handleUploadFailure(LogFileType, const QString &errorMessage)
+-{
+-	uploadStatusTimer_->stop();
+-	unsetCursor();
+-	ui->confirmUploadButton->setEnabled(true);
+-	ui->uploadProgress->setText("");
+-
+-	QString errorDescription = QTStr("LogUploadDialog.Errors.Template").arg(errorMessage);
+-	ui->uploadErrorMessage->setText(errorDescription);
+-	ui->stackedWidget->setCurrentIndex(DialogPage::Error);
+-}
+-
+-void LogUploadDialog::copyToClipBoard() const
+-{
+-	QClipboard *clipboard = QApplication::clipboard();
+-	clipboard->setText(ui->urlEdit->text());
+-}
+-
+-void LogUploadDialog::openAnalyzeURL() const
+-{
+-	QUrlQuery queryParameters;
+-	queryParameters.addQueryItem("log_url", QUrl::toPercentEncoding(ui->urlEdit->text()));
+-	QUrl analyzerUrl = QUrl("https://obsproject.com/tools/analyzer", QUrl::TolerantMode);
+-
+-	analyzerUrl.setQuery(queryParameters);
+-
+-	QDesktopServices::openUrl(analyzerUrl);
+-}
+-} // namespace OBS
+diff --git a/frontend/dialogs/LogUploadDialog.hpp b/frontend/dialogs/LogUploadDialog.hpp
+deleted file mode 100644
+index 678e54e..0000000
+--- a/frontend/dialogs/LogUploadDialog.hpp
++++ /dev/null
+@@ -1,52 +0,0 @@
+-/******************************************************************************
+-    Copyright (C) 2023 by Lain Bailey <lain@obsproject.com>
+-
+-    This program is free software: you can redistribute it and/or modify
+-    it under the terms of the GNU General Public License as published by
+-    the Free Software Foundation, either version 2 of the License, or
+-    (at your option) any later version.
+-
+-    This program is distributed in the hope that it will be useful,
+-    but WITHOUT ANY WARRANTY; without even the implied warranty of
+-    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-    GNU General Public License for more details.
+-
+-    You should have received a copy of the GNU General Public License
+-    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+-******************************************************************************/
+-
+-#pragma once
+-
+-#include "ui_LogUploadDialog.h"
+-
+-#include <QDialog>
+-
+-#include <filesystem>
+-
+-class QTimer;
+-
+-namespace OBS {
+-
+-enum class LogFileType;
+-
+-class LogUploadDialog : public QDialog {
+-	Q_OBJECT
+-
+-private:
+-	std::unique_ptr<Ui::LogUploadDialog> ui;
+-	std::unique_ptr<QTimer> uploadStatusTimer_;
+-
+-	LogFileType uploadType_;
+-
+-public:
+-	LogUploadDialog(QWidget *parent, LogFileType uploadType);
+-
+-private slots:
+-	void startLogUpload();
+-	void handleUploadSuccess(LogFileType uploadType, const QString &fileURL);
+-	void handleUploadFailure(LogFileType uploadType, const QString &errorMessage);
+-
+-	void copyToClipBoard() const;
+-	void openAnalyzeURL() const;
+-};
+-} // namespace OBS
+diff --git a/frontend/dialogs/OBSAbout.cpp b/frontend/dialogs/OBSAbout.cpp
+index 9660008..33e550f 100644
+--- a/frontend/dialogs/OBSAbout.cpp
++++ b/frontend/dialogs/OBSAbout.cpp
+@@ -64,64 +64,20 @@ OBSAbout::OBSAbout(QWidget *parent) : QDialog(parent), ui(new Ui::OBSAbout)
+ 
+ 	QPointer<OBSAbout> about(this);
+ 
+-	OBSBasic *main = OBSBasic::Get();
+-	if (main->patronJson.empty() && !main->patronJsonThread) {
+-		RemoteTextThread *thread =
+-			new RemoteTextThread("https://obsproject.com/patreon/about-box.json", "application/json");
+-		QObject::connect(thread, &RemoteTextThread::Result, main, &OBSBasic::UpdatePatronJson);
+-		QObject::connect(thread, &RemoteTextThread::Result, this, &OBSAbout::ShowAbout);
+-		main->patronJsonThread.reset(thread);
+-		thread->start();
+-	} else {
+-		ShowAbout();
+-	}
++	/* Floppa Studio: no download of OBS's Patreon list (nothing is fetched from obsproject.com) */
++	ShowAbout();
+ }
+ 
+ void OBSAbout::ShowAbout()
+ {
+-	OBSBasic *main = OBSBasic::Get();
+-
+-	if (main->patronJson.empty()) {
+-		return;
+-	}
+-
+-	std::string error;
+-	Json json = Json::parse(main->patronJson, error);
+-	const Json::array &patrons = json.array_items();
+ 	QString text;
+-
+-	text += "<h1>Top Patreon contributors:</h1>";
+-	text += "<p style=\"font-size:16px;\">";
+-	bool first = true;
+-	bool top = true;
+-
+-	for (const Json &patron : patrons) {
+-		std::string name = patron["name"].string_value();
+-		std::string link = patron["link"].string_value();
+-		int amount = patron["amount"].int_value();
+-
+-		if (top && amount < 5000) {
+-			text += "</p>";
+-			top = false;
+-		} else if (!first) {
+-			text += "<br/>";
+-		}
+-
+-		if (!link.empty()) {
+-			text += "<a href=\"";
+-			text += QT_UTF8(link.c_str()).toHtmlEscaped();
+-			text += "\">";
+-		}
+-		text += QT_UTF8(name.c_str()).toHtmlEscaped();
+-		if (!link.empty()) {
+-			text += "</a>";
+-		}
+-
+-		if (first) {
+-			first = false;
+-		}
+-	}
+-
++	text += "<h1>Floppa Studio</h1>";
++	text += "<p style=\"font-size:16px;\">Built from OBS Studio and Aitum Stream Suite (both GPL-2.0). "
++		"Floppa Studio is not made by or connected with the OBS Project or Aitum.</p>";
++	text += "<p style=\"font-size:16px;\"><a href=\"https://floppastudio.pages.dev\">floppastudio.pages.dev</a> | "
++		"<a href=\"https://github.com/KianFloppa/floppa-studio\">Source code</a></p>";
++	text += "<p style=\"font-size:16px;\">OBS Studio is made possible by its contributors and supporters: "
++		"<a href=\"https://obsproject.com/contribute\">obsproject.com/contribute</a></p>";
+ 	ui->textBrowser->setHtml(text);
+ }
+ 
 diff --git a/frontend/dialogs/OBSUpdate.cpp b/frontend/dialogs/OBSUpdate.cpp
 deleted file mode 100644
 index e25c425..0000000
@@ -1973,11 +2339,340 @@ index fc671c9..0000000
 - <resources/>
 - <connections/>
 -</ui>
+diff --git a/frontend/forms/LogUploadDialog.ui b/frontend/forms/LogUploadDialog.ui
+deleted file mode 100644
+index 38bfd3a..0000000
+--- a/frontend/forms/LogUploadDialog.ui
++++ /dev/null
+@@ -1,306 +0,0 @@
+-<?xml version="1.0" encoding="UTF-8"?>
+-<ui version="4.0">
+- <class>LogUploadDialog</class>
+- <widget class="QDialog" name="LogUploadDialog">
+-  <property name="geometry">
+-   <rect>
+-    <x>0</x>
+-    <y>0</y>
+-    <width>600</width>
+-    <height>140</height>
+-   </rect>
+-  </property>
+-  <property name="windowTitle">
+-   <string>LogUploadDialog.Title</string>
+-  </property>
+-  <layout class="QVBoxLayout" name="verticalLayout_LogUploadDialog">
+-   <property name="sizeConstraint">
+-    <enum>QLayout::SizeConstraint::SetFixedSize</enum>
+-   </property>
+-   <item>
+-    <widget class="QStackedWidget" name="stackedWidget">
+-     <property name="currentIndex">
+-      <number>0</number>
+-     </property>
+-     <widget class="QWidget" name="confirmUploadPage">
+-      <layout class="QVBoxLayout" name="verticalLayout_confirmUploadPage">
+-       <property name="leftMargin">
+-        <number>0</number>
+-       </property>
+-       <property name="topMargin">
+-        <number>0</number>
+-       </property>
+-       <property name="rightMargin">
+-        <number>0</number>
+-       </property>
+-       <property name="bottomMargin">
+-        <number>0</number>
+-       </property>
+-       <item>
+-        <layout class="QHBoxLayout" name="horizontalLayout_privacyNotice">
+-         <item>
+-          <widget class="QLabel" name="privacyNotice">
+-           <property name="sizePolicy">
+-            <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+-             <horstretch>0</horstretch>
+-             <verstretch>0</verstretch>
+-            </sizepolicy>
+-           </property>
+-           <property name="text">
+-            <string>LogUploadDialog.Labels.PrivacyNotice</string>
+-           </property>
+-           <property name="alignment">
+-            <set>Qt::AlignmentFlag::AlignLeading|Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
+-           </property>
+-           <property name="wordWrap">
+-            <bool>false</bool>
+-           </property>
+-           <property name="openExternalLinks">
+-            <bool>true</bool>
+-           </property>
+-           <property name="textInteractionFlags">
+-            <set>Qt::TextInteractionFlag::TextBrowserInteraction</set>
+-           </property>
+-          </widget>
+-         </item>
+-        </layout>
+-       </item>
+-       <item>
+-        <layout class="QHBoxLayout" name="horizontalLayout_uploadProgress">
+-         <property name="leftMargin">
+-          <number>0</number>
+-         </property>
+-         <item>
+-          <widget class="QLabel" name="uploadProgress">
+-           <property name="enabled">
+-            <bool>true</bool>
+-           </property>
+-           <property name="sizePolicy">
+-            <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+-             <horstretch>0</horstretch>
+-             <verstretch>0</verstretch>
+-            </sizepolicy>
+-           </property>
+-           <property name="text">
+-            <string/>
+-           </property>
+-          </widget>
+-         </item>
+-        </layout>
+-       </item>
+-       <item>
+-        <layout class="QHBoxLayout" name="horizontalLayout_2">
+-         <property name="bottomMargin">
+-          <number>0</number>
+-         </property>
+-         <item>
+-          <spacer name="horizontalSpacer">
+-           <property name="orientation">
+-            <enum>Qt::Orientation::Horizontal</enum>
+-           </property>
+-           <property name="sizeHint" stdset="0">
+-            <size>
+-             <width>40</width>
+-             <height>20</height>
+-            </size>
+-           </property>
+-          </spacer>
+-         </item>
+-         <item>
+-          <widget class="QPushButton" name="confirmUploadButton">
+-           <property name="text">
+-            <string>LogUploadDialog.Buttons.ConfirmUpload</string>
+-           </property>
+-          </widget>
+-         </item>
+-         <item>
+-          <widget class="QPushButton" name="closeButton">
+-           <property name="text">
+-            <string>Cancel</string>
+-           </property>
+-          </widget>
+-         </item>
+-        </layout>
+-       </item>
+-      </layout>
+-     </widget>
+-     <widget class="QWidget" name="uploadSucceededPage">
+-      <layout class="QVBoxLayout" name="verticalLayout_uploadSucceededPage">
+-       <property name="leftMargin">
+-        <number>0</number>
+-       </property>
+-       <property name="topMargin">
+-        <number>0</number>
+-       </property>
+-       <property name="rightMargin">
+-        <number>0</number>
+-       </property>
+-       <property name="bottomMargin">
+-        <number>0</number>
+-       </property>
+-       <item>
+-        <layout class="QHBoxLayout" name="horizontalLayout_4">
+-         <property name="bottomMargin">
+-          <number>0</number>
+-         </property>
+-         <item>
+-          <widget class="QLabel" name="description">
+-           <property name="sizePolicy">
+-            <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+-             <horstretch>0</horstretch>
+-             <verstretch>0</verstretch>
+-            </sizepolicy>
+-           </property>
+-           <property name="text">
+-            <string>LogUploadDialog.Labels.Description.AppLog</string>
+-           </property>
+-           <property name="alignment">
+-            <set>Qt::AlignmentFlag::AlignLeading|Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
+-           </property>
+-           <property name="wordWrap">
+-            <bool>false</bool>
+-           </property>
+-          </widget>
+-         </item>
+-        </layout>
+-       </item>
+-       <item>
+-        <layout class="QHBoxLayout" name="horizontalLayout">
+-         <item>
+-          <widget class="QLineEdit" name="urlEdit">
+-           <property name="text">
+-            <string notr="true"/>
+-           </property>
+-           <property name="readOnly">
+-            <bool>true</bool>
+-           </property>
+-          </widget>
+-         </item>
+-         <item>
+-          <widget class="QPushButton" name="copyURL">
+-           <property name="text">
+-            <string>LogUploadDialog.Buttons.CopyURL</string>
+-           </property>
+-          </widget>
+-         </item>
+-         <item>
+-          <widget class="QPushButton" name="analyzeURL">
+-           <property name="text">
+-            <string>LogUploadDialog.Buttons.AnalyzeURL</string>
+-           </property>
+-          </widget>
+-         </item>
+-        </layout>
+-       </item>
+-       <item>
+-        <widget class="QDialogButtonBox" name="buttonBox">
+-         <property name="standardButtons">
+-          <set>QDialogButtonBox::StandardButton::Close</set>
+-         </property>
+-        </widget>
+-       </item>
+-      </layout>
+-     </widget>
+-     <widget class="QWidget" name="uploadFailedPage">
+-      <layout class="QVBoxLayout" name="verticalLayout_uploadFailedPage">
+-       <property name="leftMargin">
+-        <number>0</number>
+-       </property>
+-       <property name="topMargin">
+-        <number>0</number>
+-       </property>
+-       <property name="rightMargin">
+-        <number>0</number>
+-       </property>
+-       <property name="bottomMargin">
+-        <number>0</number>
+-       </property>
+-       <item>
+-        <widget class="QLabel" name="uploadErrorMessage">
+-         <property name="sizePolicy">
+-          <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+-           <horstretch>0</horstretch>
+-           <verstretch>0</verstretch>
+-          </sizepolicy>
+-         </property>
+-         <property name="text">
+-          <string>LogUploadDialog.Labels.UploadFailMessage</string>
+-         </property>
+-         <property name="alignment">
+-          <set>Qt::AlignmentFlag::AlignLeading|Qt::AlignmentFlag::AlignLeft|Qt::AlignmentFlag::AlignTop</set>
+-         </property>
+-        </widget>
+-       </item>
+-       <item>
+-        <layout class="QHBoxLayout" name="horizontalLayout_5">
+-         <item>
+-          <spacer name="horizontalSpacer_2">
+-           <property name="orientation">
+-            <enum>Qt::Orientation::Horizontal</enum>
+-           </property>
+-           <property name="sizeHint" stdset="0">
+-            <size>
+-             <width>10</width>
+-             <height>2</height>
+-            </size>
+-           </property>
+-          </spacer>
+-         </item>
+-         <item>
+-          <widget class="QPushButton" name="retryButton">
+-           <property name="text">
+-            <string>LogUploadDialog.Buttons.RetryButton</string>
+-           </property>
+-          </widget>
+-         </item>
+-         <item>
+-          <widget class="QPushButton" name="retryCloseButton">
+-           <property name="text">
+-            <string>Cancel</string>
+-           </property>
+-          </widget>
+-         </item>
+-        </layout>
+-       </item>
+-      </layout>
+-     </widget>
+-    </widget>
+-   </item>
+-  </layout>
+- </widget>
+- <resources/>
+- <connections>
+-  <connection>
+-   <sender>buttonBox</sender>
+-   <signal>accepted()</signal>
+-   <receiver>LogUploadDialog</receiver>
+-   <slot>accept()</slot>
+-   <hints>
+-    <hint type="sourcelabel">
+-     <x>248</x>
+-     <y>254</y>
+-    </hint>
+-    <hint type="destinationlabel">
+-     <x>157</x>
+-     <y>274</y>
+-    </hint>
+-   </hints>
+-  </connection>
+-  <connection>
+-   <sender>buttonBox</sender>
+-   <signal>rejected()</signal>
+-   <receiver>LogUploadDialog</receiver>
+-   <slot>reject()</slot>
+-   <hints>
+-    <hint type="sourcelabel">
+-     <x>316</x>
+-     <y>260</y>
+-    </hint>
+-    <hint type="destinationlabel">
+-     <x>286</x>
+-     <y>274</y>
+-    </hint>
+-   </hints>
+-  </connection>
+- </connections>
+-</ui>
 diff --git a/frontend/forms/OBSBasic.ui b/frontend/forms/OBSBasic.ui
-index 39fb380..e2179b3 100644
+index 39fb380..3246cb0 100644
 --- a/frontend/forms/OBSBasic.ui
 +++ b/frontend/forms/OBSBasic.ui
-@@ -757,12 +757,9 @@
+@@ -739,8 +739,6 @@
+       <string>Basic.MainMenu.Help.Logs</string>
+      </property>
+      <addaction name="actionShowLogs"/>
+-     <addaction name="actionUploadCurrentLog"/>
+-     <addaction name="actionUploadLastLog"/>
+      <addaction name="actionViewCurrentLog"/>
+     </widget>
+     <widget class="QMenu" name="menuCrashLogs">
+@@ -748,7 +746,6 @@
+       <string>Basic.MainMenu.Help.CrashLogs</string>
+      </property>
+      <addaction name="actionShowCrashLogs"/>
+-     <addaction name="actionUploadLastCrashLog"/>
+     </widget>
+     <addaction name="actionHelpPortal"/>
+     <addaction name="actionWebsite"/>
+@@ -757,12 +754,9 @@
      <addaction name="menuLogFiles"/>
      <addaction name="menuCrashLogs"/>
      <addaction name="separator"/>
@@ -1990,7 +2685,7 @@ index 39fb380..e2179b3 100644
      <addaction name="actionReleaseNotes"/>
      <addaction name="actionShowAbout"/>
      <addaction name="separator"/>
-@@ -946,7 +943,6 @@
+@@ -946,7 +940,6 @@
      <property name="title">
       <string>Basic.MainMenu.Tools</string>
      </property>
@@ -1998,7 +2693,24 @@ index 39fb380..e2179b3 100644
      <addaction name="idianPlayground"/>
      <addaction name="actionOpenPluginManager"/>
      <addaction name="separator"/>
-@@ -1847,16 +1843,6 @@
+@@ -1680,16 +1673,6 @@
+     <string>Basic.MainMenu.Help.Logs.ShowLogs</string>
+    </property>
+   </action>
+-  <action name="actionUploadLastLog">
+-   <property name="text">
+-    <string>Basic.MainMenu.Help.Logs.UploadLastLog</string>
+-   </property>
+-  </action>
+-  <action name="actionUploadCurrentLog">
+-   <property name="text">
+-    <string>Basic.MainMenu.Help.Logs.UploadCurrentLog</string>
+-   </property>
+-  </action>
+   <action name="actionViewCurrentLog">
+    <property name="text">
+     <string>Basic.MainMenu.Help.Logs.ViewCurrentLog</string>
+@@ -1847,16 +1830,6 @@
      <string>MacPermissions.MenuAction</string>
     </property>
    </action>
@@ -2015,7 +2727,7 @@ index 39fb380..e2179b3 100644
    <action name="actionReleaseNotes">
     <property name="text">
      <string>Basic.MainMenu.Help.ReleaseNotes</string>
-@@ -2032,16 +2018,6 @@
+@@ -2032,16 +2005,6 @@
      <string>Idian Playground</string>
     </property>
    </action>
@@ -2032,7 +2744,17 @@ index 39fb380..e2179b3 100644
    <action name="actionOpenPluginManager">
     <property name="text">
      <string>Basic.OpenPluginManager</string>
-@@ -2099,11 +2075,6 @@
+@@ -2089,21 +2052,11 @@
+     <string>Basic.MainMenu.Help.CrashLogs.ShowLogs</string>
+    </property>
+   </action>
+-  <action name="actionUploadLastCrashLog">
+-   <property name="text">
+-    <string>Basic.MainMenu.Help.CrashLogs.UploadLastLog</string>
+-   </property>
+-  </action>
+   <action name="actionDiscord">
+    <property name="text">
      <string>Basic.MainMenu.Help.Discord</string>
     </property>
    </action>
@@ -7031,6 +7753,233 @@ index a0b3b0b..0000000
 -	{
 -	}
 -};
+diff --git a/frontend/utility/CrashHandler.cpp b/frontend/utility/CrashHandler.cpp
+index 15b780f..b67df8d 100644
+--- a/frontend/utility/CrashHandler.cpp
++++ b/frontend/utility/CrashHandler.cpp
+@@ -35,7 +35,6 @@ namespace {
+ 
+ constexpr std::string_view crashSentinelPath = "obs-studio/.sentinel";
+ constexpr std::string_view crashSentinelPrefix = "run_";
+-constexpr std::string_view crashUploadURL = "https://obsproject.com/logs/upload";
+ 
+ #ifndef NDEBUG
+ constexpr bool isSentinelEnabled = false;
+@@ -43,62 +42,12 @@ constexpr bool isSentinelEnabled = false;
+ constexpr bool isSentinelEnabled = true;
+ #endif
+ 
+-std::string getCrashLogFileContent(std::filesystem::path crashLogFile)
+-{
+-	std::string crashLogFileContent;
+-
+-	if (!std::filesystem::exists(crashLogFile)) {
+-		return crashLogFileContent;
+-	}
+-
+-	std::fstream filestream;
+-	std::streampos crashLogFileSize = 0;
+-	filestream.open(crashLogFile, std::ios::in | std::ios::binary);
+-
+-	if (filestream.is_open()) {
+-		crashLogFileSize = filestream.tellg();
+-		filestream.seekg(0, std::ios::end);
+-		crashLogFileSize = filestream.tellg() - crashLogFileSize;
+-		filestream.seekg(0);
+-
+-		crashLogFileContent.resize(crashLogFileSize);
+-		crashLogFileContent.assign((std::istreambuf_iterator<char>(filestream)),
+-					   (std::istreambuf_iterator<char>()));
+-	}
+-
+-	return crashLogFileContent;
+-}
+-
+-std::pair<OBS::TimePoint, std::string> buildCrashLogUploadContent(OBS::PlatformType platformType,
+-								  std::string crashLogFileContent)
+-{
+-	OBS::TimePoint uploadTimePoint = OBS::Clock::now();
+-	std::time_t uploadTimePoint_c = OBS::Clock::to_time_t(uploadTimePoint);
+-	std::tm uploadTimeLocal = *std::localtime(&uploadTimePoint_c);
+-
+-	std::stringstream uploadLogMessage;
+-
+-	switch (platformType) {
+-	case OBS::PlatformType::Windows:
+-		uploadLogMessage << "OBS " << App()->GetVersionString(false) << " crash file uploaded at "
+-				 << std::put_time(&uploadTimeLocal, "%Y-%m-%d, %X") << "\n\n"
+-				 << crashLogFileContent;
+-		break;
+-	case OBS::PlatformType::macOS:
+-		uploadLogMessage << crashLogFileContent;
+-	default:
+-		break;
+-	}
+-
+-	return std::pair<OBS::TimePoint, std::string>(uploadTimePoint, uploadLogMessage.str());
+-}
+ } // namespace
+ 
+ namespace OBS {
+ 
+ static_assert(!crashSentinelPath.empty(), "Crash sentinel path name cannot be empty");
+ static_assert(!crashSentinelPrefix.empty(), "Crash sentinel filename prefix cannot be empty");
+-static_assert(!crashUploadURL.empty(), "Crash sentinel upload URL cannot be empty");
+ 
+ CrashHandler::CrashHandler(QUuid appLaunchUUID) : appLaunchUUID_(appLaunchUUID)
+ {
+@@ -119,14 +68,12 @@ CrashHandler::~CrashHandler()
+ 
+ CrashHandler::CrashHandler(CrashHandler &&other) noexcept
+ {
+-	crashLogUploadThread_ = std::exchange(other.crashLogUploadThread_, nullptr);
+ 	isActiveCrashHandler_ = true;
+ 	other.isActiveCrashHandler_ = false;
+ }
+ 
+ CrashHandler &CrashHandler::operator=(CrashHandler &&other) noexcept
+ {
+-	std::swap(crashLogUploadThread_, other.crashLogUploadThread_);
+ 	isActiveCrashHandler_ = true;
+ 	other.isActiveCrashHandler_ = false;
+ 	return *this;
+@@ -172,17 +119,6 @@ CrashLogUpdateResult CrashHandler::updateLocalCrashLogState()
+ 	}
+ }
+ 
+-void CrashHandler::uploadLastCrashLog()
+-{
+-	bool newCrashDetected = hasNewCrashLog();
+-
+-	if (newCrashDetected) {
+-		uploadCrashLogToServer();
+-	} else {
+-		handleExistingCrashLogUpload();
+-	}
+-}
+-
+ void CrashHandler::checkCrashState()
+ {
+ 	bool currentSentinelFound = false;
+@@ -281,76 +217,6 @@ void CrashHandler::saveCrashLogToConfig()
+ 	config_save_safe(appConfig, "tmp", nullptr);
+ }
+ 
+-void CrashHandler::uploadCrashLogToServer()
+-{
+-	std::string crashLogFileContent = getCrashLogFileContent(lastCrashLogFile_);
+-
+-	if (crashLogFileContent.empty()) {
+-		blog(LOG_WARNING, "Most recent crash log file was empty or unavailable for reading");
+-		return;
+-	}
+-
+-	emit crashLogUploadStarted();
+-
+-	PlatformType platformType = getPlatformType();
+-
+-	auto crashLogUploadContent = buildCrashLogUploadContent(platformType, crashLogFileContent);
+-
+-	if (crashLogUploadThread_) {
+-		crashLogUploadThread_->wait();
+-	}
+-
+-	auto uploadThread =
+-		std::make_unique<RemoteTextThread>(crashUploadURL.data(), "text/plain", crashLogUploadContent.second);
+-
+-	std::swap(crashLogUploadThread_, uploadThread);
+-
+-	connect(crashLogUploadThread_.get(), &RemoteTextThread::Result, this,
+-		&CrashHandler::crashLogUploadResultHandler);
+-
+-	lastCrashUploadTime_ = crashLogUploadContent.first;
+-
+-	crashLogUploadThread_->start();
+-}
+-
+-void CrashHandler::handleExistingCrashLogUpload()
+-{
+-	if (!lastCrashLogURL_.empty()) {
+-		const QString crashLogUrlString = QString::fromStdString(lastCrashLogURL_);
+-
+-		emit crashLogUploadFinished(crashLogUrlString);
+-	} else {
+-		uploadCrashLogToServer();
+-	}
+-}
+-
+-void CrashHandler::crashLogUploadResultHandler(const std::string &uploadResult, const std::string &error)
+-{
+-	if (uploadResult.empty()) {
+-		emit crashLogUploadFailed(QString::fromStdString(error));
+-		return;
+-	}
+-
+-	json uploadResultData = json::parse(uploadResult);
+-
+-	try {
+-		std::string crashLogUrl = uploadResultData["url"];
+-
+-		lastCrashLogURL_ = crashLogUrl;
+-
+-		saveCrashLogToConfig();
+-
+-		const QString crashLogUrlString = QString::fromStdString(crashLogUrl);
+-
+-		emit crashLogUploadFinished(crashLogUrlString);
+-	} catch (const json::exception &error) {
+-		blog(LOG_ERROR, "JSON error while parsing crash upload response:\n%s", error.what());
+-
+-		const QString jsonErrorMessage = QTStr("CrashHandling.Errors.UploadJSONError");
+-		emit crashLogUploadFailed(jsonErrorMessage);
+-	}
+-}
+-
+ void CrashHandler::applicationShutdownHandler() noexcept
+ {
+ 	if (!isSentinelEnabled) {
+diff --git a/frontend/utility/CrashHandler.hpp b/frontend/utility/CrashHandler.hpp
+index 1033cea..824082d 100644
+--- a/frontend/utility/CrashHandler.hpp
++++ b/frontend/utility/CrashHandler.hpp
+@@ -50,7 +50,6 @@ private:
+ 	bool isSentinelPresent_ = false;
+ 	bool isActiveCrashHandler_ = false;
+ 
+-	std::unique_ptr<RemoteTextThread> crashLogUploadThread_;
+ 
+ public:
+ 	CrashHandler() = default;
+@@ -65,7 +64,6 @@ public:
+ 	bool hasUncleanShutdown();
+ 	bool hasNewCrashLog();
+ 	std::filesystem::path getCrashLogDirectory() const;
+-	void uploadLastCrashLog();
+ 
+ 	enum class CrashLogUpdateResult { InvalidResult, NotAvailable, NotUpdated, Updated };
+ 
+@@ -77,21 +75,11 @@ private:
+ 	CrashLogUpdateResult updateLocalCrashLogState();
+ 	void updateCrashLogFromConfig();
+ 	void saveCrashLogToConfig();
+-	void uploadCrashLogToServer();
+-	void handleExistingCrashLogUpload();
+ 
+ 	PlatformType getPlatformType() const;
+ 
+-private slots:
+-	void crashLogUploadResultHandler(const std::string &uploadResult, const std::string &error);
+-
+ 	// FIXME: Turn into private slot once OBSBasic does not handle application shutdown duties anymore.
+ public slots:
+ 	void applicationShutdownHandler() noexcept;
+-
+-signals:
+-	void crashLogUploadStarted() const;
+-	void crashLogUploadFailed(const QString &errorMessage) const;
+-	void crashLogUploadFinished(const QString &crashLogURL) const;
+ };
+ } // namespace OBS
 diff --git a/frontend/utility/SimpleOutput.cpp b/frontend/utility/SimpleOutput.cpp
 index c52e1ea..55aadb7 100644
 --- a/frontend/utility/SimpleOutput.cpp
@@ -7714,7 +8663,7 @@ index f07ee4f..0000000
 -
 -std::string strprintf(const char *format, ...);
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..dc75436 100644
+index 049a8b8..df85012 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -43,7 +43,6 @@
@@ -7777,7 +8726,7 @@ index 049a8b8..dc75436 100644
  	TimedCheckForUpdates();
  
  	emit userSettingChanged("BasicWindow", "VerticalVolumeControl");
-@@ -1195,8 +1184,6 @@ void OBSBasic::OBSInit()
+@@ -1195,15 +1184,11 @@ void OBSBasic::OBSInit()
  	ui->sources->UpdateIcons();
  
  #if !defined(_WIN32)
@@ -7785,8 +8734,15 @@ index 049a8b8..dc75436 100644
 -	ui->actionRepair = nullptr;
  #if !defined(__APPLE__)
  	delete ui->actionShowCrashLogs;
- 	delete ui->actionUploadLastCrashLog;
-@@ -1219,24 +1206,14 @@ void OBSBasic::OBSInit()
+-	delete ui->actionUploadLastCrashLog;
+ 	delete ui->menuCrashLogs;
+ 	delete ui->actionCheckForUpdates;
+ 	ui->actionShowCrashLogs = nullptr;
+-	ui->actionUploadLastCrashLog = nullptr;
+ 	ui->menuCrashLogs = nullptr;
+ 	ui->actionCheckForUpdates = nullptr;
+ #endif
+@@ -1219,24 +1204,11 @@ void OBSBasic::OBSInit()
  	ui->actionShowMacPermissions = nullptr;
  #endif
  
@@ -7805,9 +8761,6 @@ index 049a8b8..dc75436 100644
 +#ifdef _WIN32
 +	/* Floppa Studio: no OBS updater, no uploads to the OBS Project's log server. Help, website and Discord point to
 +	 * Floppa Studio's own pages (OBS support is for OBS Studio, not for this modified build). */
-+	ui->actionUploadCurrentLog->setVisible(false);
-+	ui->actionUploadLastLog->setVisible(false);
-+	ui->actionUploadLastCrashLog->setVisible(false);
  #endif
  
 -	if (safe_mode) {
@@ -7817,7 +8770,7 @@ index 049a8b8..dc75436 100644
  	UpdatePreviewProgramIndicators();
  	OnFirstLoad();
  
-@@ -1251,17 +1228,6 @@ void OBSBasic::OnFirstLoad()
+@@ -1251,17 +1223,6 @@ void OBSBasic::OnFirstLoad()
  {
  	OnEvent(OBS_FRONTEND_EVENT_FINISHED_LOADING);
  
@@ -7835,7 +8788,7 @@ index 049a8b8..dc75436 100644
  	Auth::Load();
  
  	bool showLogViewerOnStartup = config_get_bool(App()->GetUserConfig(), "LogViewer", "ShowLogStartup");
-@@ -1281,10 +1247,6 @@ void OBSBasic::applicationShutdown() noexcept
+@@ -1281,14 +1242,6 @@ void OBSBasic::applicationShutdown() noexcept
  	QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
  #endif
  
@@ -7843,10 +8796,14 @@ index 049a8b8..dc75436 100644
 -		updateCheckThread->wait();
 -	}
 -
- 	if (patronJsonThread && patronJsonThread->isRunning()) {
- 		patronJsonThread->wait();
- 	}
-@@ -1299,7 +1261,6 @@ void OBSBasic::applicationShutdown() noexcept
+-	if (patronJsonThread && patronJsonThread->isRunning()) {
+-		patronJsonThread->wait();
+-	}
+-
+ 	delete screenshotData;
+ 	delete previewProjectorSource;
+ 	delete previewProjectorMain;
+@@ -1299,7 +1252,6 @@ void OBSBasic::applicationShutdown() noexcept
  	delete colorMenu;
  	delete colorWidgetAction;
  	delete colorSelect;
@@ -7854,7 +8811,7 @@ index 049a8b8..dc75436 100644
  	delete perSceneTransitionMenu;
  	delete shortcutFilter;
  	delete programOptions;
-@@ -1380,15 +1341,8 @@ static inline enum obs_scale_type GetScaleType(ConfigFile &activeConfiguration)
+@@ -1380,15 +1332,8 @@ static inline enum obs_scale_type GetScaleType(ConfigFile &activeConfiguration)
  {
  	const char *scaleTypeStr = config_get_string(activeConfiguration, "Video", "ScaleType");
  
@@ -7872,7 +8829,7 @@ index 049a8b8..dc75436 100644
  }
  
  static inline enum video_format GetVideoFormatFromName(const char *name)
-@@ -1528,7 +1482,7 @@ bool OBSBasic::ResetAudio()
+@@ -1528,7 +1473,7 @@ bool OBSBasic::ResetAudio()
  	ProfileScope("OBSBasic::ResetAudio");
  
  	struct obs_audio_info2 ai = {};
@@ -7881,7 +8838,7 @@ index 049a8b8..dc75436 100644
  
  	const char *channelSetupStr = config_get_string(activeConfiguration, "Audio", "ChannelSetup");
  
-@@ -1660,39 +1614,10 @@ void OBSBasic::changeEvent(QEvent *event)
+@@ -1660,39 +1605,10 @@ void OBSBasic::changeEvent(QEvent *event)
  
  void OBSBasic::GetFPSCommon(uint32_t &num, uint32_t &den) const
  {
@@ -7924,7 +8881,7 @@ index 049a8b8..dc75436 100644
  }
  
  void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
-@@ -1701,12 +1626,6 @@ void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
+@@ -1701,12 +1617,6 @@ void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
  	den = 1;
  }
  
@@ -7937,7 +8894,7 @@ index 049a8b8..dc75436 100644
  void OBSBasic::GetFPSNanoseconds(uint32_t &num, uint32_t &den) const
  {
  	num = 1000000000;
-@@ -1719,8 +1638,6 @@ void OBSBasic::GetConfigFPS(uint32_t &num, uint32_t &den) const
+@@ -1719,8 +1629,6 @@ void OBSBasic::GetConfigFPS(uint32_t &num, uint32_t &den) const
  
  	if (type == 1) { //"Integer"
  		GetFPSInteger(num, den);
@@ -7946,7 +8903,7 @@ index 049a8b8..dc75436 100644
  	}
  	/*
  	 * 	else if (false) //"Nanoseconds", currently not implemented
-@@ -1849,15 +1766,6 @@ void OBSBasic::closeWindow()
+@@ -1849,18 +1757,6 @@ void OBSBasic::closeWindow()
  		outputHandler->StopVirtualCam();
  	}
  
@@ -7959,10 +8916,13 @@ index 049a8b8..dc75436 100644
 -	if (updateCheckThread) {
 -		updateCheckThread->wait();
 -	}
- 	if (logUploadThread) {
- 		logUploadThread->wait();
- 	}
-@@ -1982,17 +1890,9 @@ void OBSBasic::UpdateTitleBar()
+-	if (logUploadThread) {
+-		logUploadThread->wait();
+-	}
+ 	if (devicePropertiesThread && devicePropertiesThread->isRunning()) {
+ 		devicePropertiesThread->wait();
+ 		devicePropertiesThread.reset();
+@@ -1982,17 +1878,9 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -7982,8 +8942,24 @@ index 049a8b8..dc75436 100644
  	}
  
  	name << " - " << Str("TitleBar.Profile") << ": " << profile;
+@@ -2006,15 +1894,6 @@ OBSBasic *OBSBasic::Get()
+ 	return reinterpret_cast<OBSBasic *>(App()->GetMainWindow());
+ }
+ 
+-void OBSBasic::UpdatePatronJson(const std::string &text, const std::string &error)
+-{
+-	if (!error.empty()) {
+-		return;
+-	}
+-
+-	patronJson = text;
+-}
+-
+ void OBSBasic::SetDisplayAffinity(QWindow *window)
+ {
+ 	if (!SetDisplayAffinitySupported()) {
 diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
-index 571de9f..c47fdcb 100644
+index 571de9f..cd5160c 100644
 --- a/frontend/widgets/OBSBasic.hpp
 +++ b/frontend/widgets/OBSBasic.hpp
 @@ -75,7 +75,6 @@ enum class ItemPasteType { Invalid, Reference, Duplicate, Both };
@@ -8003,7 +8979,20 @@ index 571de9f..c47fdcb 100644
  	friend class ExtraBrowsersModel;
  	friend class OBSYoutubeActions;
  	friend struct BasicOutputHandler;
-@@ -276,7 +273,6 @@ private:
+@@ -255,12 +252,9 @@ private:
+ 	// TODO: Unused thread pointer, remove.
+ 	QScopedPointer<QThread> devicePropertiesThread;
+ 
+-	QScopedPointer<QThread> logUploadThread;
+ 
+ 	ConfigFile activeConfiguration;
+ 
+-	QScopedPointer<QThread> patronJsonThread;
+-	std::string patronJson;
+ 
+ 	std::unique_ptr<Ui::OBSBasic> ui;
+ 
+@@ -276,7 +270,6 @@ private:
  
  	void GetFPSCommon(uint32_t &num, uint32_t &den) const;
  	void GetFPSInteger(uint32_t &num, uint32_t &den) const;
@@ -8011,7 +9000,15 @@ index 571de9f..c47fdcb 100644
  	void GetFPSNanoseconds(uint32_t &num, uint32_t &den) const;
  	void GetConfigFPS(uint32_t &num, uint32_t &den) const;
  
-@@ -592,7 +588,6 @@ private:
+@@ -289,7 +282,6 @@ private:
+ 
+ public slots:
+ 	void close();
+-	void UpdatePatronJson(const std::string &text, const std::string &error);
+ 	void UpdateEditMenu();
+ 	void applicationShutdown() noexcept;
+ 	void toggleMixerLayout();
+@@ -592,7 +584,6 @@ private:
  	QPointer<QMenu> blendingMethodMenu;
  	QPointer<QMenu> blendingModeMenu;
  	QPointer<QMenu> colorMenu;
@@ -8019,8 +9016,12 @@ index 571de9f..c47fdcb 100644
  
  	QPointer<QWidgetAction> colorWidgetAction;
  	QPointer<ColorSelect> colorSelect;
-@@ -630,9 +625,6 @@ private slots:
- 	void on_actionUploadLastLog_triggered();
+@@ -626,16 +617,10 @@ private slots:
+ 	void on_action_Settings_triggered();
+ 	void on_actionShowMacPermissions_triggered();
+ 	void on_actionShowLogs_triggered();
+-	void on_actionUploadCurrentLog_triggered();
+-	void on_actionUploadLastLog_triggered();
  	void on_actionViewCurrentLog_triggered();
  	void on_actionCheckForUpdates_triggered();
 -	void on_actionRepair_triggered();
@@ -8028,8 +9029,11 @@ index 571de9f..c47fdcb 100644
 -	void on_actionRestartSafe_triggered();
  
  	void on_actionShowCrashLogs_triggered();
- 	void on_actionUploadLastCrashLog_triggered();
-@@ -652,7 +644,6 @@ private slots:
+-	void on_actionUploadLastCrashLog_triggered();
+ 
+ 	void on_OBSBasic_customContextMenuRequested(const QPoint &pos);
+ 
+@@ -652,16 +637,13 @@ private slots:
  	void on_toggleListboxToolbars_toggled(bool visible);
  	void on_toggleStatusBar_toggled(bool visible);
  
@@ -8037,15 +9041,24 @@ index 571de9f..c47fdcb 100644
  	void on_stats_triggered();
  	void on_idianPlayground_triggered();
  
-@@ -661,7 +652,6 @@ private slots:
- 	void logUploadFinished(const std::string &text, const std::string &error, OBS::LogFileType uploadType);
+ 	void on_resetUI_triggered();
+ 
+-	void logUploadFinished(const std::string &text, const std::string &error, OBS::LogFileType uploadType);
  
  public slots:
 -	void updateCheckFinished();
  	void on_actionAdvAudioProperties_triggered();
  
  public:
-@@ -695,7 +685,6 @@ private:
+@@ -672,7 +654,6 @@ public:
+ 	void CreateEditTransformWindow(obs_sceneitem_t *item);
+ 	void CreatePropertiesWindow(obs_source_t *source);
+ 
+-	void UploadLog(const char *subdir, const char *file, OBS::LogFileType uploadType);
+ 
+ 	/* -------------------------------------
+ 	 * MARK: - OBSBasic_MainMenu
+@@ -695,7 +676,6 @@ private:
  	{
  		if (ui->profileMenu->isEnabled() || force) {
  			ui->profileMenu->setEnabled(false);
@@ -8053,7 +9066,7 @@ index 571de9f..c47fdcb 100644
  			App()->IncrementSleepInhibition();
  			UpdateProcessPriority();
  
-@@ -721,7 +710,6 @@ private:
+@@ -721,7 +701,6 @@ private:
  	{
  		if (!outputHandler->Active() && !ui->profileMenu->isEnabled()) {
  			ui->profileMenu->setEnabled(true);
@@ -8061,7 +9074,7 @@ index 571de9f..c47fdcb 100644
  			App()->DecrementSleepInhibition();
  			ClearProcessPriority();
  
-@@ -905,7 +893,7 @@ signals:
+@@ -905,7 +884,7 @@ signals:
  private:
  	OBSProfileCache profiles{};
  
@@ -8070,7 +9083,7 @@ index 571de9f..c47fdcb 100644
  	void SetupDuplicateProfile(const std::string &profileName);
  	void SetupRenameProfile(const std::string &profileName);
  
-@@ -1196,8 +1184,6 @@ private slots:
+@@ -1196,8 +1175,6 @@ private slots:
  	void ReorderSources(OBSScene scene);
  	void RefreshSources(OBSScene scene);
  
@@ -8079,7 +9092,7 @@ index 571de9f..c47fdcb 100644
  
  	void SetScaleFilter();
  
-@@ -1246,7 +1232,6 @@ private slots:
+@@ -1246,7 +1223,6 @@ private slots:
  public:
  	void ResetAudioDevice(const char *sourceId, const char *deviceId, const char *deviceDesc, int channel);
  
@@ -8087,7 +9100,7 @@ index 571de9f..c47fdcb 100644
  	QMenu *AddScaleFilteringMenu(QMenu *menu, obs_sceneitem_t *item);
  	QMenu *AddBlendingMethodMenu(QMenu *menu, obs_sceneitem_t *item);
  	QMenu *AddBlendingModeMenu(QMenu *menu, obs_sceneitem_t *item);
-@@ -1613,16 +1598,10 @@ public:
+@@ -1613,16 +1589,10 @@ public:
  	 * -------------------------------------
  	 */
  private:
@@ -8105,10 +9118,18 @@ index 571de9f..c47fdcb 100644
  	/* -------------------------------------
  	 * MARK: - OBSBasic_VirtualCam
 diff --git a/frontend/widgets/OBSBasic_MainControls.cpp b/frontend/widgets/OBSBasic_MainControls.cpp
-index 97db563..3fd0c81 100644
+index 97db563..1c7ec69 100644
 --- a/frontend/widgets/OBSBasic_MainControls.cpp
 +++ b/frontend/widgets/OBSBasic_MainControls.cpp
-@@ -37,11 +37,9 @@
+@@ -20,7 +20,6 @@
+ #include "OBSBasic.hpp"
+ #include "OBSBasicStats.hpp"
+ 
+-#include <dialogs/LogUploadDialog.hpp>
+ #include <dialogs/OBSAbout.hpp>
+ #include <dialogs/OBSBasicAdvAudio.hpp>
+ #include <dialogs/OBSBasicFilters.hpp>
+@@ -37,11 +36,9 @@
  #include <dialogs/OBSRemux.hpp>
  #include <settings/OBSBasicSettings.hpp>
  #ifdef _WIN32
@@ -8120,7 +9141,7 @@ index 97db563..3fd0c81 100644
  #endif
  #include <wizards/AutoConfig.hpp>
  
-@@ -53,9 +51,7 @@
+@@ -53,9 +50,7 @@
  #include <sstream>
  
  extern bool restart;
@@ -8130,7 +9151,16 @@ index 97db563..3fd0c81 100644
  
  struct QCef;
  struct QCefCookieManager;
-@@ -115,12 +111,6 @@ void OBSBasic::CreateFiltersWindow(obs_source_t *source)
+@@ -64,8 +59,6 @@ extern QCef *cef;
+ extern QCefCookieManager *panel_cookies;
+ 
+ using namespace std;
+-using LogUploadDialog = OBS::LogUploadDialog;
+-using LogUploadType = OBS::LogFileType;
+ 
+ void OBSBasic::CreateInteractionWindow(obs_source_t *source)
+ {
+@@ -115,12 +108,6 @@ void OBSBasic::CreateFiltersWindow(obs_source_t *source)
  	filters->setAttribute(Qt::WA_DeleteOnClose, true);
  }
  
@@ -8143,7 +9173,92 @@ index 97db563..3fd0c81 100644
  void OBSBasic::ResetUI()
  {
  	bool studioPortraitLayout = config_get_bool(App()->GetUserConfig(), "BasicWindow", "StudioPortraitLayout");
-@@ -374,33 +364,6 @@ void OBSBasic::on_actionCheckForUpdates_triggered()
+@@ -275,39 +262,6 @@ static BPtr<char> ReadLogFile(const char *subdir, const char *log)
+ 	return file;
+ }
+ 
+-void OBSBasic::UploadLog(const char *subdir, const char *file, const LogUploadType uploadType)
+-{
+-	BPtr<char> fileString{ReadLogFile(subdir, file)};
+-
+-	if (!fileString || !*fileString) {
+-		OBSApp *app = App();
+-		emit app->logUploadFailed(uploadType, QTStr("LogUploadDialog.Errors.NoLogFile"));
+-		return;
+-	}
+-
+-	ui->menuLogFiles->setEnabled(false);
+-
+-	stringstream ss;
+-	ss << "OBS " << App()->GetVersionString(false) << " log file uploaded at " << CurrentDateTimeString()
+-	   << ((uploadType == OBS::LogFileType::CurrentAppLog) ? " (Active Log)" : " (Complete Log)") << "\n\n"
+-	   << fileString;
+-
+-	if (logUploadThread) {
+-		logUploadThread->wait();
+-	}
+-
+-	RemoteTextThread *thread = new RemoteTextThread("https://obsproject.com/logs/upload", "text/plain", ss.str());
+-
+-	logUploadThread.reset(thread);
+-
+-	connect(thread, &RemoteTextThread::Result, this,
+-		[this, uploadType](const std::string &text, const std::string &error) {
+-			logUploadFinished(text, error, uploadType);
+-		});
+-
+-	logUploadThread->start();
+-}
+-
+ void OBSBasic::on_actionShowLogs_triggered()
+ {
+ 	char logDir[512];
+@@ -319,28 +273,6 @@ void OBSBasic::on_actionShowLogs_triggered()
+ 	QDesktopServices::openUrl(url);
+ }
+ 
+-void OBSBasic::on_actionUploadCurrentLog_triggered()
+-{
+-	ui->menuLogFiles->setEnabled(false);
+-
+-	LogUploadDialog uploadDialog{this, LogUploadType::CurrentAppLog};
+-
+-	uploadDialog.exec();
+-
+-	ui->menuLogFiles->setEnabled(true);
+-}
+-
+-void OBSBasic::on_actionUploadLastLog_triggered()
+-{
+-	ui->menuLogFiles->setEnabled(false);
+-
+-	LogUploadDialog uploadDialog{this, LogUploadType::LastAppLog};
+-
+-	uploadDialog.exec();
+-
+-	ui->menuLogFiles->setEnabled(true);
+-}
+-
+ void OBSBasic::on_actionViewCurrentLog_triggered()
+ {
+ 	if (!logView) {
+@@ -358,101 +290,29 @@ void OBSBasic::on_actionShowCrashLogs_triggered()
+ 	App()->openCrashLogDirectory();
+ }
+ 
+-void OBSBasic::on_actionUploadLastCrashLog_triggered()
+-{
+-	ui->menuCrashLogs->setEnabled(false);
+-
+-	LogUploadDialog uploadDialog{this, LogUploadType::CrashLog};
+-
+-	uploadDialog.exec();
+-
+-	ui->menuCrashLogs->setEnabled(true);
+-}
+-
+ void OBSBasic::on_actionCheckForUpdates_triggered()
+ {
  	CheckForUpdates(true);
  }
  
@@ -8174,11 +9289,20 @@ index 97db563..3fd0c81 100644
 -	}
 -}
 -
- void OBSBasic::logUploadFinished(const std::string &text, const std::string &error, LogUploadType uploadType)
- {
- 	OBSApp *app = App();
-@@ -417,42 +380,22 @@ void OBSBasic::logUploadFinished(const std::string &text, const std::string &err
- 
+-void OBSBasic::logUploadFinished(const std::string &text, const std::string &error, LogUploadType uploadType)
+-{
+-	OBSApp *app = App();
+-
+-	if (text.empty()) {
+-		emit app->logUploadFailed(uploadType, QString::fromStdString(error));
+-	} else {
+-		nlohmann::json parsed = nlohmann::json::parse(text);
+-		std::string logURL = parsed["url"];
+-
+-		emit app->logUploadFinished(uploadType, QString::fromStdString(logURL));
+-	}
+-}
+-
  void OBSBasic::on_actionHelpPortal_triggered()
  {
 -	QUrl url = QUrl("https://obsproject.com/help", QUrl::TolerantMode);
@@ -8223,7 +9347,7 @@ index 97db563..3fd0c81 100644
  void OBSBasic::on_actionReleaseNotes_triggered()
  {
  	QString addr("https://github.com/obsproject/obs-studio/releases");
-@@ -643,14 +586,6 @@ void OBSBasic::on_actionMainRedo_triggered()
+@@ -643,14 +503,6 @@ void OBSBasic::on_actionMainRedo_triggered()
  	undo_s.redo();
  }
  
