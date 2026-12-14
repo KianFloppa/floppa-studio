@@ -2,7 +2,8 @@
 # Started by hand only (Actions tab or `gh workflow run build.yml`), never on every push (docs/LIMITS.md of
 # kianfloppa-site). This repo is public, so GitHub-hosted runners cost no Actions minutes.
 # With "release" ticked, the zip is published as a GitHub release (the download link on floppastudio.pages.dev
-# points to the latest release). Kian approves every release.
+# points to the latest release). A build that is already done is published with release.yml instead (no rebuild).
+# Kian approves every release.
 name: Build
 
 on:
