@@ -40,6 +40,7 @@ New-Item -ItemType Directory -Path $Dist | Out-Null
 Step 'Get sources'
 # Our patches use LF line endings: keep the sources exactly as they are in the repos.
 git config --global core.autocrlf false
+git config --global core.eol lf   # Aitum's .gitattributes (text=auto) would otherwise check out CRLF on Windows
 git config --global advice.detachedHead false
 git clone --depth 1 --branch $ObsTag --recurse-submodules --shallow-submodules $Spec.obs.repo $Obs
 git clone --depth 1 --branch $AitumTag $Spec.aitum.repo (Join-Path $Obs 'plugins/aitum-stream-suite')
