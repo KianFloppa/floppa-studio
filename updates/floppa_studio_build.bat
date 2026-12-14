@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 color 0A
-set "VERSION=1.0"
+set "VERSION=1.1"
 set "SELF_URL=https://floppastudio.pages.dev/floppa_studio_build.bat"
 title Floppa Studio local build v%VERSION%
 
@@ -70,6 +70,11 @@ if errorlevel 1 (
     "$p = Start-Process -FilePath '%ROOT%\vs_buildtools.exe' -ArgumentList $a -Verb RunAs -Wait -PassThru;" ^
     "if ($p.ExitCode -notin 0, 3010) { exit 1 }"
   if errorlevel 1 goto failed
+  powershell -NoProfile -Command "if (Get-ChildItem '%VS%\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h' -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"
+  if errorlevel 1 (
+    echo   The Build Tools install did not finish ^(was the admin prompt or the installer window closed?^). Choose 1 again.
+    goto failed
+  )
 ) else (
   echo   Step 1/5: Build Tools already installed
 )
@@ -89,7 +94,7 @@ for /d %%D in ("%TOOLS%\cmake\cmake-*") do set "CMAKEBIN=%%D\bin"
 set "PATH=%CMAKEBIN%;%TOOLS%\git\cmd;%PATH%"
 rem keep git settings of this build away from your own git setup
 set "GIT_CONFIG_GLOBAL=%ROOT%\gitconfig"
-set "CMAKE_GENERATOR_INSTANCE=%VS%"
+set "FLOPPA_VS_INSTANCE=%VS%"
 
 echo   Step 3/5: Floppa Studio source
 if exist "%SRC%" rmdir /s /q "%SRC%"
