@@ -194,6 +194,20 @@ Get-ChildItem -Path $Out -Recurse -Filter '*.pdb' | ForEach-Object {
     Move-Item $_.FullName $dst
 }
 
+# FFmpeg (avformat, prebuilt by the OBS Project) still loads srt.dll and librist.dll when it starts, even though
+# Floppa Studio has no SRT/RIST output any more. They used to be installed because the removed output linked them,
+# so copy them from OBS's prebuilt libraries; without them FFmpeg, and with it Floppa Studio, would not start.
+foreach ($Lib in @('srt.dll', 'librist.dll')) {
+    $Dst = Join-Path $Out "bin/64bit/$Lib"
+    if (-not (Test-Path $Dst)) {
+        $Src = Get-ChildItem (Join-Path $Obs '.deps') -Recurse -File -Filter $Lib -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match 'x64|64' } | Select-Object -First 1
+        if (-not $Src) { $Src = Get-ChildItem (Join-Path $Obs '.deps') -Recurse -File -Filter $Lib -ErrorAction SilentlyContinue | Select-Object -First 1 }
+        if (-not $Src) { throw "$Lib not found in OBS's prebuilt libraries; FFmpeg needs it" }
+        Copy-Item $Src.FullName $Dst
+        Write-Host "copied $Lib for FFmpeg from $($Src.FullName)"
+    }
+}
+
 # Launcher in the main folder: FloppaStudio.exe there starts bin\64bit\FloppaStudio.exe (OBS needs its own folder
 # as the working folder), so nobody has to dig for the exe (Kian, 2026-12-14).
 $LauncherBuild = Join-Path $Work 'launcher'

@@ -200,6 +200,7 @@ DIFF = [
     ("Window capture methods", "Automatic, Windows Graphics Capture, BitBlt", "Windows Graphics Capture only"),
     ("Game capture SLI/Crossfire mode", "checkbox", "taken out (official capture files unchanged)"),
     ("Safe Mode", "after a crash and in the Help menu", "taken out"),
+    ("SRT and RIST streaming", "built in", "taken out"),
     ("Audio sample rate", "44.1 or 48 kHz", "always 48 kHz"),
     ("x264 low CPU usage preset", "in Simple output", "taken out"),
     ("Updates", "OBS updater, update channels, Repair, What's New", "only Floppa Studio's updater: asks UPDATE NOW or SKIP VERSION at start, small update downloads"),
