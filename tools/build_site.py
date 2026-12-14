@@ -55,6 +55,7 @@ REL_PATH = OUT / "release.json"
 REL = json.loads(REL_PATH.read_text(encoding="utf-8")) if REL_PATH.exists() else None
 OBS_VER = SPEC["obs"]["tag"]
 AITUM_VER = SPEC["aitum"]["tag"]
+SPOUT_VER = next((p["tag"] for p in SPEC.get("plugins", []) if p.get("name") == "win-spout"), "")
 if REL:
     VER = REL["version"]
     UPDATED = nice_date(REL["date"])
@@ -313,7 +314,9 @@ def features():
 <h2 id="vertical">Vertical canvas</h2>
 <p>A second 9:16 canvas with its own scenes and sources, next to your normal 16:9 stream. Stream it to TikTok, Instagram Live or YouTube Shorts while the main stream runs, or record it for clips.</p>
 <h2 id="instagram">Instagram Live</h2>
-<p>Instagram Live from a PC needs a public professional account with at least 1,000 followers and the Live Producer on instagram.com, and it gives a new stream key every time. Floppa Studio adds a remote request for that: <code>set_output_target</code> sets the server and key of a stream output, <code>start_output</code> starts it (Aitum's obs-websocket requests). Paste the new key once, and the Instagram output starts. End the live on Instagram first, then stop the output.</p>
+<p>Instagram Live from a PC needs a public professional account with at least 1,000 followers and the Live Producer on instagram.com, and it gives a new stream key every time. Floppa Studio adds a remote request for that: <code>set_output_target</code> sets the server and key of a stream output and can start it right away (Aitum's obs-websocket requests). <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a> uses it: on its Instagram Live page, paste the stream URL and key from Live Producer and press Go live, and the Instagram comments show in its chat. End the live on Instagram first, then press Stop.</p>
+<h2 id="spout">Spout2 output built in</h2>
+<p>Share the Floppa Studio picture with other apps on the same PC over Spout2, with no delay and no extra encoding, for example for a VTuber app, a second program or a projector tool. It's the official Off World Live plugin {SPOUT_VER}, signed by them and checked during every build. Tools &gt; Spout Output Settings.</p>
 <h2 id="input-overlay">Input overlay built in</h2>
 <p>Floppa Input Overlay shows your keyboard, mouse and controller on stream. It's built in, so the source works without installing a plugin. It reads your keys through Windows' normal input functions, only on your PC, and never touches a game.</p>
 <h2 id="taken-out">What is different from OBS Studio</h2>
@@ -321,7 +324,7 @@ def features():
 <h2>What stays</h2>
 <ul class="ticks">{kept}</ul>
 <h2>Chat</h2>
-<p>Floppa Studio has no chat built in: Aitum's chat docks are left out, and the Twitch and YouTube chat docks aren't included. Chat from Twitch, YouTube, Kick and TikTok in one window, with its own overlay for your stream, is what <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a> does.</p>
+<p>Floppa Studio has no chat built in: Aitum's chat docks are left out, and the Twitch and YouTube chat docks aren't included. Chat from Twitch, YouTube, Kick, TikTok and Instagram in one window, with its own overlay for your stream, is what <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a> does.</p>
 <h2>Good to know</h2>
 <ul class="ticks">
 <li><b>Windows 10 and 11, 64-bit</b><span>Built and tested for gaming PCs with an AMD graphics card; x264 works on any PC.</span></li>
