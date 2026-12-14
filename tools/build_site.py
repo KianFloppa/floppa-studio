@@ -194,6 +194,8 @@ DIFF = [
     ("Auto-Configuration Wizard", "first start, Tools menu, new profiles", "taken out; Floppa Studio comes with its own settings, 60 FPS"),
     ("OpenGL renderer (fallback for old PCs)", "selectable", "taken out; always Direct3D 11"),
     ("Ignore streaming service recommendations", "checkbox", "taken out; the platforms' limits are always followed"),
+    ("Downscale filters", "Bilinear, Area, Bicubic, Lanczos", "Lanczos (default) and Bicubic"),
+    ("x264 low CPU usage preset", "in Simple output", "taken out"),
     ("Updates", "OBS updater", "own updater: asks UPDATE NOW or SKIP VERSION at start, small update downloads"),
 ]
 KEPT = ["Game, window and display capture", "Cameras and capture cards that work with Windows", "Desktop and microphone audio, filters",
