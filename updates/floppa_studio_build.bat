@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 color 0A
-set "VERSION=1.1"
+set "VERSION=1.2"
 set "SELF_URL=https://floppastudio.pages.dev/floppa_studio_build.bat"
 title Floppa Studio local build v%VERSION%
 
@@ -58,11 +58,13 @@ if %FREEGB% LSS 30 (
 if not exist "%ROOT%" mkdir "%ROOT%"
 for /f %%S in ('powershell -NoProfile -Command "[int][double]::Parse((Get-Date -UFormat %%s))"') do set "START=%%S"
 
-powershell -NoProfile -Command "if (Get-ChildItem '%VS%\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h' -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"
+powershell -NoProfile -Command "$w = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'; $ok = (Test-Path $w) -and ((& $w -all -products * -path '%VS%' -property isComplete) -eq '1') -and (Get-ChildItem '%VS%\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h' -ErrorAction SilentlyContinue); if ($ok) { exit 0 } else { exit 1 }"
 if errorlevel 1 (
   echo.
   echo   Step 1/5: Visual Studio 2026 Build Tools ^(first time only, about 4 GB download^)
   echo   Windows asks for admin rights once. Installing into %VS%
+  rem a half-finished install the Visual Studio Installer doesn't know about: start clean
+  if exist "%VS%" rmdir /s /q "%VS%"
   powershell -NoProfile -Command "Invoke-WebRequest -UseBasicParsing 'https://aka.ms/vs/18/stable/vs_buildtools.exe' -OutFile '%ROOT%\vs_buildtools.exe'"
   if errorlevel 1 goto failed
   powershell -NoProfile -Command ^
@@ -70,7 +72,7 @@ if errorlevel 1 (
     "$p = Start-Process -FilePath '%ROOT%\vs_buildtools.exe' -ArgumentList $a -Verb RunAs -Wait -PassThru;" ^
     "if ($p.ExitCode -notin 0, 3010) { exit 1 }"
   if errorlevel 1 goto failed
-  powershell -NoProfile -Command "if (Get-ChildItem '%VS%\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h' -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"
+  powershell -NoProfile -Command "$w = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'; $ok = (Test-Path $w) -and ((& $w -all -products * -path '%VS%' -property isComplete) -eq '1') -and (Get-ChildItem '%VS%\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h' -ErrorAction SilentlyContinue); if ($ok) { exit 0 } else { exit 1 }"
   if errorlevel 1 (
     echo   The Build Tools install did not finish ^(was the admin prompt or the installer window closed?^). Choose 1 again.
     goto failed
