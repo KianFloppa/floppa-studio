@@ -1,5 +1,5 @@
 diff --git a/frontend/CMakeLists.txt b/frontend/CMakeLists.txt
-index 3883a53..b5346de 100644
+index 3883a53..f99ebc0 100644
 --- a/frontend/CMakeLists.txt
 +++ b/frontend/CMakeLists.txt
 @@ -31,6 +31,10 @@ endif()
@@ -13,6 +13,12 @@ index 3883a53..b5346de 100644
  target_link_libraries(
    obs-studio
    PRIVATE
+@@ -113,4 +117,4 @@ source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Source Files" FILES ${ta
+ source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Header Files" FILES ${target_hpp_sources})
+ source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "Qt Files" FILES ${target_qt_sources})
+ 
+-set_target_properties_obs(obs-studio PROPERTIES FOLDER frontend OUTPUT_NAME "$<IF:$<PLATFORM_ID:Windows>,obs64,obs>")
++set_target_properties_obs(obs-studio PROPERTIES FOLDER frontend OUTPUT_NAME "$<IF:$<PLATFORM_ID:Windows>,FloppaStudio,obs>")
 diff --git a/frontend/OBSApp.cpp b/frontend/OBSApp.cpp
 index 72f1bd1..510e3be 100644
 --- a/frontend/OBSApp.cpp
@@ -50,6 +56,191 @@ index 6115c4e..7adc82b 100644
        VALUE "LegalCopyright", "${OBS_LEGAL_COPYRIGHT}"
      END
    END
+diff --git a/frontend/data/locale/en-GB.ini b/frontend/data/locale/en-GB.ini
+index 248fb30..6830f58 100644
+--- a/frontend/data/locale/en-GB.ini
++++ b/frontend/data/locale/en-GB.ini
+@@ -6,10 +6,10 @@ Fullscreen="Full-screen"
+ AddScene="Add scene"
+ MixerToolbarMenu="Audio mixer menu"
+ PluginsFailedToLoad.Title="Plugin load error"
+-AlreadyRunning.Text="OBS is already running! Unless you meant to do this, please shut down any existing instances of OBS before trying to run a new instance. If you have OBS set to minimise to the system tray, please check to see if it's still running there."
+-CrashHandling.Labels.Text="OBS Studio did not shut down properly.\n\nRun in Safe Mode (third-party plugins, scripting, and WebSockets disabled)?"
++AlreadyRunning.Text="Floppa Studio is already running! Unless you meant to do this, please shut down any existing instances of Floppa Studio before trying to run a new instance. If you have Floppa Studio set to minimise to the system tray, please check to see if it's still running there."
++CrashHandling.Labels.Text="Floppa Studio did not shut down properly.\n\nRun in Safe Mode (third-party plugins, scripting, and WebSockets disabled)?"
+ CrashHandling.Labels.PrivacyNotice="You can also choose to automatically upload the most recent crash report to the OBS Project.<br /><br />Please read the <a href='https://obsproject.com/privacy-policy'>Privacy Policy</a> before uploading any files, paying particular attention to the sections regarding file uploads."
+-Wine.Text="Running OBS in Wine is unsupported, and many features, such as capture or device sources, will not work or only in limited capacity.<br><br>It is recommended to run a native version of OBS instead, for example <a href='https://flathub.org/apps/details/com.obsproject.Studio'>our Flatpak version</a> or your operating system's packages."
++Wine.Text="Running Floppa Studio in Wine is unsupported, and many features, such as capture or device sources, will not work or only in limited capacity.<br><br>It is recommended to run a native version of Floppa Studio instead, for example <a href='https://flathub.org/apps/details/com.obsproject.Studio'>our Flatpak version</a> or your operating system's packages."
+ BrowserPanelInit.Title="Initialising Browser..."
+ BrowserPanelInit.Text="Initialising browser, please wait..."
+ Basic.AutoConfig.StartPage.PrioritizeStreaming="Optimise for streaming, recording is secondary"
+@@ -37,7 +37,7 @@ MissingFiles.Replaced="Recreated"
+ MissingFiles.Cleared="Removed"
+ MissingFiles.Found="Detected"
+ MissingFiles.AutoSearch="Additional files detected"
+-MissingFiles.AutoSearchText="OBS detected more matches for disappeared files in that folder. Do you fancy adding them?"
++MissingFiles.AutoSearchText="Floppa Studio detected more matches for disappeared files in that folder. Do you fancy adding them?"
+ MacPermissions.Description="OBS Studio requires explicit permissions to offer certain functions. Granting these permissions is recommended, but not required to use the app. They can always be granted later."
+ MacPermissions.Description.OpenDialog="You can re-open this dialogue via the OBS Studio menu."
+ MacPermissions.Item.Accessibility.Details="On older installations, OBS may be listed inside \"Accessibility\" and not \"Input Monitoring\""
+@@ -58,8 +58,8 @@ Basic.MainMenu.Edit.Transform.HorizontalCenter="Centre Horizontally"
+ Basic.MainMenu.View.Fullscreen.Interface="Full-screen Interface"
+ Basic.MainMenu.Docks.CustomBrowserDocks="&Custom Browser Docks..."
+ Basic.Settings.General.OpenStatsOnStartup="Open stats dialogue on startup"
+-Basic.Settings.General.HideOBSWindowsFromCapture.Tooltip="This setting will hide all non-projector OBS Studio windows from being captured by OBS, and it will affect \nother applications such as: conferencing, screen sharing, remote support, screenshots and other capture software."
+-Basic.Settings.General.HideOBSWindowsFromCapture.Message="Enabling this option will hide all non-projector OBS Studio windows from being captured by OBS, and it will affect other applications such as: conferencing, screen sharing, remote support, screenshots, and other capture software."
++Basic.Settings.General.HideOBSWindowsFromCapture.Tooltip="This setting will hide all non-projector Floppa Studio windows from being captured by Floppa Studio, and it will affect \nother applications such as: conferencing, screen sharing, remote support, screenshots and other capture software."
++Basic.Settings.General.HideOBSWindowsFromCapture.Message="Enabling this option will hide all non-projector Floppa Studio windows from being captured by Floppa Studio, and it will affect other applications such as: conferencing, screen sharing, remote support, screenshots, and other capture software."
+ Basic.Settings.General.WarnBeforeStartingStream="Show confirmation dialogue when starting streams"
+ Basic.Settings.General.WarnBeforeStoppingStream="Show confirmation dialogue when stopping streams"
+ Basic.Settings.General.WarnBeforeStoppingRecord="Show confirmation dialogue when stopping recording"
+diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
+index 3046ec3..fae5600 100644
+--- a/frontend/data/locale/en-US.ini
++++ b/frontend/data/locale/en-US.ini
+@@ -127,13 +127,13 @@ PluginsFailedToLoad.Title="Plugin Load Error"
+ PluginsFailedToLoad.Text="The following OBS plugins failed to load:\n\n%1\nPlease update or remove these plugins."
+ 
+ # warning if program already open
+-AlreadyRunning.Title="OBS is already running"
+-AlreadyRunning.Text="OBS is already running! Unless you meant to do this, please shut down any existing instances of OBS before trying to run a new instance. If you have OBS set to minimize to the system tray, please check to see if it's still running there."
++AlreadyRunning.Title="Floppa Studio is already running"
++AlreadyRunning.Text="Floppa Studio is already running! Unless you meant to do this, please shut down any existing instances of Floppa Studio before trying to run a new instance. If you have Floppa Studio set to minimize to the system tray, please check to see if it's still running there."
+ AlreadyRunning.LaunchAnyway="Launch Anyway"
+ 
+ # Prior Crash Detection
+-CrashHandling.Dialog.Title="OBS Studio Crash Detected"
+-CrashHandling.Labels.Text="OBS Studio did not properly shut down.\n\nRun in Safe Mode (third-party plugins, scripting, and WebSockets disabled)?"
++CrashHandling.Dialog.Title="Floppa Studio Crash Detected"
++CrashHandling.Labels.Text="Floppa Studio did not properly shut down.\n\nRun in Safe Mode (third-party plugins, scripting, and WebSockets disabled)?"
+ CrashHandling.Labels.PrivacyNotice="You can also choose to automatically upload the most recent crash report to the OBSProject.<br /><br />Please read the <a href='https://obsproject.com/privacy-policy'>Privacy Policy</a> before uploading any files and pay special attention to the parts regarding file uploads."
+ CrashHandling.Checkbox.SendReport="I have read the privacy policy and consent to the upload."
+ CrashHandling.Buttons.LaunchSafe="Run in Safe Mode"
+@@ -143,19 +143,19 @@ CrashHandling.Errors.Title="Crash Log Upload Error"
+ 
+ # Plugin Manager Load Failure
+ PluginFailure.Dialog.Title="Plugin Errors"
+-PluginFailure.Labels.Text="OBS Studio was not able to load all third-party plugins.\n\nMore details are available in the plugin manager."
++PluginFailure.Labels.Text="Floppa Studio was not able to load all third-party plugins.\n\nMore details are available in the plugin manager."
+ PluginFailure.Dialog.Continue="Dismiss"
+ PluginFailure.Dialog.Open="Open Plugin Manager"
+ 
+ # Safe Mode Restart Option
+-SafeMode.Restart="Do you want to restart OBS in Safe Mode (third-party plugins, scripting, and WebSockets disabled)?"
+-SafeMode.RestartNormal="Do you want to restart OBS in Normal Mode?"
++SafeMode.Restart="Do you want to restart Floppa Studio in Safe Mode (third-party plugins, scripting, and WebSockets disabled)?"
++SafeMode.RestartNormal="Do you want to restart Floppa Studio in Normal Mode?"
+ 
+ ChromeOS.Title="Unsupported Platform"
+ ChromeOS.Text="OBS appears to be running inside a ChromeOS container. This platform is unsupported."
+ 
+ Wine.Title="Wine detected"
+-Wine.Text="Running OBS in Wine is unsupported, and many features such as capture or device sources will not work or only in limited capacity.<br><br>It is recommended to run a native version of OBS instead, for example <a href='https://flathub.org/apps/details/com.obsproject.Studio'>our Flatpak version</a> or your operating system's packages."
++Wine.Text="Running Floppa Studio in Wine is unsupported, and many features such as capture or device sources will not work or only in limited capacity.<br><br>It is recommended to run a native version of Floppa Studio instead, for example <a href='https://flathub.org/apps/details/com.obsproject.Studio'>our Flatpak version</a> or your operating system's packages."
+ 
+ # warning when closing docks. it's frustrating that we actually need this.
+ DockCloseWarning.Title="Closing Dockable Window"
+@@ -407,11 +407,11 @@ ConfirmStopRecord.Text="Are you sure you want to stop recording?"
+ 
+ # confirm bandwidth test dialog box
+ ConfirmBWTest.Title="Start Bandwidth Test?"
+-ConfirmBWTest.Text="You have OBS configured in bandwidth test mode. This mode allows for network testing without your channel going live. Once you are done testing, you will need to disable it in order for viewers to be able to see your stream.\n\nDo you want to continue?"
++ConfirmBWTest.Text="You have Floppa Studio configured in bandwidth test mode. This mode allows for network testing without your channel going live. Once you are done testing, you will need to disable it in order for viewers to be able to see your stream.\n\nDo you want to continue?"
+ 
+ # confirm exit dialog box
+ ConfirmExit.Title="Active Outputs"
+-ConfirmExit.Text="OBS is still currently active. All streams/recordings will be shut down."
++ConfirmExit.Text="Floppa Studio is still currently active. All streams/recordings will be shut down."
+ 
+ # confirm delete dialog box
+ ConfirmRemove.Title="Confirm Remove"
+@@ -470,7 +470,7 @@ Output.BroadcastStartFailed="Failed to start broadcast"
+ Output.BroadcastStopFailed="Failed to stop broadcast"
+ 
+ # Log Upload Dialog for Application and Crash Logs
+-LogUploadDialog.Title="OBS Studio Log File Upload"
++LogUploadDialog.Title="Floppa Studio Log File Upload"
+ LogUploadDialog.Labels.PrivacyNotice="Please read the <a href='https://obsproject.com/privacy-policy'>Privacy Policy</a> and its section regarding file uploads before uploading any files."
+ LogUploadDialog.Labels.Progress="Log upload in progress. Please wait..."
+ LogUploadDialog.Labels.Description.AppLog="Your log file has been uploaded. You can now share the URL for debugging or support purposes."
+@@ -507,7 +507,7 @@ Remux.NoFilesAdded="No file is added to remux. Drop a folder containing one or m
+ MissingFiles="Missing Files"
+ MissingFiles.MissingFile="Missing File"
+ MissingFiles.NewFile="New File"
+-MissingFiles.HelpText="Some files are missing since you last used OBS."
++MissingFiles.HelpText="Some files are missing since you last used Floppa Studio."
+ MissingFiles.Clear="<cleared>"
+ MissingFiles.NumFound="Found %1 of %2"
+ MissingFiles.Search="Search Directory..."
+@@ -519,7 +519,7 @@ MissingFiles.Replaced="Replaced"
+ MissingFiles.Cleared="Cleared"
+ MissingFiles.Found="Found"
+ MissingFiles.AutoSearch="Additional file matches found"
+-MissingFiles.AutoSearchText="OBS has found additional matches for missing files in that directory. Would you like to add them?"
++MissingFiles.AutoSearchText="Floppa Studio has found additional matches for missing files in that directory. Would you like to add them?"
+ MissingFiles.NoMissing.Title="Missing Files Check"
+ MissingFiles.NoMissing.Text="No files appear to be missing."
+ 
+@@ -628,7 +628,7 @@ Basic.Main.RemigrateSceneCollection.Title="Update Scene Collection Resolution"
+ Basic.Main.RemigrateSceneCollection.Text="Do you want to update the scene collection resolution of \"%1\" to match the current profile's canvas resolution of %2x%3?"
+ Basic.Main.RemigrateSceneCollection.CannotMigrate.Active="Cannot update scene collection resolution while outputs are active."
+ Basic.Main.RemigrateSceneCollection.CannotMigrate.UnknownBaseResolution="Failed to update scene collection resolution. The original resolution is unknown."
+-Basic.Main.RemigrateSceneCollection.CannotMigrate.FailedVideoReset="Reset not possible: Changing OBS resolution failed."
++Basic.Main.RemigrateSceneCollection.CannotMigrate.FailedVideoReset="Reset not possible: Changing Floppa Studio resolution failed."
+ Basic.Main.RemigrateSceneCollection.CannotMigrate.BaseResolutionMatches="Reset not possible: Current resolution already the base resolution of scene collection."
+ 
+ # add profile dialog
+@@ -931,9 +931,9 @@ Basic.Settings.General.UpdateChannelDisabled="(Disabled)"
+ Basic.Settings.General.UpdateChannelDefault="(Default)"
+ Basic.Settings.General.EnableAutoUpdates="Automatically check for updates on startup"
+ Basic.Settings.General.OpenStatsOnStartup="Open stats dialog on startup"
+-Basic.Settings.General.HideOBSWindowsFromCapture="Hide OBS windows from screen capture"
+-Basic.Settings.General.HideOBSWindowsFromCapture.Tooltip="This setting will hide all non-projector OBS Studio windows from being captured by OBS and affects \nother applications, such as conferencing, screen sharing, remote support, screenshots, and other capture software."
+-Basic.Settings.General.HideOBSWindowsFromCapture.Message="Enabling this option hides all non-projector OBS Studio windows from being captured by OBS and affects other applications, such as conferencing, screen sharing, remote support, screenshots, and other capture software."
++Basic.Settings.General.HideOBSWindowsFromCapture="Hide Floppa Studio windows from screen capture"
++Basic.Settings.General.HideOBSWindowsFromCapture.Tooltip="This setting will hide all non-projector Floppa Studio windows from being captured by Floppa Studio and affects \nother applications, such as conferencing, screen sharing, remote support, screenshots, and other capture software."
++Basic.Settings.General.HideOBSWindowsFromCapture.Message="Enabling this option hides all non-projector Floppa Studio windows from being captured by Floppa Studio and affects other applications, such as conferencing, screen sharing, remote support, screenshots, and other capture software."
+ Basic.Settings.General.WarnBeforeStartingStream="Show confirmation dialog when starting streams"
+ Basic.Settings.General.WarnBeforeStoppingStream="Show confirmation dialog when stopping streams"
+ Basic.Settings.General.WarnBeforeStoppingRecord="Show confirmation dialog when stopping recording"
+@@ -1503,7 +1503,7 @@ BrowserSource.EnableHardwareAcceleration="Enable Browser Source Hardware Acceler
+ 
+ # about dialog
+ About="About"
+-About.Info="OBS Studio is a free and open source video recording and live streaming software."
++About.Info="Floppa Studio is a free and open source app for recording and live streaming, built from OBS Studio by the OBS Project and its contributors. It is not made by or connected with the OBS Project."
+ About.Donate="Make a Contribution"
+ About.GetInvolved="Get Involved"
+ About.Authors="Authors"
+@@ -1513,7 +1513,7 @@ About.Contribute="Support the OBS Project"
+ 
+ # Drag-drop URL
+ AddUrl.Title="Add Source via URL"
+-AddUrl.Text="You have dragged a URL into OBS. This will automatically add the link as a source. Continue?"
++AddUrl.Text="You have dragged a URL into Floppa Studio. This will automatically add the link as a source. Continue?"
+ AddUrl.Text.Url="URL: %1"
+ 
+ # Dynamic output size
+@@ -1542,8 +1542,8 @@ XSplitBroadcaster="XSplit Broadcaster"
+ 
+ # OBS restart
+ Restart="Restart"
+-NeedsRestart="OBS Studio needs to be restarted. Do you want to restart now?"
+-LoadProfileNeedsRestart="Profile contains settings that require restarting OBS:\n%1\n\nDo you want to restart OBS for these settings to take effect?"
++NeedsRestart="Floppa Studio needs to be restarted. Do you want to restart now?"
++LoadProfileNeedsRestart="Profile contains settings that require restarting Floppa Studio:\n%1\n\nDo you want to restart Floppa Studio for these settings to take effect?"
+ 
+ # Context Bar
+ ContextBar.NoSelectedSource="No source selected"
+@@ -1678,7 +1678,7 @@ MultitrackVideo.IncompatibleSettings.AudioChannelsMultiple="%1 requires multiple
+ # Plugin Manager window
+ Basic.OpenPluginManager="Plugin Manager"
+ PluginManager="Plugin Manager"
+-PluginManager.Restart="OBS Studio must be restarted to apply plugin changes"
++PluginManager.Restart="Floppa Studio must be restarted to apply plugin changes"
+ PluginManager.MissingPlugin="Missing Plugins"
+ PluginManager.SafeMode="All plugins temporarily disabled by Safe Mode"
+ PluginManager.Section.Discover="Browse"
 diff --git a/frontend/obs-main.cpp b/frontend/obs-main.cpp
 index 96248b4..23c282c 100644
 --- a/frontend/obs-main.cpp

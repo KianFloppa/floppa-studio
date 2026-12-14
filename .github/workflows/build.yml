@@ -38,6 +38,8 @@ jobs:
           if (-not (Test-Path -Path "$vsPath\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h")) { throw "ATL header not found" }
 
       - name: Build
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: ./build/build.ps1
 
       - name: Upload build

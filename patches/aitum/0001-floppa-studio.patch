@@ -14,7 +14,7 @@ index 6cb0c1b..7433f22 100644
  
  target_compile_options(
 diff --git a/src/aitum-stream-suite.cpp b/src/aitum-stream-suite.cpp
-index 4a1c2d5..2e43d9f 100644
+index 4a1c2d5..5880777 100644
 --- a/src/aitum-stream-suite.cpp
 +++ b/src/aitum-stream-suite.cpp
 @@ -825,9 +825,8 @@ void reset_extensions_dock_state()
@@ -29,7 +29,29 @@ index 4a1c2d5..2e43d9f 100644
  //,{"Design", reset_design_dock_state, QString::fromUtf8("🎨"), false}};
  
  static bool scene_collection_changing = false;
-@@ -1549,6 +1548,9 @@ bool load_cef();
+@@ -1503,17 +1502,10 @@ void load_current_profile_config()
+ 			}
+ 			std::string ss = "tab_show_" + std::get<0>(it);
+ 			auto show = obs_data_get_int(current_profile_config, ss.c_str());
+-			if (show == 1) {
+-				modesTabBar->setTabText(i, std::get<2>(it));
+-				modesTabBar->setTabIcon(i, QIcon());
+-			} else if (show == 2) {
+-				modesTabBar->setTabText(i, QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
+-				modesTabBar->setTabIcon(i, QIcon());
+-			} else {
+-				modesTabBar->setTabText(i, QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
+-				modesTabBar->setTabIcon(i, generateEmojiQIcon(std::get<2>(it),
+-									      modesTabBar->palette().color(QPalette::Text)));
+-			}
++			/* Floppa Studio: mode tabs are text only (no emoji icons) */
++			UNUSED_PARAMETER(show);
++			modesTabBar->setTabText(i, QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
++			modesTabBar->setTabIcon(i, QIcon());
+ 			break;
+ 		}
+ 	}
+@@ -1549,6 +1541,9 @@ bool load_cef();
  
  void load_browser_panels()
  {
@@ -39,7 +61,7 @@ index 4a1c2d5..2e43d9f 100644
  	if (!load_cef()) {
  		return;
  	}
-@@ -1597,6 +1599,7 @@ void load_browser_panels()
+@@ -1597,6 +1592,7 @@ void load_browser_panels()
  	}
  	obs_frontend_add_dock_by_id("AitumStreamSuiteSelect", obs_module_text("AitumStreamSuiteSelect"),
  				    new BrowserDock("select", url.c_str(), main_window));
@@ -47,7 +69,44 @@ index 4a1c2d5..2e43d9f 100644
  }
  
  void unload_browser_panels()
-@@ -2486,8 +2489,9 @@ bool obs_module_load(void)
+@@ -2120,7 +2116,7 @@ bool obs_module_load(void)
+ 	for (auto it : fixed_tabs) {
+ 		auto index = modesTabBar->addTab(QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
+ 		modesTabBar->setTabData(index, QString::fromUtf8(std::get<0>(it).c_str()));
+-		modesTabBar->setTabIcon(index, generateEmojiQIcon(std::get<2>(it), modesTabBar->palette().color(QPalette::Text)));
++		modesTabBar->setTabIcon(index, QIcon()); /* Floppa Studio: text only */
+ 		modesTabBar->setTabVisible(index, !std::get<3>(it) || QString::fromUtf8("Overlays") == modesTabBar->tabData(index));
+ 		modesTabBar->setTabToolTip(index, QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
+ 	}
+@@ -2200,7 +2196,9 @@ bool obs_module_load(void)
+ 		if (tab >= 0) {
+ 			auto d = modesTabBar->tabData(tab);
+ 			if (!d.isNull() && d.isValid() && !d.toString().isEmpty()) {
+-				auto sm = menu.addMenu(QString::fromUtf8(obs_module_text("TabShow")));
++				/* Floppa Studio: tabs are text only, so no icon/text choice */
++				QMenu unusedTabShowMenu;
++				auto sm = &unusedTabShowMenu;
+ 				auto a = sm->addAction(QString::fromUtf8(obs_module_text("IconOnly")), [tab, d] {
+ 					for (auto it : fixed_tabs) {
+ 						if (std::get<0>(it) == d.toString().toUtf8().constData()) {
+@@ -2388,6 +2386,8 @@ bool obs_module_load(void)
+ 	aitumSettingsWidget->setObjectName("AitumStreamSuiteSettingsButton");
+ 	QObject::connect(aitumSettingsAction, &QAction::triggered, [] { open_config_dialog(0, nullptr); });
+ 
++	/* Floppa Studio: Aitum's donate button (an emoji heart) is left out; Aitum is credited on the website and in README.txt */
++#if 0
+ 	// Contribute Button
+ 	auto contributeButton = toolbar->addAction(generateEmojiQIcon("❤️", toolbar->palette().color(QPalette::Text)),
+ 						   QString::fromUtf8(obs_module_text("Donate")));
+@@ -2398,6 +2398,7 @@ bool obs_module_load(void)
+ 	contributeButton->setToolTip(QString::fromUtf8(obs_module_text("AitumStreamSuiteDonate")));
+ 	QAction::connect(contributeButton, &QAction::triggered,
+ 			 [] { QDesktopServices::openUrl(QUrl("https://aitum.tv/contribute")); });
++#endif
+ 
+ 	// Aitum Button
+ 	auto aitumButton = toolbar->addAction(QIcon(":/aitum/media/aitum.png"), QString::fromUtf8(obs_module_text("Aitum")));
+@@ -2486,8 +2487,9 @@ bool obs_module_load(void)
  		url += pguid;
  	}
  
@@ -59,3 +118,122 @@ index 4a1c2d5..2e43d9f 100644
  	return true;
  }
  
+diff --git a/src/docks/output-dock.cpp b/src/docks/output-dock.cpp
+index 76337ad..8d0a787 100644
+--- a/src/docks/output-dock.cpp
++++ b/src/docks/output-dock.cpp
+@@ -719,6 +719,20 @@ obs_data_array_t *OutputDock::GetOutputsArray()
+ 	return outputs2;
+ }
+ 
++bool OutputDock::SetOutputStreamTarget(const char *output_name, const char *server, const char *key)
++{
++	auto on = QString::fromUtf8(output_name);
++	for (auto it = outputWidgets.begin(); it != outputWidgets.end(); it++) {
++		if ((*it)->objectName() == on) {
++			if (!(*it)->SetStreamTarget(server, key))
++				return false;
++			SaveSettings();
++			return true;
++		}
++	}
++	return false;
++}
++
+ bool OutputDock::AddChapterToOutput(const char *output_name, const char *chapter_name)
+ {
+ 	auto on = QString::fromUtf8(output_name);
+diff --git a/src/docks/output-dock.hpp b/src/docks/output-dock.hpp
+index 5653d48..69e2576 100644
+--- a/src/docks/output-dock.hpp
++++ b/src/docks/output-dock.hpp
+@@ -72,6 +72,7 @@ public:
+ 	void LoadSettings();
+ 	void SaveSettings();
+ 	bool AddChapterToOutput(const char *output_name, const char *chapter_name);
++	bool SetOutputStreamTarget(const char *output_name, const char *server, const char *key);
+ 
+ public slots:
+ 	void UpdateMainStreamStatus(bool active);
+diff --git a/src/utils/obs-websocket.cpp b/src/utils/obs-websocket.cpp
+index 7bf7010..f86fe61 100644
+--- a/src/utils/obs-websocket.cpp
++++ b/src/utils/obs-websocket.cpp
+@@ -205,6 +205,32 @@ void vendor_request_start_output(obs_data_t *request_data, obs_data_t *response_
+ 	obs_data_set_bool(response_data, "success", false);
+ }
+ 
++/* Floppa Studio: set server and/or key of a stream output that isn't live, then start it with start_output.
++ * Request: {"output": "<name>", "server": "rtmps://...", "key": "..."} (server or key may be left out). */
++void vendor_request_set_output_target(obs_data_t *request_data, obs_data_t *response_data, void *)
++{
++	const char *output_name = obs_data_get_string(request_data, "output");
++	if (output_name[0] == '\0') {
++		obs_data_set_string(response_data, "error", "'output' not set");
++		obs_data_set_bool(response_data, "success", false);
++		return;
++	}
++	if (!output_dock) {
++		obs_data_set_string(response_data, "error", "Output dock not available");
++		obs_data_set_bool(response_data, "success", false);
++		return;
++	}
++	const char *server = obs_data_get_string(request_data, "server");
++	const char *key = obs_data_get_string(request_data, "key");
++	bool ok = false;
++	QMetaObject::invokeMethod(
++		output_dock, [&ok, output_name, server, key] { ok = output_dock->SetOutputStreamTarget(output_name, server, key); },
++		Qt::BlockingQueuedConnection);
++	if (!ok)
++		obs_data_set_string(response_data, "error", "Output not found, not a stream output, or live right now");
++	obs_data_set_bool(response_data, "success", ok);
++}
++
+ void vendor_request_stop_output(obs_data_t *request_data, obs_data_t *response_data, void *)
+ {
+ 	const char *output_name = obs_data_get_string(request_data, "output");
+@@ -878,6 +904,7 @@ void load_obs_websocket()
+ 	obs_websocket_vendor_register_request(vendor, "get_outputs", vendor_request_get_outputs, nullptr);
+ 	obs_websocket_vendor_register_request(vendor, "start_output", vendor_request_start_output, nullptr);
+ 	obs_websocket_vendor_register_request(vendor, "stop_output", vendor_request_stop_output, nullptr);
++	obs_websocket_vendor_register_request(vendor, "set_output_target", vendor_request_set_output_target, nullptr);
+ 	obs_websocket_vendor_register_request(vendor, "start_all_outputs", vendor_request_start_all_outputs, nullptr);
+ 	obs_websocket_vendor_register_request(vendor, "stop_all_outputs", vendor_request_stop_all_outputs, nullptr);
+ 	obs_websocket_vendor_register_request(vendor, "start_all_streams", vendor_request_start_all_streams, nullptr);
+diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
+index 1b130e7..f402196 100644
+--- a/src/utils/widgets/output-widget.cpp
++++ b/src/utils/widgets/output-widget.cpp
+@@ -1494,6 +1494,19 @@ void OutputWidget::StopOutput()
+ 	}
+ }
+ 
++bool OutputWidget::SetStreamTarget(const char *server, const char *key)
++{
++	if (!settings || !IsStream())
++		return false;
++	if (output && obs_output_active(output))
++		return false;
++	if (server && *server)
++		obs_data_set_string(settings, "stream_server", server);
++	if (key && *key)
++		obs_data_set_string(settings, "stream_key", key);
++	return true;
++}
++
+ bool OutputWidget::IsStream() const
+ {
+ 	const auto output_type = obs_data_get_string(settings, "type");
+diff --git a/src/utils/widgets/output-widget.hpp b/src/utils/widgets/output-widget.hpp
+index f10e062..c2ecefe 100644
+--- a/src/utils/widgets/output-widget.hpp
++++ b/src/utils/widgets/output-widget.hpp
+@@ -53,6 +53,8 @@ public:
+ 	bool StartOutput(std::function<void()> onStarted);
+ 	void StopOutput();
+ 	bool IsStream() const;
++	/* Floppa Studio: change server and key of a stream output that is not live (e.g. Instagram, whose key changes every time) */
++	bool SetStreamTarget(const char *server, const char *key);
+ 	bool IsRecord() const;
+ 	const char* GetOutputType() const;
+ };

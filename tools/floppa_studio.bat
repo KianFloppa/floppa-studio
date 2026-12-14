@@ -1,11 +1,11 @@
 @echo off
 color 0A
-title Floppa Studio setup v1.0
-rem Floppa Studio setup v1.0: installs or updates Floppa Studio in Documents\FloppaStudio and can bring your OBS setup over.
+title Floppa Studio setup v1.1
+rem Floppa Studio setup v1.1: installs or updates Floppa Studio in Documents\FloppaStudio and can bring your OBS setup over.
 rem Lives in Documents\CLAUDE AI CONSOLE and updates itself from floppastudio.pages.dev.
 rem Source: https://github.com/KianFloppa/floppa-studio (tools/floppa_studio.bat, copied to updates/ by tools/build_site.py)
 setlocal EnableExtensions
-set "VER=1.0"
+set "VER=1.1"
 set "CONSOLE=%USERPROFILE%\Documents\CLAUDE AI CONSOLE"
 set "DEST=%USERPROFILE%\Documents\FloppaStudio"
 set "SITE=https://floppastudio.pages.dev"
@@ -61,7 +61,7 @@ if "%HAVE%"=="%LATEST%" (
 )
 
 :checkrun
-powershell -NoProfile -Command "if (Get-Process obs64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '%DEST%\*' }) { exit 1 }"
+powershell -NoProfile -Command "if (Get-Process FloppaStudio,obs64 -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '%DEST%\*' }) { exit 1 }"
 if errorlevel 1 (
   echo Floppa Studio is running. Close it, then press a key.
   pause >nul
@@ -118,17 +118,21 @@ echo Copied.
 
 :shortcut
 color 0A
-set "LNK=%USERPROFILE%\Desktop\Floppa Studio.lnk"
-if exist "%LNK%" goto :startit
+set "EXE=%DEST%\bin\64bit\FloppaStudio.exe"
+if not exist "%EXE%" set "EXE=%DEST%\bin\64bit\obs64.exe"
+rem an existing desktop shortcut is kept pointing at the current exe (the exe was renamed in 0.2.0)
+for /f "usebackq delims=" %%D in (`powershell -NoProfile -Command "[Environment]::GetFolderPath('Desktop')"`) do set "DESK=%%D"
+if exist "%DESK%\Floppa Studio.lnk" goto :mklnk
 echo.
 choice /c YN /m "Make a desktop shortcut"
 if errorlevel 2 goto :startit
-powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop') + '\Floppa Studio.lnk'); $s.TargetPath = '%DEST%\bin\64bit\obs64.exe'; $s.WorkingDirectory = '%DEST%\bin\64bit'; $s.Description = 'Floppa Studio'; $s.Save()"
+:mklnk
+powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut('%DESK%\Floppa Studio.lnk'); $s.TargetPath = '%EXE%'; $s.WorkingDirectory = '%DEST%\bin\64bit'; $s.IconLocation = '%EXE%,0'; $s.Description = 'Floppa Studio'; $s.Save()"
 
 :startit
 color 0A
 echo.
 choice /c YN /m "Start Floppa Studio now"
 if errorlevel 2 exit /b 0
-start "" /d "%DEST%\bin\64bit" "%DEST%\bin\64bit\obs64.exe"
+start "" /d "%DEST%\bin\64bit" "%EXE%"
 exit /b 0

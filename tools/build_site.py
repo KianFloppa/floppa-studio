@@ -185,6 +185,10 @@ DIFF = [
     ("Aitum version check (sent an install ID, showed partner ads)", "with the plugin", "taken out"),
     ("Aitum online docks (chat, activity, info, portal, overlays)", "with the plugin", "taken out"),
     ("Twitch and YouTube account login", "yes", "not included; stream keys work as usual"),
+    ("Input overlay (keys, mouse, controller on stream)", "plugin to install", "built in (Floppa Input Overlay)"),
+    ("Program name, texts and icon", "OBS", "FloppaStudio.exe, Floppa Studio texts in English, own icon"),
+    ("Compiler settings", "standard", "full inlining and whole-program optimization"),
+    ("Aitum mode tabs and toolbar", "emoji icons, donate heart", "plain text, no emoji"),
 ]
 KEPT = ["Game, window and display capture", "Cameras and capture cards that work with Windows", "Desktop and microphone audio, filters",
         "Images, text, browser sources and color sources", "AMD H.264, HEVC and AV1 encoders, and x264",
@@ -263,7 +267,7 @@ def download():
 <h2 class="sub" id="install">Install</h2>
 <ol class="steps">
 <li>Unzip {ZIP} to a folder of your choice, for example <code>Documents\\FloppaStudio</code>. Not into Program Files: Floppa Studio keeps its settings in its own folder.</li>
-<li>Start <code>bin\\64bit\\obs64.exe</code> in that folder. You can pin it to the taskbar or make a desktop shortcut.</li>
+<li>Start <code>bin\\64bit\\FloppaStudio.exe</code> in that folder. You can pin it to the taskbar or make a desktop shortcut.</li>
 <li>Your normal OBS install stays as it is. Both can be used side by side, just not streaming at the same time.</li>
 </ol>
 <h2 class="sub" id="move">Bring your OBS setup over</h2>
@@ -307,6 +311,10 @@ def features():
 <p>Send your stream to Twitch, YouTube, Kick, TikTok and any other RTMP service at the same time, from one app. Each output gets its own encoder, bitrate and resolution, for example AV1 at 1440p for YouTube and H.264 at 720p for Kick. Outputs can share one encoder where the settings allow it, which saves work on the graphics card.</p>
 <h2 id="vertical">Vertical canvas</h2>
 <p>A second 9:16 canvas with its own scenes and sources, next to your normal 16:9 stream. Stream it to TikTok, Instagram Live or YouTube Shorts while the main stream runs, or record it for clips.</p>
+<h2 id="instagram">Instagram Live</h2>
+<p>Instagram Live from a PC needs a public professional account with at least 1,000 followers and the Live Producer on instagram.com, and it gives a new stream key every time. Floppa Studio adds a remote request for that: <code>set_output_target</code> sets the server and key of a stream output, <code>start_output</code> starts it (Aitum's obs-websocket requests). Paste the new key once, and the Instagram output starts. End the live on Instagram first, then stop the output.</p>
+<h2 id="input-overlay">Input overlay built in</h2>
+<p>Floppa Input Overlay shows your keyboard, mouse and controller on stream. It's built in, so the source works without installing a plugin. It reads your keys through Windows' normal input functions, only on your PC, and never touches a game.</p>
 <h2 id="taken-out">What is different from OBS Studio</h2>
 {diff_table()}
 <h2>What stays</h2>
@@ -379,7 +387,7 @@ def privacy():
 <h2>3. The download</h2>
 <p>The zip file is too big for this website, so it is delivered by GitHub, Inc. (San Francisco, USA) from the project's GitHub releases. GitHub then processes your IP address and request in the same way, under its own privacy statement.</p>
 <h2>4. The app</h2>
-<p>Floppa Studio runs on your PC and keeps its settings, scenes, stream keys and logs in its own folder. It has no telemetry, no updater, and no crash or log uploads. It connects to the internet only for what you set up: the streaming services you send to, browser sources and docks you add, and the bandwidth test if you run it. When you open <b>Help &gt; About</b>, it loads the list of OBS supporters from obsproject.com, like OBS Studio does.</p>
+<p>Floppa Studio runs on your PC and keeps its settings, scenes, stream keys and logs in its own folder. The built-in input overlay reads your keyboard, mouse and controller only on your PC, to draw them on your stream; nothing of it leaves your PC except in the picture you stream. It has no telemetry, no updater, and no crash or log uploads. It connects to the internet only for what you set up: the streaming services you send to, browser sources and docks you add, and the bandwidth test if you run it. When you open <b>Help &gt; About</b>, it loads the list of OBS supporters from obsproject.com, like OBS Studio does.</p>
 <h2>5. Links to other sites</h2>
 <p>Links to GitHub, Patreon, Discord, my other sites and the imprint provider send nothing until you click them. Then their own privacy policies apply.</p>
 <h2>6. Email</h2>

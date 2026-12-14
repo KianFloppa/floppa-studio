@@ -1,3 +1,12 @@
 [
-  {"version": "0.1.0", "date": "", "notes": "First test build: OBS Studio 33.0.3 with Aitum Stream Suite 1.2.6 built in (multistream and vertical canvas). Taken out: AJA, DeckLink, NVIDIA NVENC and effects, Intel QuickSync, CoreAudio, VLC source, VST, WebRTC output, scripting, virtual camera, the updater, crash and log uploads, downloads from the OBS servers, and Aitum's version check, partner ads and online docks. Game capture uses the official, signed OBS files. Settings stay in the app's own folder, so your OBS install is not touched."}
+  {
+    "version": "0.2.0",
+    "date": "",
+    "notes": "The app is now FloppaStudio.exe and its own texts say Floppa Studio. Faster build settings (full inlining, whole-program optimization). Floppa Input Overlay is built in. Aitum's mode tabs are plain text without emoji, and its donate heart is gone. New remote request set_output_target sets the server and key of a stream output, for Instagram Live and other services whose key changes every time. The setup script knows the new exe name."
+  },
+  {
+    "version": "0.1.0",
+    "date": "",
+    "notes": "First test build: OBS Studio 33.0.3 with Aitum Stream Suite 1.2.6 built in (multistream and vertical canvas). Taken out: AJA, DeckLink, NVIDIA NVENC and effects, Intel QuickSync, CoreAudio, VLC source, VST, WebRTC output, scripting, virtual camera, the updater, crash and log uploads, downloads from the OBS servers, and Aitum's version check, partner ads and online docks. Game capture uses the official, signed OBS files. Settings stay in the app's own folder, so your OBS install is not touched."
+  }
 ]

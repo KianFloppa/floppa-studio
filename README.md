@@ -27,6 +27,10 @@ Floppa Studio is not made by or connected with the OBS Project or Aitum. Both pr
 | Aitum: version check to api.aitum.tv (sent the install ID, showed partner ads) | yes | taken out |
 | Aitum: online docks (chat, activity, info, portal, overlays from chat.aitumsuite.tv) | yes | taken out, each was a hidden Chromium page |
 | Twitch/YouTube account login | yes | not included (needs the OBS Project's private app keys); stream keys work as usual |
+| Input overlay (keys, mouse, controller on stream) | plugin to install | built in ([Floppa Input Overlay](https://github.com/KianFloppa/floppa-input-overlay)) |
+| Program name, texts, icon | OBS | `FloppaStudio.exe`, Floppa Studio texts in English, own icon |
+| Compiler settings | RelWithDebInfo | Release: full inlining, whole-program optimization (/GL, /LTCG), /OPT:REF,ICF |
+| Aitum mode tabs and toolbar | emoji icons, donate heart | plain text tabs, no emoji |
 
 Kept: game, window and display capture, cameras, audio, images, text, browser sources, all filters, AMD H.264,
 HEVC and AV1 encoders, x264, recording, replay buffer, Aitum multistream and vertical canvas, obs-websocket.
@@ -46,13 +50,29 @@ inside the download.
 
 1. Download `FloppaStudio-windows-x64.zip` from the website or the latest release.
 2. Unzip it to a folder of your choice, for example `C:\Users\<you>\FloppaStudio`.
-3. Start `bin\64bit\obs64.exe`.
+3. Start `bin\64bit\FloppaStudio.exe`.
+
+Easier: `floppa_studio.bat` from the website installs and updates Floppa Studio in `Documents\FloppaStudio`,
+checks the download's SHA-256, can copy your OBS setup over and makes a desktop shortcut.
 
 Settings, scenes and logs stay in `config\obs-studio` inside that folder. Your normal OBS install stays as it is,
 so both can be used side by side.
 
 To bring your OBS setup over: in OBS use Profile > Export and Scene Collection > Export, then in Floppa Studio
 Profile > Import and Scene Collection > Import. Stream keys are part of the profile; keep the exported files private.
+
+## Instagram Live and other changing stream keys
+
+The vertical canvas of Aitum Stream Suite can stream to Instagram Live (720x1280, 30 fps, 2,250-6,000 Kbps).
+Instagram gives a new key every time, so Floppa Studio adds a remote request to Aitum's obs-websocket vendor
+`aitum-stream-suite`:
+
+- `set_output_target` with `{"output": "<output name>", "server": "rtmps://...", "key": "..."}` sets the server and/or key
+  of a stream output that isn't live (and saves it in the profile),
+- then `start_output` with `{"output": "<output name>"}` starts it, `stop_output` stops it.
+
+Floppa StreamChat or any obs-websocket client can use this, so pasting the new key once starts the Instagram output.
+End the live in Instagram first, then stop the output.
 
 ## How it is built
 

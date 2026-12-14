@@ -1,6 +1,6 @@
 {
   "name": "Floppa Studio",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "obs": {
     "tag": "33.0.3",
     "repo": "https://github.com/obsproject/obs-studio",
@@ -10,5 +10,10 @@
   "aitum": {
     "tag": "1.2.6",
     "repo": "https://github.com/Aitum/obs-aitum-stream-suite"
+  },
+  "inputOverlay": {
+    "tag": "1.0.0",
+    "repo": "KianFloppa/floppa-input-overlay",
+    "asset": "*windows-x64.zip"
   }
 }

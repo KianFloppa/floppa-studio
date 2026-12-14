@@ -6,10 +6,12 @@
 #    (anti-cheats only allow those; a self-built hook would be blocked or flagged). Their signatures are checked.
 # 4. Packs FloppaStudio-windows-x64.zip.
 #
-# Usage (pwsh): ./build/build.ps1 [-Config RelWithDebInfo] [-Work C:\fs]
+# Usage (pwsh): ./build/build.ps1 [-Config Release] [-Work C:\fs]
+# Release instead of OBS's usual RelWithDebInfo: full inlining (/Ob2), whole-program optimization (/GL + /LTCG) and
+# /OPT:REF,ICF. Debug symbols are still written (separate pdbs zip).
 
 param(
-    [string] $Config = 'RelWithDebInfo',
+    [string] $Config = 'Release',
     [string] $Work = 'C:\fs'
 )
 
@@ -71,6 +73,7 @@ EndStep
 # release brings the current lists.
 $CmakeArgs = @(
     '--preset', 'windows-x64',
+    '-DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON',
     "-DOBS_VERSION_OVERRIDE=$ObsTag",
     "-DFLOPPA_STUDIO_VERSION=$Version",
     '-DENABLE_AJA=OFF',
@@ -147,6 +150,35 @@ foreach ($f in $HookFiles) {
 $Report | ForEach-Object { Write-Host $_ }
 EndStep
 
+# --- 3b. Floppa Input Overlay (Kian's own input overlay plugin, GPL-2.0) ---------------------------------------
+Step 'Floppa Input Overlay'
+$Io = $Spec.inputOverlay
+$IoDir = Join-Path $Work 'input-overlay'
+New-Item -ItemType Directory -Path $IoDir | Out-Null
+gh release download $Io.tag --repo $Io.repo --pattern $Io.asset --dir $IoDir
+$IoZip = Get-ChildItem -Path $IoDir -Filter '*.zip' | Select-Object -First 1
+if (-not $IoZip) { throw "No $($Io.asset) in $($Io.repo) release $($Io.tag)" }
+$IoHash = (Get-FileHash $IoZip.FullName -Algorithm SHA256).Hash.ToLower()
+if ($Io.sha256 -and $IoHash -ne $Io.sha256) { throw "$($IoZip.Name) has SHA-256 $IoHash, floppa.json expects $($Io.sha256)" }
+Write-Host "$($IoZip.Name) SHA-256 $IoHash"
+Expand-Archive -Path $IoZip.FullName -DestinationPath (Join-Path $IoDir 'x')
+$IoDll = Get-ChildItem -Path (Join-Path $IoDir 'x') -Recurse -Filter 'input-overlay.dll' | Select-Object -First 1
+if (-not $IoDll) { throw 'input-overlay.dll not found in the release zip' }
+if ($IoDll.Directory.Name -eq '64bit') {
+    # legacy layout: <name>/bin/64bit/<name>.dll + <name>/data -> portable legacy folders
+    $IoRoot = $IoDll.Directory.Parent.Parent.FullName
+    New-Item -ItemType Directory -Path (Join-Path $Out 'obs-plugins/64bit') -Force | Out-Null
+    Copy-Item "$($IoDll.Directory.FullName)\*" (Join-Path $Out 'obs-plugins/64bit') -Recurse -Force
+    Copy-Item (Join-Path $IoRoot 'data') (Join-Path $Out 'data/obs-plugins/input-overlay') -Recurse -Force
+} else {
+    # OBS 33 layout: <name>/<name>.dll + <name>/data -> <root>/plugins/<name>
+    New-Item -ItemType Directory -Path (Join-Path $Out 'plugins') -Force | Out-Null
+    Copy-Item $IoDll.Directory.FullName (Join-Path $Out 'plugins/input-overlay') -Recurse -Force
+}
+$Report += ''
+$Report += "Floppa Input Overlay $($Io.tag) from https://github.com/$($Io.repo) ($($IoZip.Name), SHA-256 $IoHash)"
+EndStep
+
 # --- 4. Package --------------------------------------------------------------------------------------------------
 Step 'Package'
 # Debug symbols go in a separate zip (kept as a build artifact for crash reports, not in the download).
@@ -171,7 +203,7 @@ Copy-Item "$Root/LICENSE" (Join-Path $Out 'LICENSE.txt')
     'Source code of this exact build, with every change: https://github.com/KianFloppa/floppa-studio',
     "  (floppa.json pins the versions, patches/ holds the changes, build/build.ps1 is the build).",
     '',
-    'Start: bin\64bit\obs64.exe',
+    'Start: bin\64bit\FloppaStudio.exe (or use floppa_studio.bat from the website to install and update)',
     'Website: https://floppastudio.pages.dev',
     '',
     $Report
@@ -188,7 +220,7 @@ $ZipHash = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower()
 $Size = [math]::Round((Get-Item $Zip).Length / 1MB, 1)
 Set-Content -Path (Join-Path $Dist 'FloppaStudio-windows-x64.zip.sha256') -Value "$ZipHash  FloppaStudio-windows-x64.zip"
 Set-Content -Path (Join-Path $Dist 'build-info.json') -Value (@{
-    version = $Version; obs = $ObsTag; aitum = $AitumTag; sha256 = $ZipHash; sizeMB = $Size
+    version = $Version; obs = $ObsTag; aitum = $AitumTag; inputOverlay = $Spec.inputOverlay.tag; sha256 = $ZipHash; sizeMB = $Size
     modules = @(Get-ChildItem -Path (Join-Path $Out 'core') -Directory | ForEach-Object { $_.Name })
 } | ConvertTo-Json)
 Write-Host "FloppaStudio-windows-x64.zip: $Size MB, SHA-256 $ZipHash"
