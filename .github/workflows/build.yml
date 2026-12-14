@@ -26,6 +26,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Same step as OBS's own CI: the runner's VS lacks the ATL headers for the 14.44 toolset OBS builds with.
+      - name: Install MSVC 14.44 ATL
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -latest -property installationPath
+          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
+          $argList = "modify --installPath `"$vsPath`" --add Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL --quiet --norestart --nocache"
+          $proc = Start-Process -FilePath $installer -ArgumentList $argList -Wait -PassThru
+          if ($proc.ExitCode -notin 0, 3010) { throw "bad exit code: $($proc.ExitCode)" }
+          if (-not (Test-Path -Path "$vsPath\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h")) { throw "ATL header not found" }
+
       - name: Build
         run: ./build/build.ps1
 
