@@ -196,6 +196,9 @@ DIFF = [
     ("Ignore streaming service recommendations", "checkbox", "taken out; the platforms' limits are always followed"),
     ("Downscale filters", "Bilinear, Area, Bicubic, Lanczos", "Lanczos (default) and Bicubic"),
     ("FPS choices", "10 values, whole and fractional numbers", "30, 60 or your own whole number"),
+    ("Deinterlacing", "8 modes for interlaced video", "taken out"),
+    ("Window capture methods", "Automatic, Windows Graphics Capture, BitBlt", "Windows Graphics Capture only"),
+    ("Game capture SLI/Crossfire mode", "checkbox", "taken out (official capture files unchanged)"),
     ("Audio sample rate", "44.1 or 48 kHz", "always 48 kHz"),
     ("x264 low CPU usage preset", "in Simple output", "taken out"),
     ("Updates", "OBS updater", "own updater: asks UPDATE NOW or SKIP VERSION at start, small update downloads"),
@@ -362,7 +365,7 @@ def anti_cheat():
 <li>It checks the signatures of the hook files and copies these official files into Floppa Studio:</li>
 </ol>
 <ul class="ticks">{flist}</ul>
-<p>The game capture code itself isn't changed. Inside every download, <code>README.txt</code> lists these files with their SHA-256 and signer, so you can check them yourself. The build script is public: <a href="{GITHUB}/blob/main/build/build.ps1" rel="noopener">build/build.ps1</a>.</p>
+<p>The capture files that go into games are never changed. Only two old settings were taken out of the source windows: SLI/Crossfire mode in Game Capture and the BitBlt method in Window Capture. Inside every download, <code>README.txt</code> lists these files with their SHA-256 and signer, so you can check them yourself. The build script is public: <a href="{GITHUB}/blob/main/build/build.ps1" rel="noopener">build/build.ps1</a>.</p>
 <h2>If a game blocks game capture</h2>
 <p>Some games allow no game capture at all, or only from programs they know. Then use <b>Window Capture</b> with the capture method <b>Windows 10 (1903 and up)</b>, or <b>Display Capture</b>. Both only take the picture Windows already shows and never touch the game.</p>
 <h2>Game rules</h2>

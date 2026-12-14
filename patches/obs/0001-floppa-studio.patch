@@ -1859,7 +1859,7 @@ index 1b2b825..8dd83b9 100644
  	obs_data_set_int(data.get(), "samplerate", sampleRate);
  
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..b748e6b 100644
+index 049a8b8..52bb835 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -337,7 +337,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
@@ -1914,7 +1914,15 @@ index 049a8b8..b748e6b 100644
  #ifndef WHATSNEW_ENABLED
  	delete ui->actionShowWhatsNew;
  	ui->actionShowWhatsNew = nullptr;
-@@ -1380,15 +1389,8 @@ static inline enum obs_scale_type GetScaleType(ConfigFile &activeConfiguration)
+@@ -1299,7 +1308,6 @@ void OBSBasic::applicationShutdown() noexcept
+ 	delete colorMenu;
+ 	delete colorWidgetAction;
+ 	delete colorSelect;
+-	delete deinterlaceMenu;
+ 	delete perSceneTransitionMenu;
+ 	delete shortcutFilter;
+ 	delete programOptions;
+@@ -1380,15 +1388,8 @@ static inline enum obs_scale_type GetScaleType(ConfigFile &activeConfiguration)
  {
  	const char *scaleTypeStr = config_get_string(activeConfiguration, "Video", "ScaleType");
  
@@ -1932,7 +1940,7 @@ index 049a8b8..b748e6b 100644
  }
  
  static inline enum video_format GetVideoFormatFromName(const char *name)
-@@ -1528,7 +1530,7 @@ bool OBSBasic::ResetAudio()
+@@ -1528,7 +1529,7 @@ bool OBSBasic::ResetAudio()
  	ProfileScope("OBSBasic::ResetAudio");
  
  	struct obs_audio_info2 ai = {};
@@ -1941,7 +1949,7 @@ index 049a8b8..b748e6b 100644
  
  	const char *channelSetupStr = config_get_string(activeConfiguration, "Audio", "ChannelSetup");
  
-@@ -1660,39 +1662,10 @@ void OBSBasic::changeEvent(QEvent *event)
+@@ -1660,39 +1661,10 @@ void OBSBasic::changeEvent(QEvent *event)
  
  void OBSBasic::GetFPSCommon(uint32_t &num, uint32_t &den) const
  {
@@ -1984,7 +1992,7 @@ index 049a8b8..b748e6b 100644
  }
  
  void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
-@@ -1701,12 +1674,6 @@ void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
+@@ -1701,12 +1673,6 @@ void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
  	den = 1;
  }
  
@@ -1997,7 +2005,7 @@ index 049a8b8..b748e6b 100644
  void OBSBasic::GetFPSNanoseconds(uint32_t &num, uint32_t &den) const
  {
  	num = 1000000000;
-@@ -1719,8 +1686,6 @@ void OBSBasic::GetConfigFPS(uint32_t &num, uint32_t &den) const
+@@ -1719,8 +1685,6 @@ void OBSBasic::GetConfigFPS(uint32_t &num, uint32_t &den) const
  
  	if (type == 1) { //"Integer"
  		GetFPSInteger(num, den);
@@ -2006,7 +2014,7 @@ index 049a8b8..b748e6b 100644
  	}
  	/*
  	 * 	else if (false) //"Nanoseconds", currently not implemented
-@@ -1982,18 +1947,13 @@ void OBSBasic::UpdateTitleBar()
+@@ -1982,18 +1946,13 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -2028,7 +2036,7 @@ index 049a8b8..b748e6b 100644
  	name << " - " << Str("TitleBar.Profile") << ": " << profile;
  	name << " - " << Str("TitleBar.Scenes") << ": " << sceneCollection;
 diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
-index 571de9f..c47f4e7 100644
+index 571de9f..6154c19 100644
 --- a/frontend/widgets/OBSBasic.hpp
 +++ b/frontend/widgets/OBSBasic.hpp
 @@ -75,7 +75,6 @@ enum class ItemPasteType { Invalid, Reference, Duplicate, Both };
@@ -2056,7 +2064,15 @@ index 571de9f..c47f4e7 100644
  	void GetFPSNanoseconds(uint32_t &num, uint32_t &den) const;
  	void GetConfigFPS(uint32_t &num, uint32_t &den) const;
  
-@@ -652,7 +648,6 @@ private slots:
+@@ -592,7 +588,6 @@ private:
+ 	QPointer<QMenu> blendingMethodMenu;
+ 	QPointer<QMenu> blendingModeMenu;
+ 	QPointer<QMenu> colorMenu;
+-	QPointer<QMenu> deinterlaceMenu;
+ 
+ 	QPointer<QWidgetAction> colorWidgetAction;
+ 	QPointer<ColorSelect> colorSelect;
+@@ -652,7 +647,6 @@ private slots:
  	void on_toggleListboxToolbars_toggled(bool visible);
  	void on_toggleStatusBar_toggled(bool visible);
  
@@ -2064,7 +2080,7 @@ index 571de9f..c47f4e7 100644
  	void on_stats_triggered();
  	void on_idianPlayground_triggered();
  
-@@ -695,7 +690,6 @@ private:
+@@ -695,7 +689,6 @@ private:
  	{
  		if (ui->profileMenu->isEnabled() || force) {
  			ui->profileMenu->setEnabled(false);
@@ -2072,7 +2088,7 @@ index 571de9f..c47f4e7 100644
  			App()->IncrementSleepInhibition();
  			UpdateProcessPriority();
  
-@@ -721,7 +715,6 @@ private:
+@@ -721,7 +714,6 @@ private:
  	{
  		if (!outputHandler->Active() && !ui->profileMenu->isEnabled()) {
  			ui->profileMenu->setEnabled(true);
@@ -2080,7 +2096,7 @@ index 571de9f..c47f4e7 100644
  			App()->DecrementSleepInhibition();
  			ClearProcessPriority();
  
-@@ -905,7 +898,7 @@ signals:
+@@ -905,7 +897,7 @@ signals:
  private:
  	OBSProfileCache profiles{};
  
@@ -2089,6 +2105,23 @@ index 571de9f..c47f4e7 100644
  	void SetupDuplicateProfile(const std::string &profileName);
  	void SetupRenameProfile(const std::string &profileName);
  
+@@ -1196,8 +1188,6 @@ private slots:
+ 	void ReorderSources(OBSScene scene);
+ 	void RefreshSources(OBSScene scene);
+ 
+-	void SetDeinterlacingMode();
+-	void SetDeinterlacingOrder();
+ 
+ 	void SetScaleFilter();
+ 
+@@ -1246,7 +1236,6 @@ private slots:
+ public:
+ 	void ResetAudioDevice(const char *sourceId, const char *deviceId, const char *deviceDesc, int channel);
+ 
+-	QMenu *AddDeinterlacingMenu(QMenu *menu, obs_source_t *source);
+ 	QMenu *AddScaleFilteringMenu(QMenu *menu, obs_sceneitem_t *item);
+ 	QMenu *AddBlendingMethodMenu(QMenu *menu, obs_sceneitem_t *item);
+ 	QMenu *AddBlendingModeMenu(QMenu *menu, obs_sceneitem_t *item);
 diff --git a/frontend/widgets/OBSBasic_MainControls.cpp b/frontend/widgets/OBSBasic_MainControls.cpp
 index 97db563..b6a0a75 100644
 --- a/frontend/widgets/OBSBasic_MainControls.cpp
@@ -2197,6 +2230,145 @@ index f960323..5fd4312 100644
  	} catch (const std::invalid_argument &error) {
  		blog(LOG_ERROR, "%s", error.what());
  	} catch (const std::logic_error &error) {
+diff --git a/frontend/widgets/OBSBasic_SceneItems.cpp b/frontend/widgets/OBSBasic_SceneItems.cpp
+index 14229d5..d5c07bc 100644
+--- a/frontend/widgets/OBSBasic_SceneItems.cpp
++++ b/frontend/widgets/OBSBasic_SceneItems.cpp
+@@ -257,102 +257,6 @@ void OBSBasic::ResetAudioDevice(const char *sourceId, const char *deviceId, cons
+ 	}
+ }
+ 
+-void OBSBasic::SetDeinterlacingMode()
+-{
+-	QAction *action = reinterpret_cast<QAction *>(sender());
+-	obs_deinterlace_mode mode = (obs_deinterlace_mode)action->property("mode").toInt();
+-	OBSSceneItem sceneItem = GetCurrentSceneItem();
+-	obs_source_t *source = obs_sceneitem_get_source(sceneItem);
+-
+-	obs_deinterlace_mode oldMode = obs_source_get_deinterlace_mode(source);
+-	obs_source_set_deinterlace_mode(source, mode);
+-
+-	auto undo_redo = [](const std::string &uuid, obs_deinterlace_mode val) {
+-		OBSSourceAutoRelease source = obs_get_source_by_uuid(uuid.c_str());
+-		if (source) {
+-			obs_source_set_deinterlace_mode(source, val);
+-		}
+-	};
+-
+-	const char *uuid = obs_source_get_uuid(source);
+-
+-	if (uuid && *uuid) {
+-		QString actionString = QTStr("Undo.DeinterlacingMode").arg(obs_source_get_name(source));
+-
+-		auto undoFunction = std::bind(undo_redo, std::placeholders::_1, oldMode);
+-		auto redoFunction = std::bind(undo_redo, std::placeholders::_1, mode);
+-
+-		undo_s.add_action(actionString, undoFunction, redoFunction, uuid, uuid);
+-	}
+-}
+-
+-void OBSBasic::SetDeinterlacingOrder()
+-{
+-	QAction *action = reinterpret_cast<QAction *>(sender());
+-	obs_deinterlace_field_order order = (obs_deinterlace_field_order)action->property("order").toInt();
+-	OBSSceneItem sceneItem = GetCurrentSceneItem();
+-	obs_source_t *source = obs_sceneitem_get_source(sceneItem);
+-
+-	obs_deinterlace_field_order oldOrder = obs_source_get_deinterlace_field_order(source);
+-	obs_source_set_deinterlace_field_order(source, order);
+-
+-	auto undo_redo = [](const std::string &uuid, obs_deinterlace_field_order val) {
+-		OBSSourceAutoRelease source = obs_get_source_by_uuid(uuid.c_str());
+-		if (source) {
+-			obs_source_set_deinterlace_field_order(source, val);
+-		}
+-	};
+-
+-	const char *uuid = obs_source_get_uuid(source);
+-
+-	if (uuid && *uuid) {
+-		QString actionString = QTStr("Undo.DeinterlacingOrder").arg(obs_source_get_name(source));
+-
+-		auto undoFunction = std::bind(undo_redo, std::placeholders::_1, oldOrder);
+-		auto redoFunction = std::bind(undo_redo, std::placeholders::_1, order);
+-
+-		undo_s.add_action(actionString, undoFunction, redoFunction, uuid, uuid);
+-	}
+-}
+-
+-QMenu *OBSBasic::AddDeinterlacingMenu(QMenu *menu, obs_source_t *source)
+-{
+-	obs_deinterlace_mode deinterlaceMode = obs_source_get_deinterlace_mode(source);
+-	obs_deinterlace_field_order deinterlaceOrder = obs_source_get_deinterlace_field_order(source);
+-	QAction *action;
+-
+-#define ADD_MODE(name, mode)                                                             \
+-	action = menu->addAction(QTStr("" name), this, &OBSBasic::SetDeinterlacingMode); \
+-	action->setProperty("mode", (int)mode);                                          \
+-	action->setCheckable(true);                                                      \
+-	action->setChecked(deinterlaceMode == mode);
+-
+-	ADD_MODE("Disable", OBS_DEINTERLACE_MODE_DISABLE);
+-	ADD_MODE("Deinterlacing.Discard", OBS_DEINTERLACE_MODE_DISCARD);
+-	ADD_MODE("Deinterlacing.Retro", OBS_DEINTERLACE_MODE_RETRO);
+-	ADD_MODE("Deinterlacing.Blend", OBS_DEINTERLACE_MODE_BLEND);
+-	ADD_MODE("Deinterlacing.Blend2x", OBS_DEINTERLACE_MODE_BLEND_2X);
+-	ADD_MODE("Deinterlacing.Linear", OBS_DEINTERLACE_MODE_LINEAR);
+-	ADD_MODE("Deinterlacing.Linear2x", OBS_DEINTERLACE_MODE_LINEAR_2X);
+-	ADD_MODE("Deinterlacing.Yadif", OBS_DEINTERLACE_MODE_YADIF);
+-	ADD_MODE("Deinterlacing.Yadif2x", OBS_DEINTERLACE_MODE_YADIF_2X);
+-#undef ADD_MODE
+-
+-	menu->addSeparator();
+-
+-#define ADD_ORDER(name, order)                                                                          \
+-	action = menu->addAction(QTStr("Deinterlacing." name), this, &OBSBasic::SetDeinterlacingOrder); \
+-	action->setProperty("order", (int)order);                                                       \
+-	action->setCheckable(true);                                                                     \
+-	action->setChecked(deinterlaceOrder == order);
+-
+-	ADD_ORDER("TopFieldFirst", OBS_DEINTERLACE_FIELD_ORDER_TOP);
+-	ADD_ORDER("BottomFieldFirst", OBS_DEINTERLACE_FIELD_ORDER_BOTTOM);
+-#undef ADD_ORDER
+-
+-	return menu;
+-}
+-
+ void OBSBasic::SetScaleFilter()
+ {
+ 	QAction *action = reinterpret_cast<QAction *>(sender());
+@@ -580,12 +484,10 @@ void OBSBasic::CreateSourcePopupMenu(int idx, bool preview)
+ 	delete colorMenu;
+ 	delete colorWidgetAction;
+ 	delete colorSelect;
+-	delete deinterlaceMenu;
+ 
+ 	OBSSceneItem sceneItem;
+ 	obs_source_t *source;
+ 	uint32_t flags;
+-	bool isAsyncVideo = false;
+ 	bool hasAudio = false;
+ 	bool hasVideo = false;
+ 
+@@ -595,7 +497,6 @@ void OBSBasic::CreateSourcePopupMenu(int idx, bool preview)
+ 		sceneItem = ui->sources->Get(idx);
+ 		source = obs_sceneitem_get_source(sceneItem);
+ 		flags = obs_source_get_output_flags(source);
+-		isAsyncVideo = (flags & OBS_SOURCE_ASYNC_VIDEO) == OBS_SOURCE_ASYNC_VIDEO;
+ 		hasAudio = (flags & OBS_SOURCE_AUDIO) == OBS_SOURCE_AUDIO;
+ 		hasVideo = (flags & OBS_SOURCE_VIDEO) == OBS_SOURCE_VIDEO;
+ 	}
+@@ -691,10 +592,6 @@ void OBSBasic::CreateSourcePopupMenu(int idx, bool preview)
+ 			popup.addMenu(AddBlendingModeMenu(blendingModeMenu, sceneItem));
+ 			blendingMethodMenu = new QMenu(QTStr("BlendingMethod"));
+ 			popup.addMenu(AddBlendingMethodMenu(blendingMethodMenu, sceneItem));
+-			if (isAsyncVideo) {
+-				deinterlaceMenu = new QMenu(QTStr("Deinterlacing"));
+-				popup.addMenu(AddDeinterlacingMenu(deinterlaceMenu, source));
+-			}
+ 
+ 			popup.addMenu(CreateVisibilityTransitionMenu(true));
+ 			popup.addMenu(CreateVisibilityTransitionMenu(false));
 diff --git a/frontend/widgets/OBSBasic_SysTray.cpp b/frontend/widgets/OBSBasic_SysTray.cpp
 index d2a2c3a..a7af5c0 100644
 --- a/frontend/widgets/OBSBasic_SysTray.cpp
@@ -5346,6 +5518,1178 @@ index 5a1bfed..0000000
 -		obs_reset_video(&newOVI);
 -	}
 -};
+diff --git a/libobs/data/deinterlace_base.effect b/libobs/data/deinterlace_base.effect
+deleted file mode 100644
+index f20e810..0000000
+--- a/libobs/data/deinterlace_base.effect
++++ /dev/null
+@@ -1,325 +0,0 @@
+-/*
+- * Copyright (c) 2023 Ruwen Hahn <palana@stunned.de>
+- *                    John R. Bradley <jrb@turrettech.com>
+- *                    Lain Bailey <lain@obsproject.com>
+- *
+- * Permission to use, copy, modify, and distribute this software for any
+- * purpose with or without fee is hereby granted, provided that the above
+- * copyright notice and this permission notice appear in all copies.
+- *
+- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+- * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+- * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+- * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+- * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+- */
+-
+-#include "color.effect"
+-
+-uniform float4x4 ViewProj;
+-uniform texture2d image;
+-uniform float multiplier;
+-
+-uniform texture2d previous_image;
+-uniform float2 dimensions;
+-uniform int field_order;
+-uniform bool frame2;
+-
+-sampler_state textureSampler {
+-	Filter    = Linear;
+-	AddressU  = Clamp;
+-	AddressV  = Clamp;
+-};
+-
+-struct VertData {
+-	float4 pos : POSITION;
+-	float2 uv  : TEXCOORD0;
+-};
+-
+-int3 select(int2 texel, int x, int y)
+-{
+-	return int3(texel + int2(x, y), 0);
+-}
+-
+-float4 load_at_prev(int2 texel, int x, int y)
+-{
+-	return previous_image.Load(select(texel, x, y));
+-}
+-
+-float4 load_at_image(int2 texel, int x, int y)
+-{
+-	return image.Load(select(texel, x, y));
+-}
+-
+-float4 load_at(int2 texel, int x, int y, int field)
+-{
+-	if(field == 0)
+-		return load_at_image(texel, x, y);
+-	else
+-		return load_at_prev(texel, x, y);
+-}
+-
+-#define YADIF_UPDATE(c, level) 	\
+-	if(score.c < spatial_score.c) \
+-	{ \
+-		spatial_score.c = score.c; \
+-		spatial_pred.c = (load_at(texel, level, -1, field) + load_at(texel, -level, 1, field)).c / 2; \
+-
+-#define YADIF_CHECK_ONE(level, c) \
+-{ \
+-	float4 score = abs(load_at(texel, -1 + level, 1, field) - load_at(texel, -1 - level, -1, field)) + \
+-	               abs(load_at(texel, level,      1, field) - load_at(texel, -level,     -1, field)) + \
+-	               abs(load_at(texel, 1 + level,  1, field) - load_at(texel, 1 - level,  -1, field)); \
+-	YADIF_UPDATE(c, level) } \
+-}
+-
+-#define YADIF_CHECK(level) \
+-{ \
+-	float4 score = abs(load_at(texel, -1 + level, 1, field) - load_at(texel, -1 - level, -1, field)) + \
+-	               abs(load_at(texel, level,      1, field) - load_at(texel, -level,     -1, field)) + \
+-	               abs(load_at(texel, 1 + level,  1, field) - load_at(texel, 1 - level,  -1, field)); \
+-	YADIF_UPDATE(r, level) YADIF_CHECK_ONE(level * 2, r) } \
+-	YADIF_UPDATE(g, level) YADIF_CHECK_ONE(level * 2, g) } \
+-	YADIF_UPDATE(b, level) YADIF_CHECK_ONE(level * 2, b) } \
+-	YADIF_UPDATE(a, level) YADIF_CHECK_ONE(level * 2, a) } \
+-}
+-
+-float4 texel_at_yadif(int2 texel, int field, bool mode0)
+-{
+-	if((texel.y % 2) == field)
+-		return load_at(texel, 0, 0, field);
+-
+-	#define YADIF_AVG(x_off, y_off) ((load_at_prev(texel, x_off, y_off) + load_at_image(texel, x_off, y_off))/2)
+-	float4 c = load_at(texel, 0, 1, field),
+-	       d = YADIF_AVG(0, 0),
+-	       e = load_at(texel, 0, -1, field);
+-
+-	float4 temporal_diff0 = (abs(load_at_prev(texel,  0, 0)      -     load_at_image(texel, 0, 0)))      / 2,
+-	       temporal_diff1 = (abs(load_at_prev(texel,  0, 1) - c) + abs(load_at_prev(texel,  0, -1) - e)) / 2,
+-	       temporal_diff2 = (abs(load_at_image(texel, 0, 1) - c) + abs(load_at_image(texel, 0, -1) - e)) / 2,
+-	       diff = max(temporal_diff0, max(temporal_diff1, temporal_diff2));
+-
+-	float4 spatial_pred = (c + e) / 2,
+-	       spatial_score = abs(load_at(texel, -1, 1, field) - load_at(texel, -1, -1, field)) +
+-	                       abs(c - e) +
+-	                       abs(load_at(texel, 1,  1, field) - load_at(texel, 1,  -1, field)) - 1;
+-
+-	YADIF_CHECK(-1)
+-	YADIF_CHECK(1)
+-
+-	if (mode0) {
+-		float4 b = YADIF_AVG(0, 2),
+-		       f = YADIF_AVG(0, -2);
+-
+-		float4 max_ = max(d - e, max(d - c, min(b - c, f - e))),
+-		       min_ = min(d - e, min(d - c, max(b - c, f - e)));
+-
+-		diff = max(diff, max(min_, -max_));
+-	} else {
+-		diff = max(diff, max(min(d - e, d - c), -max(d - e, d - c)));
+-	}
+-
+-#define YADIF_SPATIAL(c) \
+-{ \
+-	if(spatial_pred.c > d.c + diff.c) \
+-		spatial_pred.c = d.c + diff.c; \
+-	else if(spatial_pred.c < d.c - diff.c) \
+-		spatial_pred.c = d.c - diff.c; \
+-}
+-
+-	YADIF_SPATIAL(r)
+-	YADIF_SPATIAL(g)
+-	YADIF_SPATIAL(b)
+-	YADIF_SPATIAL(a)
+-
+-	return spatial_pred;
+-}
+-
+-float4 texel_at_yadif_2x(int2 texel, int field, bool mode0)
+-{
+-	field = frame2 ? (1 - field) : field;
+-	return texel_at_yadif(texel, field, mode0);
+-}
+-
+-float4 texel_at_discard(int2 texel, int field)
+-{
+-	texel.y = texel.y / 2 * 2;
+-	return load_at_image(texel, 0, field);
+-}
+-
+-float4 texel_at_discard_2x(int2 texel, int field)
+-{
+-	field = frame2 ? field : (1 - field);
+-	return texel_at_discard(texel, field);
+-}
+-
+-float4 texel_at_blend(int2 texel, int field)
+-{
+-	return (load_at_image(texel, 0, 0) + load_at_image(texel, 0, 1)) / 2;
+-}
+-
+-float4 texel_at_blend_2x(int2 texel, int field)
+-{
+-	if (!frame2)
+-		return (load_at_image(texel, 0, 0) +
+-		        load_at_prev(texel, 0, 1)) / 2;
+-	else
+-		return (load_at_image(texel, 0, 0) +
+-		        load_at_image(texel, 0, 1)) / 2;
+-}
+-
+-float4 texel_at_linear(int2 texel, int field)
+-{
+-	if ((texel.y % 2) == field)
+-		return load_at_image(texel, 0, 0);
+-	return (load_at_image(texel, 0, -1) + load_at_image(texel, 0, 1)) / 2;
+-}
+-
+-float4 texel_at_linear_2x(int2 texel, int field)
+-{
+-	field = frame2 ? field : (1 - field);
+-	return texel_at_linear(texel, field);
+-}
+-
+-float4 texel_at_yadif_discard(int2 texel, int field)
+-{
+-	return (texel_at_yadif(texel, field, true) + texel_at_discard(texel, field)) / 2;
+-}
+-
+-float4 texel_at_yadif_discard_2x(int2 texel, int field)
+-{
+-	field = frame2 ? (1 - field) : field;
+-	return (texel_at_yadif(texel, field, true) + texel_at_discard(texel, field)) / 2;
+-}
+-
+-int2 pixel_uv(float2 uv)
+-{
+-	return int2(uv * dimensions);
+-}
+-
+-float4 PSYadifMode0RGBA(VertData v_in) : TARGET
+-{
+-	return texel_at_yadif(pixel_uv(v_in.uv), field_order, true);
+-}
+-
+-float4 PSYadifMode0RGBA_2x(VertData v_in) : TARGET
+-{
+-	return texel_at_yadif_2x(pixel_uv(v_in.uv), field_order, true);
+-}
+-
+-float4 PSYadifMode2RGBA(VertData v_in) : TARGET
+-{
+-	return texel_at_yadif(pixel_uv(v_in.uv), field_order, false);
+-}
+-
+-float4 PSYadifMode2RGBA_2x(VertData v_in) : TARGET
+-{
+-	return texel_at_yadif_2x(pixel_uv(v_in.uv), field_order, false);
+-}
+-
+-float4 PSYadifDiscardRGBA(VertData v_in) : TARGET
+-{
+-	return texel_at_yadif_discard(pixel_uv(v_in.uv), field_order);
+-}
+-
+-float4 PSYadifDiscardRGBA_2x(VertData v_in) : TARGET
+-{
+-	return texel_at_yadif_discard_2x(pixel_uv(v_in.uv), field_order);
+-}
+-
+-float4 PSLinearRGBA(VertData v_in) : TARGET
+-{
+-	return texel_at_linear(pixel_uv(v_in.uv), field_order);
+-}
+-
+-float4 PSLinearRGBA_2x(VertData v_in) : TARGET
+-{
+-	return texel_at_linear_2x(pixel_uv(v_in.uv), field_order);
+-}
+-
+-float4 PSDiscardRGBA(VertData v_in) : TARGET
+-{
+-	return texel_at_discard(pixel_uv(v_in.uv), field_order);
+-}
+-
+-float4 PSDiscardRGBA_2x(VertData v_in) : TARGET
+-{
+-	return texel_at_discard_2x(pixel_uv(v_in.uv), field_order);
+-}
+-
+-float4 PSBlendRGBA(VertData v_in) : TARGET
+-{
+-	return texel_at_blend(pixel_uv(v_in.uv), field_order);
+-}
+-
+-float4 PSBlendRGBA_2x(VertData v_in) : TARGET
+-{
+-	return texel_at_blend_2x(pixel_uv(v_in.uv), field_order);
+-}
+-
+-VertData VSDefault(VertData v_in)
+-{
+-	VertData vert_out;
+-	vert_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+-	vert_out.uv  = v_in.uv;
+-	return vert_out;
+-}
+-
+-#define TECHNIQUE(rgba_ps, rgba_ps_multiply, rgba_ps_tonemap, rgba_ps_multiply_tonemap) \
+-float4 rgba_ps_multiply(VertData v_in) : TARGET \
+-{ \
+-	float4 rgba = rgba_ps(v_in); \
+-	rgba.rgb *= multiplier; \
+-	return rgba; \
+-} \
+-float4 rgba_ps_tonemap(VertData v_in) : TARGET \
+-{ \
+-	float4 rgba = rgba_ps(v_in); \
+-	rgba.rgb = rec709_to_rec2020(rgba.rgb); \
+-	rgba.rgb = reinhard(rgba.rgb); \
+-	rgba.rgb = rec2020_to_rec709(rgba.rgb); \
+-	return rgba; \
+-} \
+-float4 rgba_ps_multiply_tonemap(VertData v_in) : TARGET \
+-{ \
+-	float4 rgba = rgba_ps(v_in); \
+-	rgba.rgb *= multiplier; \
+-	rgba.rgb = rec709_to_rec2020(rgba.rgb); \
+-	rgba.rgb = reinhard(rgba.rgb); \
+-	rgba.rgb = rec2020_to_rec709(rgba.rgb); \
+-	return rgba; \
+-} \
+-technique Draw \
+-{ \
+-	pass \
+-	{ \
+-		vertex_shader = VSDefault(v_in); \
+-		pixel_shader  = rgba_ps(v_in); \
+-	} \
+-} \
+-technique DrawMultiply \
+-{ \
+-	pass \
+-	{ \
+-		vertex_shader = VSDefault(v_in); \
+-		pixel_shader  = rgba_ps_multiply(v_in); \
+-	} \
+-} \
+-technique DrawTonemap \
+-{ \
+-	pass \
+-	{ \
+-		vertex_shader = VSDefault(v_in); \
+-		pixel_shader  = rgba_ps_tonemap(v_in); \
+-	} \
+-} \
+-technique DrawMultiplyTonemap \
+-{ \
+-	pass \
+-	{ \
+-		vertex_shader = VSDefault(v_in); \
+-		pixel_shader  = rgba_ps_multiply_tonemap(v_in); \
+-	} \
+-}
+diff --git a/libobs/data/deinterlace_blend.effect b/libobs/data/deinterlace_blend.effect
+deleted file mode 100644
+index 69ecb2e..0000000
+--- a/libobs/data/deinterlace_blend.effect
++++ /dev/null
+@@ -1,21 +0,0 @@
+-/*
+- * Copyright (c) 2023 Ruwen Hahn <palana@stunned.de>
+- *                    John R. Bradley <jrb@turrettech.com>
+- *                    Lain Bailey <lain@obsproject.com>
+- *
+- * Permission to use, copy, modify, and distribute this software for any
+- * purpose with or without fee is hereby granted, provided that the above
+- * copyright notice and this permission notice appear in all copies.
+- *
+- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+- * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+- * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+- * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+- * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+- */
+-
+-#include "deinterlace_base.effect"
+-
+-TECHNIQUE(PSBlendRGBA, PSBlendRGBA_multiply, PSBlendRGBA_tonemap, PSBlendRGBA_multiply_tonemap);
+diff --git a/libobs/data/deinterlace_blend_2x.effect b/libobs/data/deinterlace_blend_2x.effect
+deleted file mode 100644
+index 62d9cdd..0000000
+--- a/libobs/data/deinterlace_blend_2x.effect
++++ /dev/null
+@@ -1,21 +0,0 @@
+-/*
+- * Copyright (c) 2023 Ruwen Hahn <palana@stunned.de>
+- *                    John R. Bradley <jrb@turrettech.com>
+- *                    Lain Bailey <lain@obsproject.com>
+- *
+- * Permission to use, copy, modify, and distribute this software for any
+- * purpose with or without fee is hereby granted, provided that the above
+- * copyright notice and this permission notice appear in all copies.
+- *
+- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+- * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+- * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+- * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+- * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+- */
+-
+-#include "deinterlace_base.effect"
+-
+-TECHNIQUE(PSBlendRGBA_2x, PSBlendRGBA_2x_multiply, PSBlendRGBA_2x_tonemap, PSBlendRGBA_2x_multiply_tonemap);
+diff --git a/libobs/data/deinterlace_discard.effect b/libobs/data/deinterlace_discard.effect
+deleted file mode 100644
+index 66cc313..0000000
+--- a/libobs/data/deinterlace_discard.effect
++++ /dev/null
+@@ -1,21 +0,0 @@
+-/*
+- * Copyright (c) 2023 Ruwen Hahn <palana@stunned.de>
+- *                    John R. Bradley <jrb@turrettech.com>
+- *                    Lain Bailey <lain@obsproject.com>
+- *
+- * Permission to use, copy, modify, and distribute this software for any
+- * purpose with or without fee is hereby granted, provided that the above
+- * copyright notice and this permission notice appear in all copies.
+- *
+- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+- * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+- * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+- * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+- * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+- */
+-
+-#include "deinterlace_base.effect"
+-
+-TECHNIQUE(PSDiscardRGBA, PSDiscardRGBA_multiply, PSDiscardRGBA_tonemap, PSDiscardRGBA_multiply_tonemap);
+diff --git a/libobs/data/deinterlace_discard_2x.effect b/libobs/data/deinterlace_discard_2x.effect
+deleted file mode 100644
+index 0bafb41..0000000
+--- a/libobs/data/deinterlace_discard_2x.effect
++++ /dev/null
+@@ -1,21 +0,0 @@
+-/*
+- * Copyright (c) 2023 Ruwen Hahn <palana@stunned.de>
+- *                    John R. Bradley <jrb@turrettech.com>
+- *                    Lain Bailey <lain@obsproject.com>
+- *
+- * Permission to use, copy, modify, and distribute this software for any
+- * purpose with or without fee is hereby granted, provided that the above
+- * copyright notice and this permission notice appear in all copies.
+- *
+- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+- * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+- * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+- * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+- * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+- */
+-
+-#include "deinterlace_base.effect"
+-
+-TECHNIQUE(PSDiscardRGBA_2x, PSDiscardRGBA_2x_multiply, PSDiscardRGBA_2x_tonemap, PSDiscardRGBA_2x_multiply_tonemap);
+diff --git a/libobs/data/deinterlace_linear.effect b/libobs/data/deinterlace_linear.effect
+deleted file mode 100644
+index 7e9a03a..0000000
+--- a/libobs/data/deinterlace_linear.effect
++++ /dev/null
+@@ -1,21 +0,0 @@
+-/*
+- * Copyright (c) 2023 Ruwen Hahn <palana@stunned.de>
+- *                    John R. Bradley <jrb@turrettech.com>
+- *                    Lain Bailey <lain@obsproject.com>
+- *
+- * Permission to use, copy, modify, and distribute this software for any
+- * purpose with or without fee is hereby granted, provided that the above
+- * copyright notice and this permission notice appear in all copies.
+- *
+- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+- * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+- * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+- * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+- * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+- */
+-
+-#include "deinterlace_base.effect"
+-
+-TECHNIQUE(PSLinearRGBA, PSLinearRGBA_multiply, PSLinearRGBA_tonemap, PSLinearRGBA_multiply_tonemap);
+diff --git a/libobs/data/deinterlace_linear_2x.effect b/libobs/data/deinterlace_linear_2x.effect
+deleted file mode 100644
+index 561dc50..0000000
+--- a/libobs/data/deinterlace_linear_2x.effect
++++ /dev/null
+@@ -1,21 +0,0 @@
+-/*
+- * Copyright (c) 2023 Ruwen Hahn <palana@stunned.de>
+- *                    John R. Bradley <jrb@turrettech.com>
+- *                    Lain Bailey <lain@obsproject.com>
+- *
+- * Permission to use, copy, modify, and distribute this software for any
+- * purpose with or without fee is hereby granted, provided that the above
+- * copyright notice and this permission notice appear in all copies.
+- *
+- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+- * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+- * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+- * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+- * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+- */
+-
+-#include "deinterlace_base.effect"
+-
+-TECHNIQUE(PSLinearRGBA_2x, PSLinearRGBA_2x_multiply, PSLinearRGBA_2x_tonemap, PSLinearRGBA_2x_multiply_tonemap);
+diff --git a/libobs/data/deinterlace_yadif.effect b/libobs/data/deinterlace_yadif.effect
+deleted file mode 100644
+index e04b665..0000000
+--- a/libobs/data/deinterlace_yadif.effect
++++ /dev/null
+@@ -1,21 +0,0 @@
+-/*
+- * Copyright (c) 2023 Ruwen Hahn <palana@stunned.de>
+- *                    John R. Bradley <jrb@turrettech.com>
+- *                    Lain Bailey <lain@obsproject.com>
+- *
+- * Permission to use, copy, modify, and distribute this software for any
+- * purpose with or without fee is hereby granted, provided that the above
+- * copyright notice and this permission notice appear in all copies.
+- *
+- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+- * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+- * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+- * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+- * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+- */
+-
+-#include "deinterlace_base.effect"
+-
+-TECHNIQUE(PSYadifMode0RGBA, PSYadifMode0RGBA_multiply, PSYadifMode0RGBA_tonemap, PSYadifMode0RGBA_multiply_tonemap);
+diff --git a/libobs/data/deinterlace_yadif_2x.effect b/libobs/data/deinterlace_yadif_2x.effect
+deleted file mode 100644
+index ee0e170..0000000
+--- a/libobs/data/deinterlace_yadif_2x.effect
++++ /dev/null
+@@ -1,21 +0,0 @@
+-/*
+- * Copyright (c) 2023 Ruwen Hahn <palana@stunned.de>
+- *                    John R. Bradley <jrb@turrettech.com>
+- *                    Lain Bailey <lain@obsproject.com>
+- *
+- * Permission to use, copy, modify, and distribute this software for any
+- * purpose with or without fee is hereby granted, provided that the above
+- * copyright notice and this permission notice appear in all copies.
+- *
+- * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+- * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+- * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+- * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+- * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+- * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+- * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+- */
+-
+-#include "deinterlace_base.effect"
+-
+-TECHNIQUE(PSYadifMode0RGBA_2x, PSYadifMode0RGBA_2x_multiply, PSYadifMode0RGBA_2x_tonemap, PSYadifMode0RGBA_2x_multiply_tonemap);
+diff --git a/libobs/obs-internal.h b/libobs/obs-internal.h
+index c326604..326114d 100644
+--- a/libobs/obs-internal.h
++++ b/libobs/obs-internal.h
+@@ -416,14 +416,6 @@ struct obs_core_video {
+ 
+ 	gs_texture_t *transparent_texture;
+ 
+-	gs_effect_t *deinterlace_discard_effect;
+-	gs_effect_t *deinterlace_discard_2x_effect;
+-	gs_effect_t *deinterlace_linear_effect;
+-	gs_effect_t *deinterlace_linear_2x_effect;
+-	gs_effect_t *deinterlace_blend_effect;
+-	gs_effect_t *deinterlace_blend_2x_effect;
+-	gs_effect_t *deinterlace_yadif_effect;
+-	gs_effect_t *deinterlace_yadif_2x_effect;
+ 
+ 	float sdr_white_level;
+ 	float hdr_nominal_peak_level;
+@@ -929,17 +921,10 @@ struct obs_source {
+ 	pthread_mutex_t caption_cb_mutex;
+ 	DARRAY(struct caption_cb_info) caption_cb_list;
+ 
+-	/* async video deinterlacing */
+-	uint64_t deinterlace_offset;
+-	uint64_t deinterlace_frame_ts;
+-	gs_effect_t *deinterlace_effect;
++	/* previous async frame (deinterlacing is removed in Floppa Studio; kept for frame cleanup) */
+ 	struct obs_source_frame *prev_async_frame;
+ 	gs_texture_t *async_prev_textures[MAX_AV_PLANES];
+ 	gs_texrender_t *async_prev_texrender;
+-	uint32_t deinterlace_half_duration;
+-	enum obs_deinterlace_mode deinterlace_mode;
+-	bool deinterlace_top_first;
+-	bool deinterlace_rendered;
+ 
+ 	/* filters */
+ 	struct obs_source *filter_parent;
+@@ -1145,10 +1130,6 @@ extern bool update_async_textures(struct obs_source *source, const struct obs_so
+ extern bool set_async_texture_size(struct obs_source *source, const struct obs_source_frame *frame);
+ extern void remove_async_frame(obs_source_t *source, struct obs_source_frame *frame);
+ 
+-extern void set_deinterlace_texture_size(obs_source_t *source);
+-extern void deinterlace_process_last_frame(obs_source_t *source, uint64_t sys_time);
+-extern void deinterlace_update_async_video(obs_source_t *source);
+-extern void deinterlace_render(obs_source_t *s);
+ 
+ /* ------------------------------------------------------------------------- */
+ /* outputs  */
+diff --git a/libobs/obs-source-deinterlace.c b/libobs/obs-source-deinterlace.c
+index ca41340..404da05 100644
+--- a/libobs/obs-source-deinterlace.c
++++ b/libobs/obs-source-deinterlace.c
+@@ -17,464 +17,29 @@
+ 
+ #include "obs-internal.h"
+ 
+-static bool ready_deinterlace_frames(obs_source_t *source, uint64_t sys_time)
+-{
+-	struct obs_source_frame *next_frame = source->async_frames.array[0];
+-	struct obs_source_frame *prev_frame = NULL;
+-	struct obs_source_frame *frame = NULL;
+-	uint64_t sys_offset = sys_time - source->last_sys_timestamp;
+-	uint64_t frame_time = next_frame->timestamp;
+-	uint64_t frame_offset = 0;
+-	size_t idx = 1;
+-
+-	if (source->async_unbuffered) {
+-		while (source->async_frames.num > 2) {
+-			da_erase(source->async_frames, 0);
+-			remove_async_frame(source, next_frame);
+-			next_frame = source->async_frames.array[0];
+-		}
+-
+-		if (source->async_frames.num == 2) {
+-			bool prev_frame = true;
+-			if (source->async_unbuffered && source->deinterlace_offset) {
+-				const uint64_t timestamp = source->async_frames.array[0]->timestamp;
+-				const uint64_t after_timestamp = source->async_frames.array[1]->timestamp;
+-				const uint64_t duration = after_timestamp - timestamp;
+-				const uint64_t frame_end = timestamp + source->deinterlace_offset + duration;
+-				if (sys_time < frame_end) {
+-					// Don't skip ahead prematurely.
+-					prev_frame = false;
+-					source->deinterlace_frame_ts = timestamp - duration;
+-				}
+-			}
+-			source->async_frames.array[0]->prev_frame = prev_frame;
+-		}
+-		source->deinterlace_offset = 0;
+-		source->last_frame_ts = next_frame->timestamp;
+-		return true;
+-	}
+-
+-	/* account for timestamp invalidation */
+-	if (frame_out_of_bounds(source, frame_time)) {
+-		source->last_frame_ts = next_frame->timestamp;
+-		source->deinterlace_offset = 0;
+-		return true;
+-	} else {
+-		frame_offset = frame_time - source->last_frame_ts;
+-		source->last_frame_ts += sys_offset;
+-	}
+-
+-	while (source->last_frame_ts > next_frame->timestamp) {
+-
+-		/* this tries to reduce the needless frame duplication, also
+-		 * helps smooth out async rendering to frame boundaries.  In
+-		 * other words, tries to keep the framerate as smooth as
+-		 * possible */
+-		if ((source->last_frame_ts - next_frame->timestamp) < 2000000)
+-			break;
+-
+-		if (prev_frame) {
+-			da_erase(source->async_frames, 0);
+-			remove_async_frame(source, prev_frame);
+-		}
+-
+-		if (source->async_frames.num <= 2) {
+-			bool exit = true;
+-
+-			if (prev_frame) {
+-				prev_frame->prev_frame = true;
+-
+-			} else if (!frame && source->async_frames.num == 2) {
+-				exit = false;
+-			}
+-
+-			if (exit) {
+-				source->deinterlace_offset = 0;
+-				return true;
+-			}
+-		}
+-
+-		if (frame)
+-			idx = 2;
+-		else
+-			idx = 1;
+-
+-		prev_frame = frame;
+-		frame = next_frame;
+-		next_frame = source->async_frames.array[idx];
+-
+-		/* more timestamp checking and compensating */
+-		if ((next_frame->timestamp - frame_time) > MAX_TS_VAR) {
+-			source->last_frame_ts = next_frame->timestamp - frame_offset;
+-			source->deinterlace_offset = 0;
+-		}
+-
+-		frame_time = next_frame->timestamp;
+-		frame_offset = frame_time - source->last_frame_ts;
+-	}
+-
+-	if (prev_frame)
+-		prev_frame->prev_frame = true;
+-
+-	return frame != NULL;
+-}
+-
+-static inline bool first_frame(obs_source_t *s)
+-{
+-	if (s->last_frame_ts)
+-		return false;
+-
+-	if (s->async_frames.num >= 2)
+-		s->async_frames.array[0]->prev_frame = true;
+-	return true;
+-}
+-
+-static inline uint64_t uint64_diff(uint64_t ts1, uint64_t ts2)
+-{
+-	return (ts1 < ts2) ? (ts2 - ts1) : (ts1 - ts2);
+-}
+-
+-#define TWOX_TOLERANCE 1000000
+-#define TS_JUMP_THRESHOLD 70000000ULL
+-
+-static inline void deinterlace_get_closest_frames(obs_source_t *s, uint64_t sys_time)
+-{
+-	uint64_t half_interval;
+-
+-	if (s->async_unbuffered && s->deinterlace_offset) {
+-		// Want to keep frame if it has not elapsed.
+-		const uint64_t frame_end = s->deinterlace_frame_ts + s->deinterlace_offset +
+-					   ((uint64_t)s->deinterlace_half_duration * 2) - TWOX_TOLERANCE;
+-		if (sys_time < frame_end) {
+-			// Process new frames if we think time jumped.
+-			const uint64_t diff = frame_end - sys_time;
+-			if (diff < TS_JUMP_THRESHOLD) {
+-				return;
+-			}
+-		}
+-	}
+-
+-	if (!s->async_frames.num)
+-		return;
+-
+-	half_interval = obs->video.video_half_frame_interval_ns;
+-
+-	if (first_frame(s) || ready_deinterlace_frames(s, sys_time)) {
+-		uint64_t offset;
+-
+-		s->prev_async_frame = NULL;
+-		s->cur_async_frame = s->async_frames.array[0];
+-
+-		da_erase(s->async_frames, 0);
+-
+-		if ((s->async_frames.num > 0) && s->cur_async_frame->prev_frame) {
+-			s->prev_async_frame = s->cur_async_frame;
+-			s->cur_async_frame = s->async_frames.array[0];
+-
+-			da_erase(s->async_frames, 0);
+-
+-			s->deinterlace_half_duration =
+-				(uint32_t)((s->cur_async_frame->timestamp - s->prev_async_frame->timestamp) / 2);
+-		} else {
+-			s->deinterlace_half_duration =
+-				(uint32_t)((s->cur_async_frame->timestamp - s->deinterlace_frame_ts) / 2);
+-		}
+-
+-		if (!s->last_frame_ts)
+-			s->last_frame_ts = s->cur_async_frame->timestamp;
+-
+-		s->deinterlace_frame_ts = s->cur_async_frame->timestamp;
+-
+-		offset = obs->video.video_time - s->deinterlace_frame_ts;
+-
+-		if (!s->deinterlace_offset) {
+-			s->deinterlace_offset = offset;
+-		} else {
+-			uint64_t offset_diff = uint64_diff(s->deinterlace_offset, offset);
+-			if (offset_diff > half_interval)
+-				s->deinterlace_offset = offset;
+-		}
+-	}
+-}
+-
+-void deinterlace_process_last_frame(obs_source_t *s, uint64_t sys_time)
+-{
+-	if (s->prev_async_frame) {
+-		remove_async_frame(s, s->prev_async_frame);
+-		s->prev_async_frame = NULL;
+-	}
+-	if (s->cur_async_frame) {
+-		remove_async_frame(s, s->cur_async_frame);
+-		s->cur_async_frame = NULL;
+-	}
+-
+-	deinterlace_get_closest_frames(s, sys_time);
+-}
+-
+-void set_deinterlace_texture_size(obs_source_t *source)
+-{
+-	const enum gs_color_format format = convert_video_format(source->async_format, source->async_trc);
+-
+-	if (source->async_gpu_conversion) {
+-		source->async_prev_texrender = gs_texrender_create(format, GS_ZS_NONE);
+-
+-		for (int c = 0; c < source->async_channel_count; c++)
+-			source->async_prev_textures[c] =
+-				gs_texture_create(source->async_convert_width[c], source->async_convert_height[c],
+-						  source->async_texture_formats[c], 1, NULL, GS_DYNAMIC);
+-	} else {
+-		source->async_prev_textures[0] =
+-			gs_texture_create(source->async_width, source->async_height, format, 1, NULL, GS_DYNAMIC);
+-	}
+-}
+-
+-void deinterlace_update_async_video(obs_source_t *source)
+-{
+-	if (source->deinterlace_rendered)
+-		return;
+-
+-	source->deinterlace_rendered = true;
+-
+-	pthread_mutex_lock(&source->async_mutex);
+-
+-	const bool updated = source->cur_async_frame != NULL;
+-	struct obs_source_frame *frame = source->prev_async_frame;
+-	source->prev_async_frame = NULL;
+-
+-	pthread_mutex_unlock(&source->async_mutex);
+-
+-	if (frame) {
+-		os_atomic_inc_long(&frame->refs);
+-
+-		if (set_async_texture_size(source, frame)) {
+-			update_async_textures(source, frame, source->async_prev_textures, source->async_prev_texrender);
+-		}
+-
+-		obs_source_release_frame(source, frame);
+-
+-	} else if (updated) { /* swap cur/prev if no previous texture */
+-		for (size_t c = 0; c < MAX_AV_PLANES; c++) {
+-			gs_texture_t *prev_tex = source->async_prev_textures[c];
+-			source->async_prev_textures[c] = source->async_textures[c];
+-			source->async_textures[c] = prev_tex;
+-		}
+-
+-		if (source->async_texrender) {
+-			gs_texrender_t *prev = source->async_prev_texrender;
+-			source->async_prev_texrender = source->async_texrender;
+-			source->async_texrender = prev;
+-		}
+-	}
+-}
+-
+-static inline gs_effect_t *get_effect(enum obs_deinterlace_mode mode)
+-{
+-	switch (mode) {
+-	case OBS_DEINTERLACE_MODE_DISABLE:
+-		return NULL;
+-	case OBS_DEINTERLACE_MODE_DISCARD:
+-		return obs_load_effect(&obs->video.deinterlace_discard_effect, "deinterlace_discard.effect");
+-	case OBS_DEINTERLACE_MODE_RETRO:
+-		return obs_load_effect(&obs->video.deinterlace_discard_2x_effect, "deinterlace_discard_2x.effect");
+-	case OBS_DEINTERLACE_MODE_BLEND:
+-		return obs_load_effect(&obs->video.deinterlace_blend_effect, "deinterlace_blend.effect");
+-	case OBS_DEINTERLACE_MODE_BLEND_2X:
+-		return obs_load_effect(&obs->video.deinterlace_blend_2x_effect, "deinterlace_blend_2x.effect");
+-	case OBS_DEINTERLACE_MODE_LINEAR:
+-		return obs_load_effect(&obs->video.deinterlace_linear_effect, "deinterlace_linear.effect");
+-	case OBS_DEINTERLACE_MODE_LINEAR_2X:
+-		return obs_load_effect(&obs->video.deinterlace_linear_2x_effect, "deinterlace_linear_2x.effect");
+-	case OBS_DEINTERLACE_MODE_YADIF:
+-		return obs_load_effect(&obs->video.deinterlace_yadif_effect, "deinterlace_yadif.effect");
+-	case OBS_DEINTERLACE_MODE_YADIF_2X:
+-		return obs_load_effect(&obs->video.deinterlace_yadif_2x_effect, "deinterlace_yadif_2x.effect");
+-	}
+-
+-	return NULL;
+-}
+-
+-static bool deinterlace_linear_required(enum obs_deinterlace_mode mode)
+-{
+-	switch (mode) {
+-	case OBS_DEINTERLACE_MODE_DISABLE:
+-	case OBS_DEINTERLACE_MODE_DISCARD:
+-	case OBS_DEINTERLACE_MODE_RETRO:
+-		return false;
+-	case OBS_DEINTERLACE_MODE_BLEND:
+-	case OBS_DEINTERLACE_MODE_BLEND_2X:
+-	case OBS_DEINTERLACE_MODE_LINEAR:
+-	case OBS_DEINTERLACE_MODE_LINEAR_2X:
+-	case OBS_DEINTERLACE_MODE_YADIF:
+-	case OBS_DEINTERLACE_MODE_YADIF_2X:
+-		return true;
+-	}
+-
+-	return false;
+-}
+-
+-void deinterlace_render(obs_source_t *s)
+-{
+-	gs_effect_t *effect = s->deinterlace_effect;
+-
+-	gs_eparam_t *image = gs_effect_get_param_by_name(effect, "image");
+-	gs_eparam_t *prev = gs_effect_get_param_by_name(effect, "previous_image");
+-	gs_eparam_t *multiplier_param = gs_effect_get_param_by_name(effect, "multiplier");
+-	gs_eparam_t *field = gs_effect_get_param_by_name(effect, "field_order");
+-	gs_eparam_t *frame2 = gs_effect_get_param_by_name(effect, "frame2");
+-	gs_eparam_t *dimensions = gs_effect_get_param_by_name(effect, "dimensions");
+-	struct vec2 size = {(float)s->async_width, (float)s->async_height};
+-
+-	gs_texture_t *cur_tex = s->async_texrender ? gs_texrender_get_texture(s->async_texrender)
+-						   : s->async_textures[0];
+-	gs_texture_t *prev_tex = s->async_prev_texrender ? gs_texrender_get_texture(s->async_prev_texrender)
+-							 : s->async_prev_textures[0];
+-
+-	if (!cur_tex || !prev_tex || !s->async_width || !s->async_height)
+-		return;
+-
+-	const enum gs_color_space source_space = convert_video_space(s->async_format, s->async_trc);
+-
+-	const bool linear_srgb = (source_space != GS_CS_SRGB) || gs_get_linear_srgb() ||
+-				 deinterlace_linear_required(s->deinterlace_mode);
+-
+-	const enum gs_color_space current_space = gs_get_color_space();
+-	const char *tech_name = "Draw";
+-	float multiplier = 1.0;
+-	switch (source_space) {
+-	case GS_CS_SRGB:
+-	case GS_CS_SRGB_16F:
+-		if (current_space == GS_CS_709_SCRGB) {
+-			tech_name = "DrawMultiply";
+-			multiplier = obs_get_video_sdr_white_level() / 80.0f;
+-		}
+-		break;
+-	case GS_CS_709_EXTENDED:
+-		switch (current_space) {
+-		case GS_CS_SRGB:
+-		case GS_CS_SRGB_16F:
+-			tech_name = "DrawTonemap";
+-			break;
+-		case GS_CS_709_SCRGB:
+-			tech_name = "DrawMultiply";
+-			multiplier = obs_get_video_sdr_white_level() / 80.0f;
+-			break;
+-		case GS_CS_709_EXTENDED:
+-			break;
+-		}
+-		break;
+-	case GS_CS_709_SCRGB:
+-		switch (current_space) {
+-		case GS_CS_SRGB:
+-		case GS_CS_SRGB_16F:
+-			tech_name = "DrawMultiplyTonemap";
+-			multiplier = 80.0f / obs_get_video_sdr_white_level();
+-			break;
+-		case GS_CS_709_EXTENDED:
+-			tech_name = "DrawMultiply";
+-			multiplier = 80.0f / obs_get_video_sdr_white_level();
+-			break;
+-		case GS_CS_709_SCRGB:
+-			break;
+-		}
+-	}
+-
+-	const bool previous = gs_framebuffer_srgb_enabled();
+-	gs_enable_framebuffer_srgb(linear_srgb);
+-
+-	if (linear_srgb) {
+-		gs_effect_set_texture_srgb(image, cur_tex);
+-		gs_effect_set_texture_srgb(prev, prev_tex);
+-	} else {
+-		gs_effect_set_texture(image, cur_tex);
+-		gs_effect_set_texture(prev, prev_tex);
+-	}
+-
+-	gs_effect_set_float(multiplier_param, multiplier);
+-	gs_effect_set_int(field, s->deinterlace_top_first);
+-	gs_effect_set_vec2(dimensions, &size);
+-
+-	const uint64_t frame2_ts =
+-		s->deinterlace_frame_ts + s->deinterlace_offset + s->deinterlace_half_duration - TWOX_TOLERANCE;
+-	gs_effect_set_bool(frame2, obs->video.video_time >= frame2_ts);
+-
+-	while (gs_effect_loop(effect, tech_name))
+-		gs_draw_sprite(NULL, s->async_flip ? GS_FLIP_V : 0, s->async_width, s->async_height);
+-
+-	gs_enable_framebuffer_srgb(previous);
+-}
+-
+-static void enable_deinterlacing(obs_source_t *source, enum obs_deinterlace_mode mode)
+-{
+-	obs_enter_graphics();
+-
+-	if (source->async_format != VIDEO_FORMAT_NONE && source->async_width != 0 && source->async_height != 0)
+-		set_deinterlace_texture_size(source);
+-
+-	source->deinterlace_mode = mode;
+-	source->deinterlace_effect = get_effect(mode);
+-
+-	pthread_mutex_lock(&source->async_mutex);
+-	if (source->prev_async_frame) {
+-		remove_async_frame(source, source->prev_async_frame);
+-		source->prev_async_frame = NULL;
+-	}
+-	pthread_mutex_unlock(&source->async_mutex);
+-
+-	obs_leave_graphics();
+-}
+-
+-static void disable_deinterlacing(obs_source_t *source)
+-{
+-	obs_enter_graphics();
+-	gs_texture_destroy(source->async_prev_textures[0]);
+-	gs_texture_destroy(source->async_prev_textures[1]);
+-	gs_texture_destroy(source->async_prev_textures[2]);
+-	gs_texrender_destroy(source->async_prev_texrender);
+-	source->deinterlace_mode = OBS_DEINTERLACE_MODE_DISABLE;
+-	source->async_prev_textures[0] = NULL;
+-	source->async_prev_textures[1] = NULL;
+-	source->async_prev_textures[2] = NULL;
+-	source->async_prev_texrender = NULL;
+-	obs_leave_graphics();
+-}
++/* Floppa Studio: deinterlacing (for interlaced TV signals and old capture cards) is removed. The public functions
++ * stay so plugins and old scene files keep loading; they do nothing and always report "disabled". */
+ 
+ void obs_source_set_deinterlace_mode(obs_source_t *source, enum obs_deinterlace_mode mode)
+ {
+-	if (!obs_source_valid(source, "obs_source_set_deinterlace_mode"))
+-		return;
+-	if (source->deinterlace_mode == mode)
+-		return;
+-
+-	if (source->deinterlace_mode == OBS_DEINTERLACE_MODE_DISABLE) {
+-		enable_deinterlacing(source, mode);
+-	} else if (mode == OBS_DEINTERLACE_MODE_DISABLE) {
+-		disable_deinterlacing(source);
+-	} else {
+-		obs_enter_graphics();
+-		source->deinterlace_mode = mode;
+-		source->deinterlace_effect = get_effect(mode);
+-		obs_leave_graphics();
+-	}
++	UNUSED_PARAMETER(source);
++	UNUSED_PARAMETER(mode);
+ }
+ 
+ enum obs_deinterlace_mode obs_source_get_deinterlace_mode(const obs_source_t *source)
+ {
+-	return obs_source_valid(source, "obs_source_set_deinterlace_mode") ? source->deinterlace_mode
+-									   : OBS_DEINTERLACE_MODE_DISABLE;
++	UNUSED_PARAMETER(source);
++	return OBS_DEINTERLACE_MODE_DISABLE;
+ }
+ 
+ void obs_source_set_deinterlace_field_order(obs_source_t *source, enum obs_deinterlace_field_order field_order)
+ {
+-	if (!obs_source_valid(source, "obs_source_set_deinterlace_field_order"))
+-		return;
+-
+-	source->deinterlace_top_first = field_order == OBS_DEINTERLACE_FIELD_ORDER_TOP;
++	UNUSED_PARAMETER(source);
++	UNUSED_PARAMETER(field_order);
+ }
+ 
+ enum obs_deinterlace_field_order obs_source_get_deinterlace_field_order(const obs_source_t *source)
+ {
+-	if (!obs_source_valid(source, "obs_source_set_deinterlace_field_order"))
+-		return OBS_DEINTERLACE_FIELD_ORDER_TOP;
+-
+-	return source->deinterlace_top_first ? OBS_DEINTERLACE_FIELD_ORDER_TOP : OBS_DEINTERLACE_FIELD_ORDER_BOTTOM;
++	UNUSED_PARAMETER(source);
++	return OBS_DEINTERLACE_FIELD_ORDER_TOP;
+ }
+diff --git a/libobs/obs-source.c b/libobs/obs-source.c
+index e01e232..7db01c3 100644
+--- a/libobs/obs-source.c
++++ b/libobs/obs-source.c
+@@ -40,11 +40,6 @@ static inline bool data_valid(const struct obs_source *source, const char *f)
+ 	return obs_source_valid(source, f) && source->context.data;
+ }
+ 
+-static inline bool deinterlacing_enabled(const struct obs_source *source)
+-{
+-	return source->deinterlace_mode != OBS_DEINTERLACE_MODE_DISABLE;
+-}
+-
+ static inline bool destroying(const struct obs_source *source)
+ {
+ 	return os_atomic_load_long(&source->destroying);
+@@ -257,7 +252,6 @@ static bool obs_source_init(struct obs_source *source)
+ 
+ 	obs_context_init_control(&source->context, source, (obs_destroy_cb)obs_source_destroy);
+ 
+-	source->deinterlace_top_first = true;
+ 	source->audio_mixers = 0xFF;
+ 
+ 	source->private_settings = obs_data_create();
+@@ -1368,21 +1362,15 @@ static void async_tick(obs_source_t *source)
+ 
+ 	pthread_mutex_lock(&source->async_mutex);
+ 
+-	if (deinterlacing_enabled(source)) {
+-		deinterlace_process_last_frame(source, sys_time);
+-	} else {
+-		if (source->cur_async_frame) {
+-			remove_async_frame(source, source->cur_async_frame);
+-			source->cur_async_frame = NULL;
+-		}
+-
+-		source->cur_async_frame = get_closest_frame(source, sys_time);
++	if (source->cur_async_frame) {
++		remove_async_frame(source, source->cur_async_frame);
++		source->cur_async_frame = NULL;
+ 	}
+ 
++	source->cur_async_frame = get_closest_frame(source, sys_time);
++
+ 	source->last_sys_timestamp = sys_time;
+ 
+-	if (deinterlacing_enabled(source))
+-		filter_frame(source, &source->prev_async_frame);
+ 	filter_frame(source, &source->cur_async_frame);
+ 
+ 	if (source->cur_async_frame)
+@@ -1464,7 +1452,6 @@ void obs_source_video_tick(obs_source_t *source, float seconds)
+ 		source->info.video_tick(source->context.data, seconds);
+ 
+ 	source->async_rendered = false;
+-	source->deinterlace_rendered = false;
+ }
+ 
+ /* unless the value is 3+ hours worth of frames, this won't overflow */
+@@ -2183,9 +2170,6 @@ bool set_async_texture_size(struct obs_source *source, const struct obs_source_f
+ 		source->async_textures[0] = gs_texture_create(frame->width, frame->height, format, 1, NULL, GS_DYNAMIC);
+ 	}
+ 
+-	if (deinterlacing_enabled(source))
+-		set_deinterlace_texture_size(source);
+-
+ 	gs_leave_context();
+ 
+ 	return source->async_textures[0] != NULL;
+@@ -2952,8 +2936,6 @@ static inline void render_video(obs_source_t *source)
+ 
+ 	if (source->info.type == OBS_SOURCE_TYPE_INPUT && (source->info.output_flags & OBS_SOURCE_ASYNC) != 0 &&
+ 	    !source->rendering_filter) {
+-		if (deinterlacing_enabled(source))
+-			deinterlace_update_async_video(source);
+ 		obs_source_update_async_video(source);
+ 	}
+ 
+@@ -2975,9 +2957,6 @@ static inline void render_video(obs_source_t *source)
+ 	else if (source->filter_target)
+ 		obs_source_video_render(source->filter_target);
+ 
+-	else if (deinterlacing_enabled(source))
+-		deinterlace_render(source);
+-
+ 	else
+ 		obs_source_render_async_video(source);
+ 
+@@ -4531,8 +4510,6 @@ void obs_source_skip_video_filter(obs_source_t *filter)
+ 			obs_source_default_render(target);
+ 		else if (target->info.video_render)
+ 			obs_source_main_render(target);
+-		else if (deinterlacing_enabled(target))
+-			deinterlace_render(target);
+ 		else
+ 			obs_source_render_async_video(target);
+ 
 diff --git a/plugins/CMakeLists.txt b/plugins/CMakeLists.txt
 index 397b703..87850a9 100644
 --- a/plugins/CMakeLists.txt
@@ -5369,3 +6713,403 @@ index 397b703..87850a9 100644
  
  check_obs_browser()
  
+diff --git a/plugins/win-capture/game-capture.c b/plugins/win-capture/game-capture.c
+index 369e2ca..c92a46b 100644
+--- a/plugins/win-capture/game-capture.c
++++ b/plugins/win-capture/game-capture.c
+@@ -32,7 +32,6 @@
+ #define SETTING_MODE                 "capture_mode"
+ #define SETTING_CAPTURE_WINDOW       "window"
+ #define SETTING_WINDOW_PRIORITY      "priority"
+-#define SETTING_COMPATIBILITY        "sli_compatibility"
+ #define SETTING_CURSOR               "capture_cursor"
+ #define SETTING_TRANSPARENCY         "allow_transparency"
+ #define SETTING_PREMULTIPLIED_ALPHA  "premultiplied_alpha"
+@@ -56,7 +55,6 @@
+ #define TEXT_MODE                  obs_module_text("Mode")
+ #define TEXT_GAME_CAPTURE          obs_module_text("GameCapture")
+ #define TEXT_ANY_FULLSCREEN        obs_module_text("GameCapture.AnyFullscreen")
+-#define TEXT_SLI_COMPATIBILITY     obs_module_text("SLIFix")
+ #define TEXT_ALLOW_TRANSPARENCY    obs_module_text("AllowTransparency")
+ #define TEXT_PREMULTIPLIED_ALPHA   obs_module_text("PremultipliedAlpha")
+ #define TEXT_WINDOW                obs_module_text("WindowCapture.Window")
+@@ -436,7 +434,7 @@ static inline void get_config(struct game_capture_config *cfg, obs_data_t *setti
+ 		cfg->mode = CAPTURE_MODE_ANY;
+ 
+ 	cfg->priority = (enum window_priority)obs_data_get_int(settings, SETTING_WINDOW_PRIORITY);
+-	cfg->force_shmem = obs_data_get_bool(settings, SETTING_COMPATIBILITY);
++	cfg->force_shmem = false; /* Floppa Studio: SLI/Crossfire mode removed (multi-adapter laptops are still detected by themselves) */
+ 	cfg->cursor = obs_data_get_bool(settings, SETTING_CURSOR);
+ 	cfg->allow_transparency = obs_data_get_bool(settings, SETTING_TRANSPARENCY);
+ 	cfg->premultiplied_alpha = obs_data_get_bool(settings, SETTING_PREMULTIPLIED_ALPHA);
+@@ -2108,7 +2106,6 @@ static void game_capture_defaults(obs_data_t *settings)
+ {
+ 	obs_data_set_default_string(settings, SETTING_MODE, SETTING_MODE_ANY);
+ 	obs_data_set_default_int(settings, SETTING_WINDOW_PRIORITY, (int)WINDOW_PRIORITY_EXE);
+-	obs_data_set_default_bool(settings, SETTING_COMPATIBILITY, false);
+ 	obs_data_set_default_bool(settings, SETTING_CURSOR, true);
+ 	obs_data_set_default_bool(settings, SETTING_TRANSPARENCY, false);
+ 	obs_data_set_default_bool(settings, SETTING_PREMULTIPLIED_ALPHA, false);
+@@ -2263,8 +2260,6 @@ static obs_properties_t *game_capture_properties(void *data)
+ 		obs_property_set_long_description(p, TEXT_CAPTURE_AUDIO_TT);
+ 	}
+ 
+-	obs_properties_add_bool(ppts, SETTING_COMPATIBILITY, TEXT_SLI_COMPATIBILITY);
+-
+ 	obs_properties_add_bool(ppts, SETTING_TRANSPARENCY, TEXT_ALLOW_TRANSPARENCY);
+ 
+ 	obs_properties_add_bool(ppts, SETTING_PREMULTIPLIED_ALPHA, TEXT_PREMULTIPLIED_ALPHA);
+diff --git a/plugins/win-capture/window-capture.c b/plugins/win-capture/window-capture.c
+index dc3cd06..218d677 100644
+--- a/plugins/win-capture/window-capture.c
++++ b/plugins/win-capture/window-capture.c
+@@ -20,14 +20,12 @@
+ #define TEXT_WINDOW         obs_module_text("WindowCapture.Window")
+ #define TEXT_METHOD         obs_module_text("WindowCapture.Method")
+ #define TEXT_METHOD_AUTO    obs_module_text("WindowCapture.Method.Auto")
+-#define TEXT_METHOD_BITBLT  obs_module_text("WindowCapture.Method.BitBlt")
+ #define TEXT_METHOD_WGC     obs_module_text("WindowCapture.Method.WindowsGraphicsCapture")
+ #define TEXT_MATCH_PRIORITY obs_module_text("WindowCapture.Priority")
+ #define TEXT_MATCH_TITLE    obs_module_text("WindowCapture.Priority.Title")
+ #define TEXT_MATCH_CLASS    obs_module_text("WindowCapture.Priority.Class")
+ #define TEXT_MATCH_EXE      obs_module_text("WindowCapture.Priority.Exe")
+ #define TEXT_CAPTURE_CURSOR obs_module_text("CaptureCursor")
+-#define TEXT_COMPATIBILITY  obs_module_text("Compatibility")
+ #define TEXT_CLIENT_AREA    obs_module_text("ClientArea")
+ #define TEXT_FORCE_SDR      obs_module_text("ForceSdr")
+ 
+@@ -85,14 +83,11 @@ struct window_capture {
+ 	enum window_capture_method method;
+ 	enum window_priority priority;
+ 	bool cursor;
+-	bool compatibility;
+ 	bool client_area;
+ 	bool force_sdr;
+ 	bool hooked;
+ 	bool capture_audio;
+ 
+-	struct dc_capture capture;
+-
+ 	bool previously_failed;
+ 	void *winrt_module;
+ 	struct winrt_exports exports;
+@@ -110,62 +105,15 @@ struct window_capture {
+ 	PFN_GetWindowDpiAwarenessContext get_window_dpi_awareness_context;
+ };
+ 
+-static const char *wgc_partial_match_classes[] = {
+-	"Chrome",
+-	"Mozilla",
+-	NULL,
+-};
+-
+-static const char *wgc_whole_match_classes[] = {
+-	"ApplicationFrameWindow",
+-	"Windows.UI.Core.CoreWindow",
+-	"WinUIDesktopWin32WindowClass",
+-	"GAMINGSERVICESUI_HOSTING_WINDOW_CLASS",
+-	"XLMAIN",                 /* Microsoft Excel */
+-	"PPTFrameClass",          /* Microsoft PowerPoint */
+-	"screenClass",            /* Microsoft PowerPoint (Slide Show) */
+-	"PodiumParent",           /* Microsoft PowerPoint (Presenter View) */
+-	"OpusApp",                /* Microsoft Word */
+-	"OMain",                  /* Microsoft Access */
+-	"Framework::CFrame",      /* Microsoft OneNote */
+-	"rctrl_renwnd32",         /* Microsoft Outlook */
+-	"MSWinPub",               /* Microsoft Publisher */
+-	"OfficeApp-Frame",        /* Microsoft 365 Software */
+-	"WindowsWebview2Wrapper", /* Construct 3 Games */
+-	"SDL_app",
+-	"WINDOWSCLIENT", /* Roblox */
+-	NULL,
+-};
+-
++/* Floppa Studio: Windows Graphics Capture only. BitBlt (the Windows 7 method) is removed, so "Automatic" and old
++ * BitBlt settings both use WGC. */
+ static enum window_capture_method choose_method(enum window_capture_method method, bool wgc_supported,
+ 						const char *current_class)
+ {
+-	if (!wgc_supported)
+-		return METHOD_BITBLT;
+-
+-	if (method != METHOD_AUTO)
+-		return method;
+-
+-	if (!current_class)
+-		return METHOD_BITBLT;
+-
+-	const char **class = wgc_partial_match_classes;
+-	while (*class) {
+-		if (astrstri(current_class, *class) != NULL) {
+-			return METHOD_WGC;
+-		}
+-		class++;
+-	}
+-
+-	class = wgc_whole_match_classes;
+-	while (*class) {
+-		if (astrcmpi(current_class, *class) == 0) {
+-			return METHOD_WGC;
+-		}
+-		class++;
+-	}
+-
+-	return METHOD_BITBLT;
++	UNUSED_PARAMETER(method);
++	UNUSED_PARAMETER(wgc_supported);
++	UNUSED_PARAMETER(current_class);
++	return METHOD_WGC;
+ }
+ 
+ static const char *get_method_name(int method)
+@@ -175,9 +123,6 @@ static const char *get_method_name(int method)
+ 	case METHOD_AUTO:
+ 		method_name = "Automatic";
+ 		break;
+-	case METHOD_BITBLT:
+-		method_name = "BitBlt";
+-		break;
+ 	case METHOD_WGC:
+ 		method_name = "WGC";
+ 		break;
+@@ -224,7 +169,6 @@ static void update_settings(struct window_capture *wc, obs_data_t *s)
+ 	wc->cursor = obs_data_get_bool(s, "cursor");
+ 	wc->capture_audio = obs_data_get_bool(s, "capture_audio");
+ 	wc->force_sdr = obs_data_get_bool(s, "force_sdr");
+-	wc->compatibility = obs_data_get_bool(s, "compatibility");
+ 	wc->client_area = obs_data_get_bool(s, "client_area");
+ 
+ 	setup_audio_source(wc->source, &wc->audio_source, window, wc->capture_audio, wc->priority);
+@@ -356,10 +300,6 @@ static void wc_actual_destroy(void *data)
+ 		wc->exports.winrt_capture_free(wc->capture_winrt);
+ 	}
+ 
+-	obs_enter_graphics();
+-	dc_capture_free(&wc->capture);
+-	obs_leave_graphics();
+-
+ 	bfree(wc->title);
+ 	bfree(wc->class);
+ 	bfree(wc->executable);
+@@ -415,7 +355,7 @@ static uint32_t wc_width(void *data)
+ 	if (!window_normal(wc))
+ 		return 0;
+ 
+-	return (wc->method == METHOD_WGC) ? wc->exports.winrt_capture_width(wc->capture_winrt) : wc->capture.width;
++	return wc->capture_winrt ? wc->exports.winrt_capture_width(wc->capture_winrt) : 0;
+ }
+ 
+ static uint32_t wc_height(void *data)
+@@ -425,7 +365,7 @@ static uint32_t wc_height(void *data)
+ 	if (!window_normal(wc))
+ 		return 0;
+ 
+-	return (wc->method == METHOD_WGC) ? wc->exports.winrt_capture_height(wc->capture_winrt) : wc->capture.height;
++	return wc->capture_winrt ? wc->exports.winrt_capture_height(wc->capture_winrt) : 0;
+ }
+ 
+ static void wc_defaults(obs_data_t *defaults)
+@@ -433,7 +373,6 @@ static void wc_defaults(obs_data_t *defaults)
+ 	obs_data_set_default_int(defaults, "method", METHOD_AUTO);
+ 	obs_data_set_default_bool(defaults, "cursor", true);
+ 	obs_data_set_default_bool(defaults, "force_sdr", false);
+-	obs_data_set_default_bool(defaults, "compatibility", false);
+ 	obs_data_set_default_bool(defaults, "client_area", true);
+ }
+ 
+@@ -442,16 +381,12 @@ static void update_settings_visibility(obs_properties_t *props, struct window_ca
+ 	pthread_mutex_lock(&wc->update_mutex);
+ 
+ 	const enum window_capture_method method = wc->method;
+-	const bool bitblt_options = method == METHOD_BITBLT;
+ 	const bool wgc_options = method == METHOD_WGC;
+ 
+ 	const bool wgc_cursor_toggle = wgc_options && wc->exports.winrt_capture_cursor_toggle_supported();
+ 
+ 	obs_property_t *p = obs_properties_get(props, "cursor");
+-	obs_property_set_visible(p, bitblt_options || wgc_cursor_toggle);
+-
+-	p = obs_properties_get(props, "compatibility");
+-	obs_property_set_visible(p, bitblt_options);
++	obs_property_set_visible(p, wgc_cursor_toggle);
+ 
+ 	p = obs_properties_get(props, "client_area");
+ 	obs_property_set_visible(p, wgc_options);
+@@ -480,23 +415,6 @@ static void wc_check_compatibility(struct window_capture *wc, obs_properties_t *
+ 	compat_result_free(compat);
+ }
+ 
+-static bool wc_capture_method_changed(obs_properties_t *props, obs_property_t *p, obs_data_t *settings)
+-{
+-	UNUSED_PARAMETER(p);
+-
+-	struct window_capture *wc = obs_properties_get_param(props);
+-	if (!wc)
+-		return false;
+-
+-	update_settings(wc, settings);
+-
+-	update_settings_visibility(props, wc);
+-
+-	wc_check_compatibility(wc, props);
+-
+-	return true;
+-}
+-
+ static bool wc_window_changed(obs_properties_t *props, obs_property_t *p, obs_data_t *settings)
+ {
+ 	struct window_capture *wc = obs_properties_get_param(props);
+@@ -535,13 +453,6 @@ static obs_properties_t *wc_properties(void *data)
+ 	ms_fill_window_list(p, EXCLUDE_MINIMIZED, NULL);
+ 	obs_property_set_modified_callback(p, wc_window_changed);
+ 
+-	p = obs_properties_add_list(ppts, "method", TEXT_METHOD, OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+-	obs_property_list_add_int(p, TEXT_METHOD_AUTO, METHOD_AUTO);
+-	obs_property_list_add_int(p, TEXT_METHOD_WGC, METHOD_WGC);
+-	obs_property_list_add_int(p, TEXT_METHOD_BITBLT, METHOD_BITBLT);
+-	obs_property_list_item_disable(p, 1, !wgc_supported);
+-	obs_property_set_modified_callback(p, wc_capture_method_changed);
+-
+ 	p = obs_properties_add_list(ppts, "priority", TEXT_MATCH_PRIORITY, OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+ 	obs_property_list_add_int(p, TEXT_MATCH_TITLE, WINDOW_PRIORITY_TITLE);
+ 	obs_property_list_add_int(p, TEXT_MATCH_CLASS, WINDOW_PRIORITY_CLASS);
+@@ -557,8 +468,6 @@ static obs_properties_t *wc_properties(void *data)
+ 
+ 	obs_properties_add_bool(ppts, "cursor", TEXT_CAPTURE_CURSOR);
+ 
+-	obs_properties_add_bool(ppts, "compatibility", TEXT_COMPATIBILITY);
+-
+ 	obs_properties_add_bool(ppts, "client_area", TEXT_CLIENT_AREA);
+ 
+ 	obs_properties_add_bool(ppts, "force_sdr", TEXT_FORCE_SDR);
+@@ -591,8 +500,6 @@ static void wc_hide(void *data)
+ static void wc_tick(void *data, float seconds)
+ {
+ 	struct window_capture *wc = data;
+-	RECT rect;
+-	bool reset_capture = false;
+ 
+ 	if (!obs_source_showing(wc->source))
+ 		return;
+@@ -609,16 +516,12 @@ static void wc_tick(void *data, float seconds)
+ 		}
+ 
+ 		if (!wc->title && !wc->class) {
+-			if (wc->capture.valid)
+-				dc_capture_free(&wc->capture);
+ 			return;
+ 		}
+ 
+ 		wc->check_window_timer += seconds;
+ 
+ 		if (wc->check_window_timer < WC_CHECK_TIMER) {
+-			if (wc->capture.valid)
+-				dc_capture_free(&wc->capture);
+ 			return;
+ 		}
+ 
+@@ -629,18 +532,13 @@ static void wc_tick(void *data, float seconds)
+ 
+ 		wc->check_window_timer = 0.0f;
+ 
+-		wc->window = (wc->method == METHOD_WGC) ? ms_find_window_top_level(INCLUDE_MINIMIZED, wc->priority,
+-										   wc->class, wc->title, wc->executable)
+-							: ms_find_window(INCLUDE_MINIMIZED, wc->priority, wc->class,
+-									 wc->title, wc->executable);
++		wc->window = ms_find_window_top_level(INCLUDE_MINIMIZED, wc->priority, wc->class, wc->title,
++						      wc->executable);
+ 		if (!wc->window) {
+-			if (wc->capture.valid)
+-				dc_capture_free(&wc->capture);
+ 			return;
+ 		}
+ 
+ 		wc->previously_failed = false;
+-		reset_capture = true;
+ 
+ 	} else if (IsIconic(wc->window) || !IsWindowVisible(wc->window)) {
+ 		return; /* If HWND is invisible, WGC module can't be initialized successfully */
+@@ -658,7 +556,6 @@ static void wc_tick(void *data, float seconds)
+ 			target_pid = 0;
+ 
+ 		const bool cursor_hidden = foreground_pid && target_pid && foreground_pid != target_pid;
+-		wc->capture.cursor_hidden = cursor_hidden;
+ 		if (wc->capture_winrt && !wc->exports.winrt_capture_show_cursor(wc->capture_winrt, !cursor_hidden)) {
+ 			force_reset(wc);
+ 			if (wc->hooked) {
+@@ -678,64 +575,8 @@ static void wc_tick(void *data, float seconds)
+ 
+ 	obs_enter_graphics();
+ 
+-	if (wc->method == METHOD_BITBLT) {
+-		DPI_AWARENESS_CONTEXT previous = NULL;
+-		if (wc->get_window_dpi_awareness_context != NULL) {
+-			const DPI_AWARENESS_CONTEXT context = wc->get_window_dpi_awareness_context(wc->window);
+-			previous = wc->set_thread_dpi_awareness_context(context);
+-		}
+-
+-		GetClientRect(wc->window, &rect);
+-
+-		if (!reset_capture) {
+-			wc->resize_timer += seconds;
+-
+-			if (wc->resize_timer >= RESIZE_CHECK_TIME) {
+-				if ((rect.bottom - rect.top) != (wc->last_rect.bottom - wc->last_rect.top) ||
+-				    (rect.right - rect.left) != (wc->last_rect.right - wc->last_rect.left))
+-					reset_capture = true;
+-
+-				wc->resize_timer = 0.0f;
+-			}
+-		}
+-
+-		if (reset_capture) {
+-			wc->resize_timer = 0.0f;
+-			wc->last_rect = rect;
+-			dc_capture_free(&wc->capture);
+-			dc_capture_init(&wc->capture, 0, 0, rect.right - rect.left, rect.bottom - rect.top, wc->cursor,
+-					wc->compatibility);
+-			if (!wc->hooked && wc->capture.valid) {
+-				wc->hooked = true;
+-
+-				signal_handler_t *sh = obs_source_get_signal_handler(wc->source);
+-				calldata_t data = {0};
+-				struct dstr title = {0};
+-				struct dstr class = {0};
+-				struct dstr executable = {0};
+-
+-				ms_get_window_title(&title, wc->window);
+-				ms_get_window_class(&class, wc->window);
+-				ms_get_window_exe(&executable, wc->window);
+-
+-				calldata_set_ptr(&data, "source", wc->source);
+-				calldata_set_string(&data, "title", title.array);
+-				calldata_set_string(&data, "class", class.array);
+-				calldata_set_string(&data, "executable", executable.array);
+-				signal_handler_signal(sh, "hooked", &data);
+-
+-				dstr_free(&title);
+-				dstr_free(&class);
+-				dstr_free(&executable);
+-				calldata_free(&data);
+-			}
+-		}
+-
+-		dc_capture_capture(&wc->capture, wc->window);
+-
+-		if (previous)
+-			wc->set_thread_dpi_awareness_context(previous);
+-	} else if (wc->method == METHOD_WGC) {
++	/* Floppa Studio: WGC only; without Windows Graphics Capture (Windows 10 before 1903) nothing is captured */
++	if (wc->method == METHOD_WGC && wc->exports.winrt_capture_init_window) {
+ 		if (wc->window && (wc->capture_winrt == NULL)) {
+ 			if (!wc->previously_failed) {
+ 				wc->capture_winrt = wc->exports.winrt_capture_init_window(
+@@ -790,8 +631,6 @@ static void wc_render(void *data, gs_effect_t *effect)
+ 				wc->capture_winrt = NULL;
+ 			}
+ 		}
+-	} else {
+-		dc_capture_render(&wc->capture, obs_source_get_texcoords_centered(wc->source));
+ 	}
+ 
+ 	UNUSED_PARAMETER(effect);

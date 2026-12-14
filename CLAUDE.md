@@ -4,7 +4,9 @@ Floppa Studio: Kian's lean streaming app, built from OBS Studio + Aitum Stream S
 Read README.md first. Plans and findings: docs/NATIVE.md (Rust native sources), docs/PERFORMANCE.md (Kian's setup).
 
 - **Never build our own game capture hook.** The package always carries the official signed hook files of the
-  matching OBS release (build/build.ps1 checks hash + signature). Don't change plugins/win-capture.
+  matching OBS release (build/build.ps1 checks hash + signature). In plugins/win-capture only settings code may change,
+  and only with Kian's OK (he approved removing SLI/Crossfire mode and the BitBlt window method, 2026-12-14); never the
+  hook, the injection or anything a game loads.
 - **Never use the OBS name or logo for branding** (OBS Project rule). Say "built from OBS Studio" only as credit.
 - Build and test on GitHub Actions only, never on Kian's PC. Builds are started by hand (`gh workflow run build.yml`),
   never on every push (docs/LIMITS.md in kianfloppa-site).
