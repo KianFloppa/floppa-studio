@@ -1,0 +1,61 @@
+# Installs the Visual Studio 2026 Build Tools for a local build (tools/floppa_studio_build.bat) into their own folder.
+# Every failure says what happened and where the installer log is.
+param([Parameter(Mandatory)] [string] $Vs, [Parameter(Mandatory)] [string] $Root)
+$ErrorActionPreference = 'Stop'
+$VsWhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+
+function Test-Ready {
+    if (-not (Test-Path $VsWhere)) { return $false }
+    $Complete = & $VsWhere -all -products * -path $Vs -property isComplete
+    $Atl = Get-ChildItem "$Vs\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h" -ErrorAction SilentlyContinue
+    return ($Complete -eq '1') -and [bool]$Atl
+}
+function Fail($Text) {
+    Write-Host ''
+    Write-Host "  $Text"
+    Write-Host "  Installer logs: $env:TEMP (files named dd_*.log, newest first)"
+    exit 1
+}
+
+if (Test-Ready) { Write-Host '  Step 3/5: Build Tools already installed'; exit 0 }
+
+Write-Host '  Step 3/5: Visual Studio 2026 Build Tools (first time only, about 4 GB download)'
+Write-Host '  The installer first shows "Getting the Visual Studio Installer ready". That can take a few minutes:'
+Write-Host '  do not close it, it closes by itself when everything is installed.'
+
+$Busy = Get-Process -Name 'vs_installer', 'setup', 'vs_bootstrapper', 'vs_buildtools' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -like '*Microsoft Visual Studio\Installer*' -or $_.Name -like 'vs_*' }
+if ($Busy) { Fail 'The Visual Studio Installer is still running from before. Close it (or restart the PC) and choose 1 again.' }
+
+$Setup = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\setup.exe'
+if ((Test-Path $Vs) -or ((Test-Path $VsWhere) -and (& $VsWhere -all -products * -path $Vs -property instanceId))) {
+    Write-Host '  Removing the half-finished install first (admin prompt)...'
+    $Cmd = "/c (if exist `"$Setup`" `"$Setup`" uninstall --installPath `"$Vs`" --passive --norestart) & rmdir /s /q `"$Vs`""
+    try { Start-Process cmd.exe -ArgumentList $Cmd -Verb RunAs -Wait -WindowStyle Hidden }
+    catch { Fail 'The admin prompt was declined, so the old install could not be removed.' }
+    if (Test-Path $Vs) { Fail "Could not delete $Vs. Restart the PC and choose 1 again." }
+}
+
+$Exe = Join-Path $Root 'vs_buildtools.exe'
+try { Invoke-WebRequest -UseBasicParsing 'https://aka.ms/vs/18/stable/vs_buildtools.exe' -OutFile $Exe }
+catch { Fail "Could not download the Build Tools installer: $($_.Exception.Message)" }
+
+$InstallArgs = @(
+    '--installPath', "`"$Vs`"",
+    '--add', 'Microsoft.VisualStudio.Workload.VCTools',
+    '--add', 'Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64',
+    '--add', 'Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL',
+    '--add', 'Microsoft.VisualStudio.Component.Windows11SDK.26100',
+    '--passive', '--wait', '--norestart', '--nocache'
+) -join ' '
+try { $P = Start-Process -FilePath $Exe -ArgumentList $InstallArgs -Verb RunAs -Wait -PassThru }
+catch { Fail 'The admin prompt was declined, so the Build Tools were not installed.' }
+switch ($P.ExitCode) {
+    0 {}
+    3010 { Write-Host '  Installed (Windows wants a restart later, the build works without it).' }
+    1602 { Fail 'The installer was cancelled.' }
+    5007 { Fail 'The installer was blocked by another running install. Restart the PC and choose 1 again.' }
+    default { Fail "The installer stopped with code $($P.ExitCode)." }
+}
+if (-not (Test-Ready)) { Fail 'The installer finished but the Build Tools are not complete.' }
+Write-Host '  Build Tools installed.'

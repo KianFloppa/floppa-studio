@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 color 0A
-set "VERSION=1.3"
+set "VERSION=1.4"
 set "SELF_URL=https://floppastudio.pages.dev/floppa_studio_build.bat"
 title Floppa Studio local build v%VERSION%
 
@@ -58,37 +58,7 @@ if %FREEGB% LSS 30 (
 if not exist "%ROOT%" mkdir "%ROOT%"
 for /f %%S in ('powershell -NoProfile -Command "[int][double]::Parse((Get-Date -UFormat %%s))"') do set "START=%%S"
 
-powershell -NoProfile -Command "$w = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'; $ok = (Test-Path $w) -and ((& $w -all -products * -path '%VS%' -property isComplete) -eq '1') -and (Get-ChildItem '%VS%\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h' -ErrorAction SilentlyContinue); if ($ok) { exit 0 } else { exit 1 }"
-if errorlevel 1 (
-  echo.
-  echo   Step 1/5: Visual Studio 2026 Build Tools ^(first time only, about 4 GB download^)
-  echo   Windows asks for admin rights once. Installing into %VS%
-  rem a half-finished install the Visual Studio Installer doesn't know about: start clean
-  rem the folder was written with admin rights, so it is deleted with admin rights too
-  if exist "%VS%" powershell -NoProfile -Command "Start-Process cmd.exe -ArgumentList '/c rmdir /s /q \"%VS%\"' -Verb RunAs -Wait -WindowStyle Hidden"
-  if exist "%VS%" (
-    echo   Could not delete the old half-finished install. Say yes to the admin prompt and choose 1 again.
-    goto failed
-  )
-  echo   The installer first shows "Getting the Visual Studio Installer ready". That can take a few minutes:
-  echo   do not close it, it closes by itself when everything is installed.
-  powershell -NoProfile -Command "Invoke-WebRequest -UseBasicParsing 'https://aka.ms/vs/18/stable/vs_buildtools.exe' -OutFile '%ROOT%\vs_buildtools.exe'"
-  if errorlevel 1 goto failed
-  powershell -NoProfile -Command ^
-    "$a = '--installPath \"%VS%\" --add Microsoft.VisualStudio.Workload.VCTools --add Microsoft.VisualStudio.Component.VC.14.44.17.14.x86.x64 --add Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL --add Microsoft.VisualStudio.Component.Windows11SDK.26100 --passive --wait --norestart --nocache';" ^
-    "$p = Start-Process -FilePath '%ROOT%\vs_buildtools.exe' -ArgumentList $a -Verb RunAs -Wait -PassThru;" ^
-    "if ($p.ExitCode -notin 0, 3010) { exit 1 }"
-  if errorlevel 1 goto failed
-  powershell -NoProfile -Command "$w = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'; $ok = (Test-Path $w) -and ((& $w -all -products * -path '%VS%' -property isComplete) -eq '1') -and (Get-ChildItem '%VS%\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h' -ErrorAction SilentlyContinue); if ($ok) { exit 0 } else { exit 1 }"
-  if errorlevel 1 (
-    echo   The Build Tools install did not finish ^(was the admin prompt or the installer window closed?^). Choose 1 again.
-    goto failed
-  )
-) else (
-  echo   Step 1/5: Build Tools already installed
-)
-
-echo   Step 2/5: CMake and Git ^(portable, in %TOOLS%^)
+echo   Step 1/5: CMake and Git ^(portable, in %TOOLS%^)
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference = 'Stop'; $h = @{ 'User-Agent' = 'floppa-studio-build' };" ^
   "function Get-Tool($repo, $pattern, $dir) { if (Test-Path $dir) { return }" ^
@@ -105,9 +75,12 @@ rem keep git settings of this build away from your own git setup
 set "GIT_CONFIG_GLOBAL=%ROOT%\gitconfig"
 set "FLOPPA_VS_INSTANCE=%VS%"
 
-echo   Step 3/5: Floppa Studio source
+echo   Step 2/5: Floppa Studio source
 if exist "%SRC%" rmdir /s /q "%SRC%"
 git clone --depth 1 https://github.com/KianFloppa/floppa-studio "%SRC%"
+if errorlevel 1 goto failed
+
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SRC%\build\local_buildtools.ps1" -Vs "%VS%" -Root "%ROOT%"
 if errorlevel 1 goto failed
 
 echo   Step 4/5: Build ^(OBS, Aitum, patches, plugins^) - your PC is busy now, about 20-30 minutes
