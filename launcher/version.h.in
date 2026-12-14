@@ -1,0 +1,2 @@
+#define FS_VER_COMMA @FS_VER_COMMA@
+#define FS_VER_STR "@FS_VERSION@"

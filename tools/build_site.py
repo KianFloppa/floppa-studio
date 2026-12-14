@@ -269,7 +269,7 @@ def download():
 <h2 class="sub" id="install">Install</h2>
 <ol class="steps">
 <li>Unzip {ZIP} to a folder of your choice, for example <code>Documents\\FloppaStudio</code>. Not into Program Files: Floppa Studio keeps its settings in its own folder.</li>
-<li>Start <code>bin\\64bit\\FloppaStudio.exe</code> in that folder. You can pin it to the taskbar or make a desktop shortcut.</li>
+<li>Start <code>FloppaStudio.exe</code> in that folder. You can pin it to the taskbar or make a desktop shortcut.</li>
 <li>Your normal OBS install stays as it is. Both can be used side by side, just not streaming at the same time.</li>
 </ol>
 <h2 class="sub" id="move">Bring your OBS setup over</h2>

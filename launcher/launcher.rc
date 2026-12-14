@@ -1,0 +1,24 @@
+#include <winver.h>
+#include "version.h"
+1 ICON "../assets/icon.ico"
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION FS_VER_COMMA
+PRODUCTVERSION FS_VER_COMMA
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "KianFloppa"
+      VALUE "FileDescription", "Floppa Studio"
+      VALUE "ProductName", "Floppa Studio"
+      VALUE "ProductVersion", FS_VER_STR
+      VALUE "FileVersion", FS_VER_STR
+      VALUE "OriginalFilename", "FloppaStudio.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

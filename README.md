@@ -51,7 +51,7 @@ inside the download.
 
 1. Download `FloppaStudio-windows-x64.zip` from the website or the latest release.
 2. Unzip it to a folder of your choice, for example `C:\Users\<you>\FloppaStudio`.
-3. Start `bin\64bit\FloppaStudio.exe`.
+3. Start `FloppaStudio.exe` in the main folder.
 
 Easier: `floppa_studio.bat` from the website installs and updates Floppa Studio in `Documents\FloppaStudio`,
 checks the download's SHA-256, can copy your OBS setup over and makes a desktop shortcut.

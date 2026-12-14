@@ -194,6 +194,15 @@ Get-ChildItem -Path $Out -Recurse -Filter '*.pdb' | ForEach-Object {
     Move-Item $_.FullName $dst
 }
 
+# Launcher in the main folder: FloppaStudio.exe there starts bin\64bit\FloppaStudio.exe (OBS needs its own folder
+# as the working folder), so nobody has to dig for the exe (Kian, 2026-12-14).
+$LauncherBuild = Join-Path $Work 'launcher'
+cmake -S (Join-Path $Root 'launcher') -B $LauncherBuild -A x64 "-DFS_VERSION=$Version"
+if ($LASTEXITCODE -ne 0) { throw 'launcher configure failed' }
+cmake --build $LauncherBuild --config Release
+if ($LASTEXITCODE -ne 0) { throw 'launcher build failed' }
+Copy-Item (Join-Path $LauncherBuild 'Release/FloppaStudio.exe') (Join-Path $Out 'FloppaStudio.exe')
+
 # Portable: settings stay in this folder (the build already defaults to it; the file makes it obvious).
 Set-Content -Path (Join-Path $Out 'portable_mode.txt') -Value 'Floppa Studio keeps its settings in the config folder next to it.'
 Copy-Item "$Root/LICENSE" (Join-Path $Out 'LICENSE.txt')
@@ -206,7 +215,7 @@ Copy-Item "$Root/LICENSE" (Join-Path $Out 'LICENSE.txt')
     'Source code of this exact build, with every change: https://github.com/KianFloppa/floppa-studio',
     "  (floppa.json pins the versions, patches/ holds the changes, build/build.ps1 is the build).",
     '',
-    'Start: bin\64bit\FloppaStudio.exe (or use floppa_studio.bat from the website to install and update)',
+    'Start: FloppaStudio.exe in this folder (or use floppa_studio.bat from the website to install and update)',
     'Website: https://floppastudio.pages.dev',
     '',
     $Report
