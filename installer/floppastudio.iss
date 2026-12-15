@@ -32,11 +32,11 @@ OutputBaseFilename=FloppaStudio-Setup
 SetupIconFile=..\assets\icon.ico
 UninstallDisplayIcon={app}\FloppaStudio.exe
 UninstallDisplayName=Floppa Studio
-; the 64-bit compressor process: the 32-bit compiler runs out of memory on 450 MB (first 0.4.2 build)
+; compressor in its own process with its own memory (the compiler ran out of memory on 450 MB)
 Compression=lzma2/max
 SolidCompression=yes
-LZMAUseSeparateProcess=x64
-LZMANumBlockThreads=4
+LZMAUseSeparateProcess=yes
+LZMANumBlockThreads=2
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
