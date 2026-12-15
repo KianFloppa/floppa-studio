@@ -137,7 +137,7 @@ Get-ChildItem $Dest -Filter '*.msi' -Recurse | Remove-Item -Force
 Remove-Item $Dl -Recurse -Force -ErrorAction SilentlyContinue
 
 $SdkVer = Set-MsvcEnv
-foreach ($H in @('um\d3d9.h', 'um\d3d11.h', 'um\windows.h', 'ucrt\stdio.h', 'shared\dxgi.h')) {
+foreach ($H in @('shared\d3d9.h', 'um\d3d11.h', 'um\windows.h', 'ucrt\stdio.h', 'shared\dxgi.h')) {
     if (-not (Test-Path "$Dest\Windows Kits\10\Include\$SdkVer\$H")) { throw "Windows SDK unpacked without $H" }
 }
 Set-Content -Path "$Dest\.sdk" -Value "recipe 2: Windows SDK $SdkVer"
