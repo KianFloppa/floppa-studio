@@ -24,6 +24,18 @@ $Version = $Spec.version
 $ObsTag = $Spec.obs.tag
 $AitumTag = $Spec.aitum.tag
 
+# Local build: CMake gets the Build Tools folder plus its version, so it uses it even when Windows' VS list doesn't show it
+function Get-VsInstance {
+    $Path = $env:FLOPPA_VS_INSTANCE
+    $Ver = $null
+    $States = Get-ChildItem "$env:ProgramData\Microsoft\VisualStudio\Packages\_Instances\*\state.json" -ErrorAction SilentlyContinue
+    foreach ($F in $States) {
+        $J = Get-Content $F.FullName -Raw | ConvertFrom-Json
+        if ($J.installationPath -and ($J.installationPath.TrimEnd('\') -ieq $Path.TrimEnd('\'))) { $Ver = $J.installationVersion }
+    }
+    if ($Ver) { return "$Path,version=$Ver" }
+    return $Path
+}
 function Step($Text) { Write-Host "::group::$Text"; Write-Host "== $Text" }
 function EndStep { Write-Host '::endgroup::' }
 
@@ -97,7 +109,7 @@ Push-Location $Obs
 try {
     Step 'Configure'
     # local build: use the Build Tools that floppa_studio_build.bat installed in its own folder
-    if ($env:FLOPPA_VS_INSTANCE) { $CmakeArgs += "-DCMAKE_GENERATOR_INSTANCE=$($env:FLOPPA_VS_INSTANCE)" }
+    if ($env:FLOPPA_VS_INSTANCE) { $CmakeArgs += "-DCMAKE_GENERATOR_INSTANCE=$(Get-VsInstance)" }
     cmake @CmakeArgs
     if ($LASTEXITCODE -ne 0) { throw 'Configure failed' }
     EndStep
@@ -225,7 +237,7 @@ foreach ($Lib in @('srt.dll', 'librist.dll')) {
 # as the working folder), so nobody has to dig for the exe (Kian, 2026-12-14).
 $LauncherBuild = Join-Path $Work 'launcher'
 $LauncherArgs = @()
-if ($env:FLOPPA_VS_INSTANCE) { $LauncherArgs += "-DCMAKE_GENERATOR_INSTANCE=$($env:FLOPPA_VS_INSTANCE)" }
+if ($env:FLOPPA_VS_INSTANCE) { $LauncherArgs += "-DCMAKE_GENERATOR_INSTANCE=$(Get-VsInstance)" }
 cmake -S (Join-Path $Root 'launcher') -B $LauncherBuild -A x64 @LauncherArgs "-DFS_VERSION=$Version"
 if ($LASTEXITCODE -ne 0) { throw 'launcher configure failed' }
 cmake --build $LauncherBuild --config Release
