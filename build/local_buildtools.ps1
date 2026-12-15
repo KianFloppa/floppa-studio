@@ -13,7 +13,8 @@ function Get-Instance {
 function Test-Ready {
     $I = Get-Instance
     $Atl = Get-ChildItem "$Vs\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h" -ErrorAction SilentlyContinue
-    return [bool]$I -and ($I.isComplete -ne $false) -and [bool]$Atl
+    $Vc = (Test-Path "$Vs\VC\Auxiliary\Build\vcvarsall.bat") -and (Test-Path "$Vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt")
+    return [bool]$I -and ($I.isComplete -ne $false) -and [bool]$Atl -and $Vc
 }
 function Fail($Text) {
     Write-Host ''
@@ -33,6 +34,14 @@ $Busy = Get-Process -Name 'vs_installer', 'setup', 'vs_bootstrapper', 'vs_buildt
 if ($Busy) { Fail 'The Visual Studio Installer is still running from before. Close it (or restart the PC) and choose 1 again.' }
 
 $Setup = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\setup.exe'
+# Known to the installer but files are missing (an earlier cleanup deleted some): repair it in place
+if ((Get-Instance) -and (Test-Path $Setup)) {
+    Write-Host '  Repairing the Build Tools (files are missing; admin prompt, a few minutes)...'
+    try { $R = Start-Process -FilePath $Setup -ArgumentList "repair --installPath `"$Vs`" --passive --norestart" -Verb RunAs -Wait -PassThru }
+    catch { Fail 'The admin prompt was declined, so the Build Tools were not repaired.' }
+    if (Test-Ready) { Write-Host '  Build Tools repaired.'; exit 0 }
+    Write-Host "  The repair did not fix it (code $($R.ExitCode)), installing fresh instead..."
+}
 if (Test-Path $Vs) {
     Write-Host '  Removing the half-finished install first (admin prompt)...'
     $Cmd = "/c (if exist `"$Setup`" `"$Setup`" uninstall --installPath `"$Vs`" --passive --norestart) & rmdir /s /q `"$Vs`""
