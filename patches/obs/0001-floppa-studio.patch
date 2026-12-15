@@ -319,6 +319,34 @@ index 4597a80..0000000
 -    DESCRIPTION
 -      "Secure Reliable Transport (SRT) is a transport protocol for ultra low (sub-second) latency live video and audio streaming, as well as for generic bulk data transfer."
 -)
+diff --git a/cmake/windows/architecture.cmake b/cmake/windows/architecture.cmake
+index 1dc2fbd..c163647 100644
+--- a/cmake/windows/architecture.cmake
++++ b/cmake/windows/architecture.cmake
+@@ -32,7 +32,9 @@ if(OBS_PARENT_ARCHITECTURE STREQUAL CMAKE_VS_PLATFORM_NAME)
+       RESULT_VARIABLE _process_result
+       COMMAND_ERROR_IS_FATAL ANY
+     )
+-  elseif(OBS_PARENT_ARCHITECTURE STREQUAL x64)
++  # Floppa Studio: FLOPPA_NO_X86 skips the 32-bit sub-build (local Ninja builds); the 32-bit capture helpers are
++  # replaced by the official signed ones anyway
++  elseif(OBS_PARENT_ARCHITECTURE STREQUAL x64 AND NOT FLOPPA_NO_X86)
+     execute_process(
+       COMMAND
+         "${CMAKE_COMMAND}" -S ${CMAKE_CURRENT_SOURCE_DIR} -B ${CMAKE_SOURCE_DIR}/build_x86 -A
+diff --git a/cmake/windows/helpers.cmake b/cmake/windows/helpers.cmake
+index e2fbadf..6bfcdd5 100644
+--- a/cmake/windows/helpers.cmake
++++ b/cmake/windows/helpers.cmake
+@@ -188,7 +188,7 @@ function(_target_install_obs target)
+   set(multiValueArgs "")
+   cmake_parse_arguments(PARSE_ARGV 0 _TIO "${options}" "${oneValueArgs}" "${multiValueArgs}")
+ 
+-  if(_TIO_x86)
++  if(_TIO_x86 AND NOT FLOPPA_NO_X86)
+     get_target_property(target_type ${target} TYPE)
+     if(target_type STREQUAL EXECUTABLE)
+       set(suffix exe)
 diff --git a/frontend/CMakeLists.txt b/frontend/CMakeLists.txt
 index 3883a53..822a8e3 100644
 --- a/frontend/CMakeLists.txt
@@ -18125,6 +18153,45 @@ index 369e2ca..c92a46b 100644
  	obs_properties_add_bool(ppts, SETTING_TRANSPARENCY, TEXT_ALLOW_TRANSPARENCY);
  
  	obs_properties_add_bool(ppts, SETTING_PREMULTIPLIED_ALPHA, TEXT_PREMULTIPLIED_ALPHA);
+diff --git a/plugins/win-capture/get-graphics-offsets/CMakeLists.txt b/plugins/win-capture/get-graphics-offsets/CMakeLists.txt
+index d51b2a1..56cfe67 100644
+--- a/plugins/win-capture/get-graphics-offsets/CMakeLists.txt
++++ b/plugins/win-capture/get-graphics-offsets/CMakeLists.txt
+@@ -29,7 +29,7 @@ if(OBS_PARENT_ARCHITECTURE STREQUAL CMAKE_VS_PLATFORM_NAME)
+     )
+   endif()
+ 
+-  if(CMAKE_VS_PLATFORM_NAME MATCHES "(ARM64|x64)")
++  if(CMAKE_VS_PLATFORM_NAME MATCHES "(ARM64|x64)" AND NOT FLOPPA_NO_X86)
+     add_custom_command(
+       TARGET get-graphics-offsets
+       POST_BUILD
+diff --git a/plugins/win-capture/graphics-hook/CMakeLists.txt b/plugins/win-capture/graphics-hook/CMakeLists.txt
+index 2893620..afd1d4f 100644
+--- a/plugins/win-capture/graphics-hook/CMakeLists.txt
++++ b/plugins/win-capture/graphics-hook/CMakeLists.txt
+@@ -64,7 +64,7 @@ if(OBS_PARENT_ARCHITECTURE STREQUAL CMAKE_VS_PLATFORM_NAME)
+     )
+   endif()
+ 
+-  if(CMAKE_VS_PLATFORM_NAME MATCHES "(ARM64|x64)")
++  if(CMAKE_VS_PLATFORM_NAME MATCHES "(ARM64|x64)" AND NOT FLOPPA_NO_X86)
+     add_custom_command(
+       TARGET graphics-hook
+       POST_BUILD
+diff --git a/plugins/win-capture/inject-helper/CMakeLists.txt b/plugins/win-capture/inject-helper/CMakeLists.txt
+index 1c67473..215e891 100644
+--- a/plugins/win-capture/inject-helper/CMakeLists.txt
++++ b/plugins/win-capture/inject-helper/CMakeLists.txt
+@@ -24,7 +24,7 @@ if(OBS_PARENT_ARCHITECTURE STREQUAL CMAKE_VS_PLATFORM_NAME)
+     )
+   endif()
+ 
+-  if(CMAKE_VS_PLATFORM_NAME MATCHES "(ARM64|x64)")
++  if(CMAKE_VS_PLATFORM_NAME MATCHES "(ARM64|x64)" AND NOT FLOPPA_NO_X86)
+     add_custom_command(
+       TARGET inject-helper
+       POST_BUILD
 diff --git a/plugins/win-capture/monitor-capture.c b/plugins/win-capture/monitor-capture.c
 deleted file mode 100644
 index 133b6fd..0000000

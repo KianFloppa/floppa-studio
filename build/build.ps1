@@ -109,7 +109,7 @@ try {
         $CmakeArgs = @('-S', '.', '-B', 'build_x64', '-G', 'Ninja', "-DCMAKE_BUILD_TYPE=$Config",
             '-DCMAKE_C_COMPILER=cl', '-DCMAKE_CXX_COMPILER=cl', '-DCMAKE_VS_PLATFORM_NAME=x64',
             "-DCMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION=$PortableSdk", "-DCMAKE_SYSTEM_VERSION=$PortableSdk",
-            '-DVIRTUALCAM_GUID=A3FCE0F5-3493-419F-958A-ABA1250EC20B', '-DENABLE_BROWSER=ON') +
+            '-DVIRTUALCAM_GUID=A3FCE0F5-3493-419F-958A-ABA1250EC20B', '-DENABLE_BROWSER=ON', '-DFLOPPA_NO_X86=ON') +
             ($CmakeArgs | Where-Object { $_ -ne '--preset' -and $_ -ne 'windows-x64' })
     }
     cmake @CmakeArgs
