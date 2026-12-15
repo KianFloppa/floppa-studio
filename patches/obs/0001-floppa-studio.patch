@@ -10209,10 +10209,10 @@ index bd34efb..1717a08 100644
  		}
  	}
 diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
-index 75dac42..8bf72c5 100644
+index 75dac42..4b07865 100644
 --- a/frontend/widgets/OBSBasic_Updater.cpp
 +++ b/frontend/widgets/OBSBasic_Updater.cpp
-@@ -19,228 +19,185 @@
+@@ -19,228 +19,196 @@
  
  #include "OBSBasic.hpp"
  
@@ -10415,6 +10415,14 @@ index 75dac42..8bf72c5 100644
 +		"}\n"
 +		"Write-Host \"Updating Floppa Studio to $ver ...\" -ForegroundColor Green\n"
 +		"try { Wait-Process -Id $procId -Timeout 60 -ErrorAction SilentlyContinue } catch {}\n"
++		/* the browser engine's helper processes can outlive the main window for a moment and keep files
++		   locked; wait until nothing from this folder runs any more */
++		"$deadline = (Get-Date).AddSeconds(60)\n"
++		"while ((Get-Date) -lt $deadline) {\n"
++		"  $busy = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($root, 'OrdinalIgnoreCase') }\n"
++		"  if (-not $busy) { break }\n"
++		"  Start-Sleep -Milliseconds 500\n"
++		"}\n"
 +		"$zip = Join-Path $env:TEMP \"FloppaStudio-$ver.zip\"\n"
 +		"$tmp = Join-Path $env:TEMP \"FloppaStudio-$ver\"\n"
 +		"try {\n"
@@ -10425,7 +10433,10 @@ index 75dac42..8bf72c5 100644
 +		"  if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }\n"
 +		"  Write-Host 'Unpacking ...' -ForegroundColor Green\n"
 +		"  Expand-Archive -Path $zip -DestinationPath $tmp -Force\n"
-+		"  Copy-Item -Path (Join-Path $tmp '*') -Destination $root -Recurse -Force\n"
++		"  for ($i = 1; $i -le 10; $i++) {\n"
++		"    try { Copy-Item -Path (Join-Path $tmp '*') -Destination $root -Recurse -Force; break }\n"
++		"    catch { if ($i -eq 10) { throw } ; Write-Host 'A file is still in use, trying again ...' -ForegroundColor Yellow; Start-Sleep -Seconds 2 }\n"
++		"  }\n"
 +		"  Remove-Item $tmp -Recurse -Force; Remove-Item $zip -Force\n"
 +		"  Write-Host \"Done: Floppa Studio $ver. Starting it ...\" -ForegroundColor Green\n"
 +		"} catch {\n"
