@@ -57,12 +57,19 @@ function Get-Pkg($Id) {
     return $P
 }
 function Get-Payload($Payload) {
+    # downloads go to a .part file first, so a stopped run never leaves a half file under the real name;
+    # a cached file that doesn't match its SHA-256 is downloaded again once
     $Out = Join-Path $Dl ([IO.Path]::GetFileName($Payload.fileName))
-    if (-not (Test-Path $Out)) { Invoke-WebRequest -UseBasicParsing $Payload.url -OutFile $Out }
-    if ($Payload.sha256 -and ((Get-FileHash $Out -Algorithm SHA256).Hash -ne $Payload.sha256.ToUpper())) {
-        throw "$($Payload.fileName) is damaged (SHA-256 does not match)"
+    $Want = if ($Payload.sha256) { $Payload.sha256.ToUpper() } else { '' }
+    for ($Try = 1; $Try -le 2; $Try++) {
+        if (-not (Test-Path $Out)) {
+            Invoke-WebRequest -UseBasicParsing $Payload.url -OutFile "$Out.part"
+            Move-Item "$Out.part" $Out -Force
+        }
+        if (-not $Want -or (Get-FileHash $Out -Algorithm SHA256).Hash -eq $Want) { return $Out }
+        Remove-Item $Out -Force
     }
-    return $Out
+    throw "$($Payload.fileName) is damaged twice in a row (SHA-256 does not match); check the internet connection"
 }
 
 # 2. MSVC compiler, C/C++ runtime and ATL (.vsix files are zips; their Contents\ goes into $Dest)
