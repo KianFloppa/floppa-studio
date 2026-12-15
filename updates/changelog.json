@@ -1,22 +1,27 @@
 [
-  {
-    "version": "0.4.0",
-    "date": "2026-12-15",
-    "notes": "FloppaStudio.exe in the main folder. Updates itself: every start checks first and asks UPDATE NOW or SKIP VERSION (on by default). Setup wizard, OpenGL renderer and the 'ignore streaming service recommendations' option removed, 60 FPS by default, no emoji in the ready-made scenes or dock titles, and the Vertical canvas starts docked instead of as a free window. Smaller download (English and German only, one scene template) and small updates that skip the unchanged browser engine."
-  },
-  {
-    "version": "0.3.0",
-    "date": "2026-12-14",
-    "notes": "Spout2 output built in (the official Off World Live plugin, signed by them), so apps that read the Floppa Studio picture over Spout work without installing anything. Aitum's dock titles have no emoji any more. The remote request set_output_target can start the output right away, for Floppa StreamChat's Instagram Live button. No chat in Floppa Studio: chat and its overlay are Floppa StreamChat's job."
-  },
-  {
-    "version": "0.2.0",
-    "date": "2026-12-14",
-    "notes": "The app is now FloppaStudio.exe and its own texts say Floppa Studio. Faster build settings (full inlining, whole-program optimization). Floppa Input Overlay is built in. Aitum's mode tabs are plain text without emoji, and its donate heart is gone. New remote request set_output_target sets the server and key of a stream output, for Instagram Live and other services whose key changes every time. Help menu links now go to the Floppa Studio website and the Floppa Discord, and the app tells you once when a new version is out. The setup script knows the new exe name."
-  },
-  {
-    "version": "0.1.0",
-    "date": "",
-    "notes": "First test build: OBS Studio 33.0.3 with Aitum Stream Suite 1.2.6 built in (multistream and vertical canvas). Taken out: AJA, DeckLink, NVIDIA NVENC and effects, Intel QuickSync, CoreAudio, VLC source, VST, WebRTC output, scripting, virtual camera, the updater, crash and log uploads, downloads from the OBS servers, and Aitum's version check, partner ads and online docks. Game capture uses the official, signed OBS files. Settings stay in the app's own folder, so your OBS install is not touched."
-  }
+ {
+  "version": "0.4.1",
+  "date": "",
+  "notes": "First start is quicker: one setup page with camera and microphone, then Finish (no template page, no Ready page). The camera preview keeps 16:9. Desktop Audio is in the mixer from the start, YouTube, Kick and TikTok outputs sit next to the built-in Twitch stream (outputs without a stream key are skipped by Start All), and the default layout is Scenes and Sources on the left, the canvas on top, Controls, Outputs and Audio Mixer below."
+ },
+ {
+  "version": "0.4.0",
+  "date": "2026-12-15",
+  "notes": "FloppaStudio.exe in the main folder. Updates itself: every start checks first and asks UPDATE NOW or SKIP VERSION (on by default). Setup wizard, OpenGL renderer and the 'ignore streaming service recommendations' option removed, 60 FPS by default, no emoji in the ready-made scenes or dock titles, and the Vertical canvas starts docked instead of as a free window. Smaller download (English and German only, one scene template) and small updates that skip the unchanged browser engine."
+ },
+ {
+  "version": "0.3.0",
+  "date": "2026-12-14",
+  "notes": "Spout2 output built in (the official Off World Live plugin, signed by them), so apps that read the Floppa Studio picture over Spout work without installing anything. Aitum's dock titles have no emoji any more. The remote request set_output_target can start the output right away, for Floppa StreamChat's Instagram Live button. No chat in Floppa Studio: chat and its overlay are Floppa StreamChat's job."
+ },
+ {
+  "version": "0.2.0",
+  "date": "2026-12-14",
+  "notes": "The app is now FloppaStudio.exe and its own texts say Floppa Studio. Faster build settings (full inlining, whole-program optimization). Floppa Input Overlay is built in. Aitum's mode tabs are plain text without emoji, and its donate heart is gone. New remote request set_output_target sets the server and key of a stream output, for Instagram Live and other services whose key changes every time. Help menu links now go to the Floppa Studio website and the Floppa Discord, and the app tells you once when a new version is out. The setup script knows the new exe name."
+ },
+ {
+  "version": "0.1.0",
+  "date": "",
+  "notes": "First test build: OBS Studio 33.0.3 with Aitum Stream Suite 1.2.6 built in (multistream and vertical canvas). Taken out: AJA, DeckLink, NVIDIA NVENC and effects, Intel QuickSync, CoreAudio, VLC source, VST, WebRTC output, scripting, virtual camera, the updater, crash and log uploads, downloads from the OBS servers, and Aitum's version check, partner ads and online docks. Game capture uses the official, signed OBS files. Settings stay in the app's own folder, so your OBS install is not touched."
+ }
 ]
