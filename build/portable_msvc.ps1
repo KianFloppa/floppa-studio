@@ -33,12 +33,19 @@ function Set-MsvcEnv {
 }
 
 if ($EnvOnly) { $null = Set-MsvcEnv; return }
-# ".complete" says which unpack recipe made the folder; an older recipe gets redone (v2: all SDK headers)
-if ((Test-Path "$Dest\.complete") -and ((Get-Content "$Dest\.complete" -Raw) -match 'recipe 2')) { return }
-if (Test-Path $Dest) { Remove-Item $Dest -Recurse -Force }
-New-Item -ItemType Directory -Path $Dest | Out-Null
+# Two parts, each with its own marker, so a fix to one part never re-downloads (or deletes) the other.
+# The compiler part is kept: a compiler helper (mspdbsrv, VCTIP) left over from a stopped build can still hold its
+# files. ".sdk" says which SDK recipe made the Windows Kits folder (2: all header packages, d3d9.h was missing).
+foreach ($Name in 'mspdbsrv', 'vctip', 'cl', 'link') {
+    Get-Process -Name $Name -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Dest, 'OrdinalIgnoreCase') } |
+        Stop-Process -Force -ErrorAction SilentlyContinue
+}
+$VcDone = (Test-Path "$Dest\.vc") -or (Test-Path "$Dest\.complete")
+$SdkDone = (Test-Path "$Dest\.sdk") -and ((Get-Content "$Dest\.sdk" -Raw) -match 'recipe 2')
+if ($VcDone -and $SdkDone) { return }
+New-Item -ItemType Directory -Path $Dest -Force | Out-Null
 $Dl = Join-Path $Dest '_downloads'
-New-Item -ItemType Directory -Path $Dl | Out-Null
+New-Item -ItemType Directory -Path $Dl -Force | Out-Null
 
 # 1. Visual Studio's own package list (the same one the installer reads)
 $Channel = Invoke-RestMethod 'https://aka.ms/vs/17/release/channel'
@@ -69,6 +76,7 @@ $VcIds = @(
     "Microsoft.VC.$Msvc.ATL.Headers.base",
     "Microsoft.VC.$Msvc.ATL.X64.base"
 )
+if (-not $VcDone) {
 foreach ($Id in $VcIds) {
     Write-Host "    $Id"
     foreach ($Pl in (Get-Pkg $Id).payloads) {
@@ -84,7 +92,12 @@ foreach ($Id in $VcIds) {
         } finally { $Zip.Dispose() }
     }
 }
+Set-Content -Path "$Dest\.vc" -Value "MSVC $Msvc"
+}
 
+if (-not $SdkDone) {
+if (Test-Path "$Dest\Windows Kits") { Remove-Item "$Dest\Windows Kits" -Recurse -Force }
+Remove-Item "$Dest\_sdk" -Recurse -Force -ErrorAction SilentlyContinue
 # 3. Windows SDK: only the MSIs a desktop x64 build needs, plus the .cab files each MSI names, then unpacked with
 #    msiexec /a (an "administrative image": just extracts files, no install, no admin rights)
 $SdkPkg = Get-Pkg "Win11SDK_10.0.$Sdk"
@@ -118,12 +131,14 @@ foreach ($File in $Got) {
     if ($P.ExitCode -ne 0) { throw "Unpacking $([IO.Path]::GetFileName($File)) failed (msiexec $($P.ExitCode))" }
 }
 Move-Item "$SdkTmp\Windows Kits" "$Dest\Windows Kits"
-Remove-Item $SdkTmp, $Dl -Recurse -Force
+Remove-Item $SdkTmp -Recurse -Force
 Get-ChildItem $Dest -Filter '*.msi' -Recurse | Remove-Item -Force
+}
+Remove-Item $Dl -Recurse -Force -ErrorAction SilentlyContinue
 
 $SdkVer = Set-MsvcEnv
 foreach ($H in @('um\d3d9.h', 'um\d3d11.h', 'um\windows.h', 'ucrt\stdio.h', 'shared\dxgi.h')) {
     if (-not (Test-Path "$Dest\Windows Kits\10\Include\$SdkVer\$H")) { throw "Windows SDK unpacked without $H" }
 }
-Set-Content -Path "$Dest\.complete" -Value "recipe 2: MSVC $Msvc, Windows SDK $SdkVer"
+Set-Content -Path "$Dest\.sdk" -Value "recipe 2: Windows SDK $SdkVer"
 Write-Host "    MSVC $Msvc and Windows SDK $SdkVer ready"
