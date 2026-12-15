@@ -1,34 +1,38 @@
 {
  "/": {
   "date": "2026-12-15",
-  "hash": "d2741bddc59a1ee91b82f9822175bf535c0fd10b87a0301ddf859b9fa6998f3b"
+  "hash": "8ca65b1ed6f3bc8c3ed898eb8a5f4e9660d96dee22aa4b644544c520d43b28de"
  },
  "/anti-cheat/": {
   "date": "2026-12-15",
-  "hash": "256e09922aa9125a0d9cff5246507ab3682d9a3c157de6562716781ddbd5c0a5"
+  "hash": "a404f4fee30f5fe78543a1dfddbfcee76fd2be0e34ac6a457e2cbe76c2cef8dc"
  },
  "/contact/": {
   "date": "2026-12-15",
-  "hash": "b595fccb5896870ba076375f76c5f51cfdf16896645014485b5f1e8461ed54ea"
+  "hash": "050ea345bdca5639d57eca9cc8469373a52e3833027bb2b9ebfef4c47b0fdcc9"
  },
  "/download/": {
   "date": "2026-12-15",
-  "hash": "bf44bfa3df35e6baf293064663836a1913eb6436234fcc551e22c6aeb65b8c0d"
+  "hash": "cd2b70b2d997dd82cc39028d49950ff7dd385ac75e87a1bb26e16642582fd3ef"
  },
  "/features/": {
   "date": "2026-12-15",
-  "hash": "be4b1418faa590aacfde79c8f2c110cc9e0bcd1cb21aa31cef9d1420f0998241"
+  "hash": "42568f0071ab71c241cecc7bc75794e7ea974fd0cc6e888d5ebeb10d6d4d0e08"
  },
  "/legal/": {
   "date": "2026-12-15",
-  "hash": "9e194f058d8ddfc7f8539fe707362d3a4246cc9efc2564b4b6e01ab35cd7302d"
+  "hash": "2bfe4755ffb423a391e959f3a8fec46fddafd74f43f8255badcba6b2d9de39ed"
  },
  "/patch-notes/": {
   "date": "2026-12-15",
-  "hash": "ba40962404bfe607a89355a8fcf4459d5c3c63181c43141398890fa19d4fee50"
+  "hash": "947e67066ff847235976147dffaf22a62597559b1952abd343c274ebb89bdc1f"
  },
  "/privacy/": {
   "date": "2026-12-15",
-  "hash": "11a9a89589e10ed74a7c21536983d3e90bf68dcb067eb8f4e958a5b92287d803"
+  "hash": "cfce8c69b96b25fc3171281fe3290082f7d8c54adb1f33e946fed382ccfc4a41"
+ },
+ "/vs-obs/": {
+  "date": "2026-12-15",
+  "hash": "95cb7843533a78bea1844907b7200546a9e04778a3884761c8d1e23e386e0e44"
  }
 }

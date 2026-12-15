@@ -83,7 +83,7 @@ def asset_v(name):
 
 # ---------------------------------------------------------------- page frame
 
-NAV = [("/features/", "Features"), ("/anti-cheat/", "Game capture"), ("/patch-notes/", "Patch notes")]
+NAV = [("/features/", "Features"), ("/vs-obs/", "vs OBS"), ("/anti-cheat/", "Game capture"), ("/patch-notes/", "Patch notes")]
 
 
 def header(path):
@@ -212,6 +212,8 @@ DIFF = [
     ("Audio sample rate", "44.1 or 48 kHz", "always 48 kHz"),
     ("x264 low CPU usage preset", "in Simple output", "taken out"),
     ("Updates", "OBS updater, update channels, Repair, What's New", "only Floppa Studio's updater: asks UPDATE NOW or SKIP VERSION at start, small update downloads"),
+    ("First start", "Auto-Configuration Wizard and an empty setup", "one page: pick camera and microphone, Finish; Desktop Audio, Twitch, YouTube, Kick and TikTok outputs and a ready layout"),
+    ("Install", "installer into Program Files (admin prompt)", "installer for your Windows user, no admin prompt; Start menu, uninstaller"),
 ]
 KEPT = ["Game, window and display capture", "Cameras and capture cards that work with Windows", "Desktop and microphone audio, filters",
         "Images, text, browser sources and color sources", "AMD H.264, HEVC and AV1 encoders, and x264",
@@ -247,7 +249,7 @@ def home():
 <a class="fact" href="/features/#multistream"><b>Multistream built in</b><span>Twitch, YouTube, Kick, TikTok and more at once from one app, each with its own encoder, bitrate and resolution.</span></a>
 <a class="fact" href="/features/#vertical"><b>Vertical canvas</b><span>A second 9:16 canvas with its own scenes for TikTok, Instagram Live and Shorts, next to your normal stream.</span></a>
 <a class="fact" href="/anti-cheat/"><b>Game capture anti-cheats allow</b><span>The official, signed OBS capture files of the same version, checked during every build.</span></a>
-<a class="fact" href="/features/#taken-out"><b>Nothing extra</b><span>No NVIDIA or Intel parts on an AMD PC, no capture card drivers you don't have, no scripts, no virtual camera.</span></a>
+<a class="fact" href="/vs-obs/"><b>Nothing extra</b><span>No NVIDIA or Intel parts on an AMD PC, no capture card drivers you don't have, no scripts, no virtual camera.</span></a>
 <a class="fact" href="/privacy/"><b>Nothing calls home</b><span>No crash or log uploads, no install ID sent anywhere, no online docks. It only reads the newest version number from this site.</span></a>
 <a class="fact" href="/download/#install"><b>Next to your OBS</b><span>Settings stay in the app's own folder, so your OBS install and its scenes stay exactly as they are.</span></a>
 </div></div>
@@ -335,7 +337,7 @@ def download():
 <p>Start Floppa Studio before the game, or restart the game once. Some games with strict anti-cheat allow no game capture at all: use <b>Window Capture</b> (method Windows 10) or <b>Display Capture</b> for those. More on the <a href="/anti-cheat/">game capture page</a>.</p>
 </details>
 {check}
-<p class="small">Everything that is different from OBS Studio is on the <a href="/features/">features page</a>. Every version is in the <a href="/patch-notes/">patch notes</a>.</p>
+<p class="small">Everything that is different from OBS Studio is on <a href="/vs-obs/">Floppa Studio vs OBS Studio</a>. Every version is in the <a href="/patch-notes/">patch notes</a>.</p>
 <p class="small">Floppa Studio is free. If it helps you, you can <a href="{PATREON}" rel="noopener">support it on Patreon</a>.</p>
 </div>"""
     page("/download/", "Download – Floppa Studio",
@@ -359,6 +361,7 @@ def features():
 <h2 id="input-overlay">Input overlay built in</h2>
 <p>Floppa Input Overlay shows your keyboard, mouse and controller on stream. It's built in, so the source works without installing a plugin. It reads your keys through Windows' normal input functions, only on your PC, and never touches a game.</p>
 <h2 id="taken-out">What is different from OBS Studio</h2>
+<p>What is built in, what is taken out and why is explained on <a href="/vs-obs/">Floppa Studio vs OBS Studio</a>.</p>
 {diff_table()}
 <h2>What stays</h2>
 <ul class="ticks">{kept}</ul>
@@ -375,6 +378,75 @@ def features():
     page("/features/", "Features – Floppa Studio",
          "Multistream and a vertical canvas built in, and a full list of what Floppa Studio takes out of OBS Studio and what it keeps.",
          main, crumb="Features")
+
+
+VS_GROUPS = [
+    ("For old PCs", "Every PC that runs Windows 10 or 11 and can stream in 1080p60 has Direct3D 11 and Windows Graphics Capture. These parts only existed so OBS still starts on PCs from the Windows 7 era, and each one is a setting that can be picked by mistake.",
+     ["OpenGL renderer (always Direct3D 11)", "BitBlt window capture and the old display capture (Windows Graphics Capture only)",
+      "Windows 7 and 8 code and version checks", "Game capture's SLI/Crossfire mode (two-card setups)",
+      "Bilinear and Area downscaling (Lanczos and Bicubic stay)", "x264's low CPU usage preset"]),
+    ("For TV and broadcast gear", "Interlaced video, odd TV frame rates and studio capture cards don't come up on a gaming stream.",
+     ["Deinterlacing (8 modes)", "TV and film frame rates (24 NTSC, 25 PAL, 29.97, 59.94 and others): 30, 60 or your own whole number",
+      "44.1 kHz audio (always 48 kHz, the video standard)", "AJA and DeckLink capture cards", "SRT and RIST streaming (no streaming platform uses them)"]),
+    ("Hardware an AMD gaming PC doesn't have", "Floppa Studio is made for AMD graphics cards. The AMD encoders and x264 stay.",
+     ["NVIDIA NVENC and NVIDIA effects", "Intel QuickSync", "CoreAudio AAC (a Mac encoder)"]),
+    ("Things that send data or download in the background", "Floppa Studio sends nothing. The only request of its own is reading the newest version number from this website at start.",
+     ["Log and crash log upload to the OBS Project", "OBS's updater, update channels, Repair and the What's New window", "The supporter list download in About",
+      "Aitum's version check (sent an install ID and showed partner ads)", "Aitum's online docks and extensions (each one a hidden browser page)",
+      "Service list and capture list downloads (they come with each release)"]),
+    ("Options that only make a stream fail", "These settings exist to get around limits, and a stream that goes over a platform's limit gets refused.",
+     ["“Ignore streaming service recommendations” (the platforms' limits are always followed)", "Audio bitrates under 128 kbps (320 kbps by default)",
+      "The bandwidth test mode", "Safe Mode after a crash (the crash still goes in the log)"]),
+    ("Rarely used extras", "Each of these is a whole subsystem that most streamers never open.",
+     ["Lua and Python scripts", "Virtual camera", "VLC video source", "VST audio plugins", "WebRTC/WHIP output", "Twitch and YouTube account login (stream keys work as usual)"]),
+]
+
+
+def vs_obs():
+    groups = "".join(f'<h3>{e(t)}</h3><p>{e(why)}</p><ul class="ticks">' + "".join(f"<li><b>{e(i)}</b></li>" for i in items) + "</ul>"
+                     for t, why, items in VS_GROUPS)
+    kept = "".join(f"<li><b>{e(k)}</b></li>" for k in KEPT)
+    size = f"{REL['setupSizeMB']:.0f} MB installer" if REL and REL.get("setupSizeMB") else "one download"
+    upd = f"about {REL['updateSizeMB']:.0f} MB" if REL and REL.get("updateSizeMB") else "small"
+    main = f"""<div class="wrap narrow prose">
+<h1>Floppa Studio vs OBS Studio</h1>
+<p class="lede">Floppa Studio is OBS Studio {OBS_VER} made into one ready streaming app: the extras streamers usually add are built in, and the parts a gaming PC doesn't use are taken out of the code. It still works and looks like the OBS you know.</p>
+<h2 id="why">What you get from it</h2>
+<ul class="ticks">
+<li><b>Ready after one page</b><span>Pick your camera and microphone, press Finish: scenes, Desktop Audio, outputs for Twitch, YouTube, Kick and TikTok and the layout are there. No wizard, no plugin hunting.</span></li>
+<li><b>Fewer ways to break a stream</b><span>Settings that only exist for old PCs, TV gear or to get around platform limits are gone, so they can't be picked by mistake.</span></li>
+<li><b>Nothing in the background</b><span>No uploads, no install ID, no hidden online pages. The only request is reading the newest version number from this site.</span></li>
+<li><b>Small updates</b><span>Updates come inside the app, and when the browser engine hasn't changed the download is {upd} instead of the whole app.</span></li>
+<li><b>Same game capture</b><span>The official, signed OBS capture files of the same version, so anti-cheats treat it like OBS (<a href="/anti-cheat/">details</a>).</span></li>
+</ul>
+<p>Taking parts out doesn't make your stream itself faster: encoding and drawing the picture work the same as in OBS. What changes is how much there is to set up, to go wrong and to download.</p>
+<h2 id="built-in">Built in instead of added later</h2>
+<p>In OBS these are plugins you find, download and keep matching your OBS version yourself. In Floppa Studio they come in the same download, are built for exactly this version and update together with the app, so a new version never leaves one behind.</p>
+<ul class="ticks">
+<li><b>Multistream and vertical canvas</b><span>From Aitum Stream Suite {AITUM_VER}, built from its source code together with Floppa Studio, with its online parts, ads and update checks taken out and Floppa Studio's own changes added (the one-page setup, the default outputs, a request that lets <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a> start Instagram Live).</span></li>
+<li><b>Input overlay</b><span>Floppa Input Overlay, Floppa Studio's own: keyboard, mouse and controller on stream.</span></li>
+<li><b>Spout2 output</b><span>The official Off World Live plugin {SPOUT_VER}, signed by them and checked during every build.</span></li>
+<li><b>Updater</b><span>Floppa Studio's own: asks UPDATE NOW or SKIP VERSION at start and checks every download's SHA-256.</span></li>
+<li><b>Installer</b><span>{size} for your Windows user, no admin prompt, with a Start menu entry and an uninstaller.</span></li>
+</ul>
+<p>Chat isn't built in on purpose: chat from every platform in one window, with its own stream overlay, is <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a>'s job.</p>
+<h2 id="taken-out">Taken out, and why</h2>
+<p>These are removed from the code, not just hidden.</p>
+{groups}
+<h2 id="defaults">Different defaults</h2>
+<ul class="ticks">
+<li><b>60 FPS</b></li><li><b>Audio 48 kHz, 320 kbps</b></li><li><b>Lanczos downscaling</b><span>The sharpest filter.</span></li>
+<li><b>Settings next to the app</b><span>Your OBS install and its scenes stay exactly as they are; both can be installed side by side.</span></li>
+</ul>
+<h2 id="kept">What stays the same</h2>
+<ul class="ticks">{kept}</ul>
+<h2 id="table">Everything in one table</h2>
+{diff_table()}
+<p class="small">Every change, version by version, is in the <a href="/patch-notes/">patch notes</a>; the source code and every build log are on <a href="{GITHUB}" rel="noopener">GitHub</a>.</p>
+</div>"""
+    page("/vs-obs/", "Floppa Studio vs OBS Studio – what's different",
+         "What Floppa Studio builds in, what it takes out of OBS Studio and why: old-PC parts, TV gear, background uploads and options that break streams.",
+         main, crumb="vs OBS")
 
 
 def anti_cheat():
@@ -597,7 +669,7 @@ def main():
         write("assets/" + f, (SRC / f).read_text(encoding="utf-8"))
     icons()
     og_image()
-    home(); download(); features(); anti_cheat(); patch_notes(); privacy(); legal(); contact(); not_found()
+    home(); download(); features(); vs_obs(); anti_cheat(); patch_notes(); privacy(); legal(); contact(); not_found()
     for path, htm in PAGES.items():
         write("404.html" if path == "/404/" else (path.strip("/") + "/index.html" if path != "/" else "index.html"), htm)
     sitemap_and_more()

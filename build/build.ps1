@@ -298,7 +298,7 @@ Get-ChildItem -Path (Join-Path $Out 'core') -Directory | ForEach-Object { Write-
 # 7-Zip in the cloud; on a PC without it (local build) .NET's zip writer, same files
 function New-Zip([string] $Dir, [string] $ZipPath, [string] $Skip = '') {
     if (Get-Command 7z -ErrorAction SilentlyContinue) {
-        if ($Skip) { 7z a -tzip -mx=9 $ZipPath "$Dir\*" "-xr!$Skip" | Out-Null } else { 7z a -tzip -mx=9 $ZipPath "$Dir\*" | Out-Null }
+        if ($Skip) { 7z a -tzip -mx=5 -mmt=on $ZipPath "$Dir\*" "-xr!$Skip" | Out-Null } else { 7z a -tzip -mx=5 -mmt=on $ZipPath "$Dir\*" | Out-Null }
         return
     }
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
