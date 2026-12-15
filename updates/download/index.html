@@ -35,11 +35,8 @@
 <div class="wrap narrow">
 <h1>Download Floppa Studio</h1>
 <div class="dl-card">
-<a class="btn-dl" href="https://github.com/KianFloppa/floppa-studio/releases/latest/download/FloppaStudio-windows-x64.zip">Download FloppaStudio-windows-x64.zip</a>
-<p class="meta">Version 0.4.1, updated 15 December 2026. 189 MB zip for Windows 10 and 11 (64-bit), no installer. The file comes from the project's GitHub releases.</p>
-<h2 class="sub" id="setup">Or let the setup script do it</h2>
-<p>Double-click <code>floppa_studio.bat</code> and it installs Floppa Studio into <code>Documents\FloppaStudio</code>, checks the download's SHA-256, can copy your OBS profiles, scenes and Aitum outputs over (your OBS stays as it is) and makes a desktop shortcut. Run it again later to update; your settings stay.</p>
-<a class="btn-line" href="/floppa_studio.bat" download>Download floppa_studio.bat</a>
+<a class="btn-dl" href="https://github.com/KianFloppa/floppa-studio/releases/latest/download/FloppaStudio-Setup.exe">Download FloppaStudio-Setup.exe</a>
+<p class="meta">Version 0.4.2, updated 15 December 2026. 141 MB installer for Windows 10 and 11 (64-bit), no admin rights needed. The file comes from the project's GitHub releases.</p>
 </div>
 <div class="warn">
 <h2>Windows will probably warn you once</h2>
@@ -51,9 +48,9 @@
 </div>
 <h2 class="sub" id="install">Install</h2>
 <ol class="steps">
-<li>Unzip FloppaStudio-windows-x64.zip to a folder of your choice, for example <code>Documents\FloppaStudio</code>. Not into Program Files: Floppa Studio keeps its settings in its own folder.</li>
-<li>Start <code>FloppaStudio.exe</code> in that folder. You can pin it to the taskbar or make a desktop shortcut.</li>
-<li>Your normal OBS install stays as it is. Both can be used side by side, just not streaming at the same time.</li>
+<li>Run FloppaStudio-Setup.exe. It installs Floppa Studio for your Windows user into <code>AppData\Local\Programs\FloppaStudio</code> (no admin prompt) and adds it to the Start menu, and to the desktop if you tick that.</li>
+<li>Done: Floppa Studio starts. After that you can delete FloppaStudio-Setup.exe from your Downloads. Updates come in the app itself.</li>
+<li>Your normal OBS install stays as it is. Both can be used side by side, just not streaming at the same time. To remove Floppa Studio: Windows Settings, Apps, Installed apps.</li>
 </ol>
 <h2 class="sub" id="move">Bring your OBS setup over</h2>
 <ol class="steps">
@@ -64,7 +61,7 @@
 <p class="small">An exported profile contains your stream keys. Keep those files private and delete them when you're done.</p>
 <h2 class="sub">Stuck? Pick what you see</h2>
 <details><summary>Your browser blocked the download</summary>
-<p><b>Chrome</b>: press Ctrl+J to open your downloads, open the menu next to FloppaStudio-windows-x64.zip, choose <b>Keep</b> and confirm.</p>
+<p><b>Chrome</b>: press Ctrl+J to open your downloads, open the menu next to FloppaStudio-Setup.exe, choose <b>Keep</b> and confirm.</p>
 <p><b>Edge</b>: open the downloads (Ctrl+J), open the menu next to the file, choose <b>Keep</b>, then <b>Show more</b> and <b>Keep anyway</b>.</p>
 <p><b>Firefox</b>: open the downloads list at the top right, right-click the file and choose <b>Allow Download</b>.</p>
 </details>
@@ -79,8 +76,8 @@
 <p>Start Floppa Studio before the game, or restart the game once. Some games with strict anti-cheat allow no game capture at all: use <b>Window Capture</b> (method Windows 10) or <b>Display Capture</b> for those. More on the <a href="/anti-cheat/">game capture page</a>.</p>
 </details>
 <details id="check"><summary>Check that you got the real file</summary>
-<p>Open a command window in your Downloads folder and run <code>certutil -hashfile FloppaStudio-windows-x64.zip SHA256</code>. The result must be exactly this (version 0.4.1):</p>
-<p><code class="hash">b08ad66edbd5e5b461ec21658bdd52c6800db1af52b04a365ef068b10d2a5258</code></p>
+<p>Open a command window in your Downloads folder and run <code>certutil -hashfile FloppaStudio-Setup.exe SHA256</code>. The result must be exactly this (version 0.4.2):</p>
+<p><code class="hash">97df6934c71ca186b99b7d7f91834848e0666c70d29717c660964dd6d6fd11c6</code></p>
 </details>
 <p class="small">Everything that is different from OBS Studio is on the <a href="/features/">features page</a>. Every version is in the <a href="/patch-notes/">patch notes</a>.</p>
 <p class="small">Floppa Studio is free. If it helps you, you can <a href="https://www.patreon.com/c/kianfloppa" rel="noopener">support it on Patreon</a>.</p>
