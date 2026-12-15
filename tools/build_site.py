@@ -89,7 +89,7 @@ def header(path):
 
 
 FOOTER = f"""<footer class="foot"><div class="wrap">
-<div id="kf-footer" data-by="Made by" data-links="Legal imprint|{IMPRINT};Privacy|/privacy/;Terms|/legal/;Source code|{GITHUB}" data-note="Only official download: floppastudio.pages.dev. Built from OBS Studio; not made by or connected with the OBS Project or Aitum."></div>
+<div id="kf-footer" data-by="Made by" data-links="Legal imprint|{IMPRINT};Privacy|/privacy/;Terms|/legal/;Floppa StreamChat|{STREAMCHAT};Source code|{GITHUB}" data-note="Only official download: floppastudio.pages.dev. Built from OBS Studio; not made by or connected with the OBS Project or Aitum."></div>
 </div></footer>
 <script src="/assets/kf-footer.js?v={asset_v('kf-footer.js')}" defer></script>"""
 
