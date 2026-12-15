@@ -71,5 +71,6 @@ switch ($P.ExitCode) {
     5007 { Fail 'The installer was blocked by another running install. Restart the PC and choose 1 again.' }
     default { Fail "The installer stopped with code $($P.ExitCode)." }
 }
+if (-not (Test-Path "$Vs\VC")) { Fail 'Windows needs a restart before the Build Tools can be installed (an earlier repair is waiting for it). Restart the PC, then choose 1 again.' }
 if (-not (Test-Ready)) { Fail 'The installer finished but the Build Tools are not complete.' }
 Write-Host '  Build Tools installed.'
