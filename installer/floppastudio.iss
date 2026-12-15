@@ -61,21 +61,16 @@ Name: "{autodesktop}\Floppa Studio"; Filename: "{app}\FloppaStudio.exe"; Working
 [Run]
 Filename: "{app}\FloppaStudio.exe"; Description: "{cm:LaunchProgram,Floppa Studio}"; Flags: nowait postinstall skipifsilent
 
-[UninstallDelete]
-; settings, scenes and profiles live in the app's own config folder; the uninstaller asks before removing them
-Type: filesandordirs; Name: "{app}\config"; Check: RemoveSettings
-
 [Code]
-var
-  KeepAsked, Remove: Boolean;
-
-function RemoveSettings(): Boolean;
+{ Settings, scenes and profiles live in the app's own config folder. The uninstaller asks before deleting them.
+  (Done in code at uninstall time only: a Check function in [UninstallDelete] is also run during setup, and
+  UninstallSilent can't be called there, which showed an error in the 0.4.2 setup.) }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if not KeepAsked then
+  if CurUninstallStep = usPostUninstall then
   begin
-    KeepAsked := True;
-    Remove := (not UninstallSilent) and
-      (MsgBox('Also delete your Floppa Studio settings, scenes and profiles?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES);
+    if DirExists(ExpandConstant('{app}\config')) and (not UninstallSilent) and
+      (MsgBox('Also delete your Floppa Studio settings, scenes and profiles?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES) then
+      DelTree(ExpandConstant('{app}\config'), True, True, True);
   end;
-  Result := Remove;
 end;
