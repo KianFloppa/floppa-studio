@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 color 0A
-set "VERSION=2.1"
+set "VERSION=2.2"
 set "SELF_URL=https://floppastudio.pages.dev/floppa_studio_build.bat"
 title Floppa Studio local build v%VERSION%
 
@@ -36,6 +36,12 @@ if errorlevel 2 (
   start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 1; Copy-Item -Force (Join-Path $env:TEMP 'floppa_studio_build_new.bat') '%~f0'; Start-Process cmd.exe -ArgumentList '/c', '\"%~f0\" --updated'"
   exit /b
 )
+if errorlevel 1 (
+  echo   Could not check for a new version ^(offline?^). Going on with v%VERSION%.
+) else (
+  echo   This is the newest version ^(v%VERSION%^).
+)
+timeout /t 2 >nul
 
 :menu
 cls
@@ -46,12 +52,18 @@ echo.
 echo   1  Build Floppa Studio on this PC
 echo   2  Remove everything this script installed or downloaded
 echo   3  Exit
+echo   4  Check for a new version of this script
 echo.
 set "CHOICE="
-set /p "CHOICE=  Choose 1, 2 or 3: "
+set /p "CHOICE=  Choose 1, 2, 3 or 4: "
 if "%CHOICE%"=="1" goto build
 if "%CHOICE%"=="2" goto remove
 if "%CHOICE%"=="3" exit /b
+if "%CHOICE%"=="4" (
+  rem start again without --updated: the update check runs first and comes back to this menu
+  start "" cmd /c "%~f0"
+  exit /b
+)
 goto menu
 
 rem --- 1. Build -----------------------------------------------------------------------------------------------------

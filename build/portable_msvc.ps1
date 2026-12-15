@@ -33,7 +33,8 @@ function Set-MsvcEnv {
 }
 
 if ($EnvOnly) { $null = Set-MsvcEnv; return }
-if (Test-Path "$Dest\.complete") { return }
+# ".complete" says which unpack recipe made the folder; an older recipe gets redone (v2: all SDK headers)
+if ((Test-Path "$Dest\.complete") -and ((Get-Content "$Dest\.complete" -Raw) -match 'recipe 2')) { return }
 if (Test-Path $Dest) { Remove-Item $Dest -Recurse -Force }
 New-Item -ItemType Directory -Path $Dest | Out-Null
 $Dl = Join-Path $Dest '_downloads'
@@ -87,17 +88,12 @@ foreach ($Id in $VcIds) {
 # 3. Windows SDK: only the MSIs a desktop x64 build needs, plus the .cab files each MSI names, then unpacked with
 #    msiexec /a (an "administrative image": just extracts files, no install, no admin rights)
 $SdkPkg = Get-Pkg "Win11SDK_10.0.$Sdk"
-$Msis = @(
-    'Windows SDK for Windows Store Apps Tools-x86_en-us.msi',
-    'Windows SDK for Windows Store Apps Headers-x86_en-us.msi',
-    'Windows SDK for Windows Store Apps Headers OnecoreUap-x86_en-us.msi',
-    'Windows SDK for Windows Store Apps Libs-x86_en-us.msi',
-    'Windows SDK Desktop Headers x64-x86_en-us.msi',
-    'Windows SDK Desktop Headers x86-x86_en-us.msi',
-    'Windows SDK Desktop Libs x64-x86_en-us.msi',
-    'Windows SDK Desktop Tools x64-x86_en-us.msi',
-    'Universal CRT Headers Libraries and Sources-x86_en-us.msi'
-)
+# every header MSI (d3d9.h, for one, sits in a different one than its neighbours), the x64 and shared libraries, and
+# the desktop tools (rc.exe, mt.exe); nothing for ARM
+function Test-SdkMsi($Name) {
+    if (-not $Name.EndsWith('.msi') -or $Name -match 'arm') { return $false }
+    return $Name -match 'Headers|Desktop Libs x64|Store Apps Libs|Desktop Tools x64|Store Apps Tools|Universal CRT'
+}
 $Cabs = @{}
 foreach ($Pl in $SdkPkg.payloads) {
     $Name = [IO.Path]::GetFileName($Pl.fileName)
@@ -106,7 +102,7 @@ foreach ($Pl in $SdkPkg.payloads) {
 $Got = @()
 foreach ($Pl in $SdkPkg.payloads) {
     $Name = [IO.Path]::GetFileName($Pl.fileName)
-    if ($Msis -notcontains $Name) { continue }
+    if (-not (Test-SdkMsi $Name)) { continue }
     Write-Host "    $Name"
     $File = Get-Payload $Pl
     $Got += $File
@@ -126,5 +122,8 @@ Remove-Item $SdkTmp, $Dl -Recurse -Force
 Get-ChildItem $Dest -Filter '*.msi' -Recurse | Remove-Item -Force
 
 $SdkVer = Set-MsvcEnv
-Set-Content -Path "$Dest\.complete" -Value "MSVC $Msvc, Windows SDK $SdkVer"
+foreach ($H in @('um\d3d9.h', 'um\d3d11.h', 'um\windows.h', 'ucrt\stdio.h', 'shared\dxgi.h')) {
+    if (-not (Test-Path "$Dest\Windows Kits\10\Include\$SdkVer\$H")) { throw "Windows SDK unpacked without $H" }
+}
+Set-Content -Path "$Dest\.complete" -Value "recipe 2: MSVC $Msvc, Windows SDK $SdkVer"
 Write-Host "    MSVC $Msvc and Windows SDK $SdkVer ready"
