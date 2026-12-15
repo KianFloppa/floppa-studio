@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions
 color 0A
-set "VERSION=1.8"
+set "VERSION=2.0"
 set "SELF_URL=https://floppastudio.pages.dev/floppa_studio_build.bat"
 title Floppa Studio local build v%VERSION%
 
@@ -10,11 +10,19 @@ rem the cloud build. Everything lives in C:\FloppaStudioBuild; option 2 removes 
 rem The official release still comes from the cloud build (its download and SHA-256 match the public build log).
 
 set "ROOT=C:\FloppaStudioBuild"
+rem test run in the cloud: floppa_studio_build.bat --ci (no menu, no pauses, FSB_ROOT picks the drive)
+if defined FSB_ROOT set "ROOT=%FSB_ROOT%"
 set "VS=%ROOT%\BuildTools"
 set "TOOLS=%ROOT%\tools"
 set "SRC=%ROOT%\src"
 set "WORK=%ROOT%\w"
 set "OUTDIR=%USERPROFILE%\Downloads"
+if not exist "%OUTDIR%" mkdir "%OUTDIR%"
+
+if /i "%~1"=="--ci" (
+  set "CI_MODE=1"
+  goto build
+)
 
 rem --- 0. Update this script first --------------------------------------------------------------------------------
 if /i "%~1"=="--updated" goto menu
@@ -48,17 +56,18 @@ goto menu
 
 rem --- 1. Build -----------------------------------------------------------------------------------------------------
 :build
-for /f %%F in ('powershell -NoProfile -Command "[math]::Floor((Get-PSDrive C).Free / 1GB)"') do set "FREEGB=%%F"
+for /f %%F in ('powershell -NoProfile -Command "[math]::Floor((Get-PSDrive %ROOT:~0,1%).Free / 1GB)"') do set "FREEGB=%%F"
 if %FREEGB% LSS 30 (
   echo.
-  echo   Only %FREEGB% GB free on C:. The build needs about 30 GB while it runs. Free some space first.
+  echo   Only %FREEGB% GB free on %ROOT:~0,2%. The build needs about 30 GB while it runs. Free some space first.
+  if defined CI_MODE exit /b 1
   pause
   goto menu
 )
 if not exist "%ROOT%" mkdir "%ROOT%"
 for /f %%S in ('powershell -NoProfile -Command "[int][double]::Parse((Get-Date -UFormat %%s))"') do set "START=%%S"
 
-echo   Step 1/5: CMake and Git ^(portable, in %TOOLS%^)
+echo   Step 1/5: CMake, Git and Ninja ^(portable, in %TOOLS%^)
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$ErrorActionPreference = 'Stop'; $h = @{ 'User-Agent' = 'floppa-studio-build' };" ^
   "function Get-Tool($repo, $pattern, $dir) { if (Test-Path $dir) { return }" ^
@@ -67,20 +76,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "  $z = Join-Path $env:TEMP $a.name; Invoke-WebRequest -UseBasicParsing $a.browser_download_url -OutFile $z;" ^
   "  Expand-Archive $z $dir -Force; Remove-Item $z }" ^
   "Get-Tool 'Kitware/CMake' 'cmake-*-windows-x86_64.zip' '%TOOLS%\cmake';" ^
-  "Get-Tool 'git-for-windows/git' 'MinGit-*-64-bit.zip' '%TOOLS%\git'"
+  "Get-Tool 'git-for-windows/git' 'MinGit-*-64-bit.zip' '%TOOLS%\git';" ^
+  "Get-Tool 'ninja-build/ninja' 'ninja-win.zip' '%TOOLS%\ninja'"
 if errorlevel 1 goto failed
 for /d %%D in ("%TOOLS%\cmake\cmake-*") do set "CMAKEBIN=%%D\bin"
-set "PATH=%CMAKEBIN%;%TOOLS%\git\cmd;%PATH%"
+set "PATH=%CMAKEBIN%;%TOOLS%\git\cmd;%TOOLS%\ninja;%PATH%"
 rem keep git settings of this build away from your own git setup
 set "GIT_CONFIG_GLOBAL=%ROOT%\gitconfig"
-set "FLOPPA_VS_INSTANCE=%VS%"
+rem compiler, ATL and Windows SDK unpacked from Microsoft's servers: no Visual Studio Installer, no admin, no restart
+set "FLOPPA_PORTABLE_MSVC=%ROOT%\msvc"
 
 echo   Step 2/5: Floppa Studio source
 if exist "%SRC%" rmdir /s /q "%SRC%"
 git clone --depth 1 https://github.com/KianFloppa/floppa-studio "%SRC%"
 if errorlevel 1 goto failed
 
-powershell -NoProfile -ExecutionPolicy Bypass -File "%SRC%\build\local_buildtools.ps1" -Vs "%VS%" -Root "%ROOT%"
+echo   Step 3/5: C++ compiler and Windows SDK ^(first time only, about 1.5 GB download, no admin, no restart^)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SRC%\build\portable_msvc.ps1" -Dest "%FLOPPA_PORTABLE_MSVC%"
 if errorlevel 1 goto failed
 
 echo   Step 4/5: Build ^(OBS, Aitum, patches, plugins^) - your PC is busy now, about 20-30 minutes
@@ -99,8 +111,9 @@ echo.
 echo   Done in %MINS% min %RSECS% s.
 echo   %OUTDIR%\FloppaStudio-%FSVER%-local.zip
 echo   %OUTDIR%\FloppaStudio-%FSVER%-local-update.zip
-echo   Temporary build files are deleted; Build Tools, CMake and Git stay for the next build ^(option 2 removes them^).
+echo   Temporary build files are deleted; compiler, CMake, Git and Ninja stay for the next build ^(option 2 removes them^).
 echo.
+if defined CI_MODE exit /b 0
 pause
 goto menu
 
@@ -138,5 +151,6 @@ goto menu
 echo.
 echo   Something went wrong ^(see the lines above^). Nothing was installed outside %ROOT%.
 echo.
+if defined CI_MODE exit /b 1
 pause
 goto menu

@@ -24,17 +24,13 @@ $Version = $Spec.version
 $ObsTag = $Spec.obs.tag
 $AitumTag = $Spec.aitum.tag
 
-# Local build: CMake gets the Build Tools folder plus its version, so it uses it even when Windows' VS list doesn't show it
-function Get-VsInstance {
-    $Path = $env:FLOPPA_VS_INSTANCE
-    $Ver = $null
-    $States = Get-ChildItem "$env:ProgramData\Microsoft\VisualStudio\Packages\_Instances\*\state.json" -ErrorAction SilentlyContinue
-    foreach ($F in $States) {
-        $J = Get-Content $F.FullName -Raw | ConvertFrom-Json
-        if ($J.installationPath -and ($J.installationPath.TrimEnd('\') -ieq $Path.TrimEnd('\'))) { $Ver = $J.installationVersion }
-    }
-    if ($Ver) { return "$Path,version=$Ver" }
-    return $Path
+# Local build (tools/floppa_studio_build.bat): portable MSVC from build/portable_msvc.ps1 and Ninja instead of an
+# installed Visual Studio. The cloud keeps the Visual Studio generator and preset.
+$Portable = $env:FLOPPA_PORTABLE_MSVC
+if ($Portable) {
+    & (Join-Path $PSScriptRoot 'portable_msvc.ps1') -Dest $Portable
+    . (Join-Path $PSScriptRoot 'portable_msvc.ps1') -Dest $Portable -EnvOnly
+    $PortableSdk = $env:WindowsSDKVersion.TrimEnd('\')
 }
 function Step($Text) { Write-Host "::group::$Text"; Write-Host "== $Text" }
 function EndStep { Write-Host '::endgroup::' }
@@ -108,14 +104,21 @@ $CmakeArgs = @(
 Push-Location $Obs
 try {
     Step 'Configure'
-    # local build: use the Build Tools that floppa_studio_build.bat installed in its own folder
-    if ($env:FLOPPA_VS_INSTANCE) { $CmakeArgs += "-DCMAKE_GENERATOR_INSTANCE=$(Get-VsInstance)" }
+    if ($Portable) {
+        # OBS's CMake reads two Visual Studio variables; with Ninja they are given by hand
+        $CmakeArgs = @('-S', '.', '-B', 'build_x64', '-G', 'Ninja', "-DCMAKE_BUILD_TYPE=$Config",
+            '-DCMAKE_C_COMPILER=cl', '-DCMAKE_CXX_COMPILER=cl', '-DCMAKE_VS_PLATFORM_NAME=x64',
+            "-DCMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION=$PortableSdk", "-DCMAKE_SYSTEM_VERSION=$PortableSdk",
+            '-DVIRTUALCAM_GUID=A3FCE0F5-3493-419F-958A-ABA1250EC20B', '-DENABLE_BROWSER=ON') +
+            ($CmakeArgs | Where-Object { $_ -ne '--preset' -and $_ -ne 'windows-x64' })
+    }
     cmake @CmakeArgs
     if ($LASTEXITCODE -ne 0) { throw 'Configure failed' }
     EndStep
 
     Step 'Build'
-    cmake --build --preset windows-x64 --config $Config --parallel -- /consoleLoggerParameters:Summary /noLogo
+    if ($Portable) { cmake --build build_x64 --parallel }
+    else { cmake --build --preset windows-x64 --config $Config --parallel -- /consoleLoggerParameters:Summary /noLogo }
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
     EndStep
 
@@ -236,13 +239,13 @@ foreach ($Lib in @('srt.dll', 'librist.dll')) {
 # Launcher in the main folder: FloppaStudio.exe there starts bin\64bit\FloppaStudio.exe (OBS needs its own folder
 # as the working folder), so nobody has to dig for the exe (Kian, 2026-12-14).
 $LauncherBuild = Join-Path $Work 'launcher'
-$LauncherArgs = @()
-if ($env:FLOPPA_VS_INSTANCE) { $LauncherArgs += "-DCMAKE_GENERATOR_INSTANCE=$(Get-VsInstance)" }
-cmake -S (Join-Path $Root 'launcher') -B $LauncherBuild -A x64 @LauncherArgs "-DFS_VERSION=$Version"
+$LauncherArgs = if ($Portable) { @('-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_C_COMPILER=cl') } else { @('-A', 'x64') }
+cmake -S (Join-Path $Root 'launcher') -B $LauncherBuild @LauncherArgs "-DFS_VERSION=$Version"
 if ($LASTEXITCODE -ne 0) { throw 'launcher configure failed' }
 cmake --build $LauncherBuild --config Release
 if ($LASTEXITCODE -ne 0) { throw 'launcher build failed' }
-Copy-Item (Join-Path $LauncherBuild 'Release/FloppaStudio.exe') (Join-Path $Out 'FloppaStudio.exe')
+$LauncherExe = if ($Portable) { Join-Path $LauncherBuild 'FloppaStudio.exe' } else { Join-Path $LauncherBuild 'Release/FloppaStudio.exe' }
+Copy-Item $LauncherExe (Join-Path $Out 'FloppaStudio.exe')
 
 # Portable: settings stay in this folder (the build already defaults to it; the file makes it obvious).
 Set-Content -Path (Join-Path $Out 'portable_mode.txt') -Value 'Floppa Studio keeps its settings in the config folder next to it.'
@@ -318,6 +321,10 @@ if (Test-Path $Iscc) {
     $SetupExe = Join-Path $Dist 'FloppaStudio-Setup.exe'
     $SetupHash = (Get-FileHash $SetupExe -Algorithm SHA256).Hash.ToLower()
     $SetupSize = [math]::Round((Get-Item $SetupExe).Length / 1MB, 1)
+} elseif ($Portable) {
+    # local build: the zips are enough to try it out; the installer comes from the cloud build
+    Write-Host 'Inno Setup not installed: no installer in this local build (the zips are made).'
+    $SetupHash = ''; $SetupSize = 0
 } else {
     throw 'Inno Setup (ISCC.exe) not found'
 }

@@ -1,0 +1,21 @@
+# Tests tools/floppa_studio_build.bat (the local build script for Kian's PC) on a clean Windows machine before he
+# runs it. Started by hand only: gh workflow run local-build-test.yml
+name: Local build script test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the script like on Kian's PC (no Visual Studio from this machine is used)
+        shell: cmd
+        env:
+          FSB_ROOT: D:\FloppaStudioBuild
+        run: tools\floppa_studio_build.bat --ci
+      - name: Show the result
+        shell: pwsh
+        run: Get-ChildItem "$env:USERPROFILE\Downloads\FloppaStudio-*" | Format-Table Name, Length
