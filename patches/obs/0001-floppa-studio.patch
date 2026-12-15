@@ -10344,10 +10344,10 @@ index bd34efb..1717a08 100644
  		}
  	}
 diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
-index 75dac42..4b07865 100644
+index 75dac42..b382db8 100644
 --- a/frontend/widgets/OBSBasic_Updater.cpp
 +++ b/frontend/widgets/OBSBasic_Updater.cpp
-@@ -19,228 +19,196 @@
+@@ -19,228 +19,163 @@
  
  #include "OBSBasic.hpp"
  
@@ -10370,29 +10370,6 @@ index 75dac42..4b07865 100644
 -#endif
  #include <qt-wrappers.hpp>
  
--#ifdef _WIN32
--#define UPDATE_CHECK_INTERVAL (60 * 60 * 24 * 4) /* 4 days */
--#endif
--
--struct QCef;
--struct QCefCookieManager;
--
--extern QCef *cef;
--extern QCefCookieManager *panel_cookies;
--
--using namespace std;
--
--namespace {
--
--QPointer<OBSWhatsNew> obsWhatsNew;
--
--template<typename OBSRef> struct SignalContainer {
--	OBSRef ref;
--	vector<shared_ptr<OBSSignal>> handlers;
--};
--} // namespace
--
--void OBSBasic::ReceivedIntroJson(const std::string &text)
 +#include <utility/RemoteTextThread.hpp>
 +#include <nlohmann/json.hpp>
 +#include <QDesktopServices>
@@ -10407,10 +10384,32 @@ index 75dac42..4b07865 100644
 +#include <QTimer>
 +#include <sstream>
 +#include <vector>
-+
+ #ifdef _WIN32
+-#define UPDATE_CHECK_INTERVAL (60 * 60 * 24 * 4) /* 4 days */
++#include <windows.h>
+ #endif
+ 
+-struct QCef;
+-struct QCefCookieManager;
+-
+-extern QCef *cef;
+-extern QCefCookieManager *panel_cookies;
+-
+-using namespace std;
+-
+-namespace {
+-
+-QPointer<OBSWhatsNew> obsWhatsNew;
 +/* Floppa Studio: OBS's updater, update channels and What's New are removed. Updates come only from
 + * floppastudio.pages.dev/release.json and the GitHub releases of KianFloppa/floppa-studio. */
-+
+ 
+-template<typename OBSRef> struct SignalContainer {
+-	OBSRef ref;
+-	vector<shared_ptr<OBSSignal>> handlers;
+-};
+-} // namespace
+-
+-void OBSBasic::ReceivedIntroJson(const std::string &text)
 +/* Floppa Studio: version numbers compared part by part ("0.10.0" is newer than "0.9.0"). */
 +static std::vector<int> FloppaVersionParts(const std::string &v)
  {
@@ -10532,65 +10531,29 @@ index 75dac42..4b07865 100644
 -
 -	obsWhatsNew = new OBSWhatsNew(this, QT_TO_UTF8(url));
 +#ifdef _WIN32
++	/* The update window is data/obs-studio/floppa-update.ps1 (updater/ in the floppa-studio repo): a progress
++	   window for closing, downloading, checking, unpacking and installing. It is copied to %TEMP% first because
++	   the update replaces the file it came from. */
 +	QString root = QDir::cleanPath(QCoreApplication::applicationDirPath() + QStringLiteral("/../.."));
++	QString src = root + QStringLiteral("/data/obs-studio/floppa-update.ps1");
 +	QString script = QDir::temp().filePath(QStringLiteral("floppa_studio_update.ps1"));
-+	QFile f(script);
-+	if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
++	QFile::remove(script);
++	if (!QFile::exists(src) || !QFile::copy(src, script))
 +		return false;
-+	QString ver = QString::fromStdString(version);
-+	QString sha = QString::fromStdString(sha256).toLower();
-+	QString ps = QStringLiteral(
-+		"$ErrorActionPreference = 'Stop'\n"
-+		"$Host.UI.RawUI.WindowTitle = 'Floppa Studio update'\n"
-+		"$root = '%1'\n$ver = '%2'\n$sha = '%3'\n$procId = %4\n$base = '%5'\n$upSha = '%6'\n"
-+		"$file = 'FloppaStudio-windows-x64.zip'; $size = 'about 200 MB'\n"
-+		"$mine = Join-Path $root 'base.txt'\n"
-+		"if ($base -and $upSha -and (Test-Path $mine) -and ((Get-Content $mine -Raw).Trim() -eq $base)) {\n"
-+		"  $file = 'FloppaStudio-windows-x64-update.zip'; $sha = $upSha; $size = 'small: the browser engine is unchanged'\n"
-+		"}\n"
-+		"Write-Host \"Updating Floppa Studio to $ver ...\" -ForegroundColor Green\n"
-+		"try { Wait-Process -Id $procId -Timeout 60 -ErrorAction SilentlyContinue } catch {}\n"
-+		/* the browser engine's helper processes can outlive the main window for a moment and keep files
-+		   locked; wait until nothing from this folder runs any more */
-+		"$deadline = (Get-Date).AddSeconds(60)\n"
-+		"while ((Get-Date) -lt $deadline) {\n"
-+		"  $busy = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($root, 'OrdinalIgnoreCase') }\n"
-+		"  if (-not $busy) { break }\n"
-+		"  Start-Sleep -Milliseconds 500\n"
-+		"}\n"
-+		"$zip = Join-Path $env:TEMP \"FloppaStudio-$ver.zip\"\n"
-+		"$tmp = Join-Path $env:TEMP \"FloppaStudio-$ver\"\n"
-+		"try {\n"
-+		"  $ProgressPreference = 'SilentlyContinue'\n"
-+		"  Write-Host \"Downloading ($size) ...\" -ForegroundColor Green\n"
-+		"  Invoke-WebRequest -UseBasicParsing \"https://github.com/KianFloppa/floppa-studio/releases/download/v$ver/$file\" -OutFile $zip\n"
-+		"  if ($sha -and ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() -ne $sha)) { throw 'The download is damaged (SHA-256 does not match). Nothing was changed.' }\n"
-+		"  if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }\n"
-+		"  Write-Host 'Unpacking ...' -ForegroundColor Green\n"
-+		"  Expand-Archive -Path $zip -DestinationPath $tmp -Force\n"
-+		"  for ($i = 1; $i -le 10; $i++) {\n"
-+		"    try { Copy-Item -Path (Join-Path $tmp '*') -Destination $root -Recurse -Force; break }\n"
-+		"    catch { if ($i -eq 10) { throw } ; Write-Host 'A file is still in use, trying again ...' -ForegroundColor Yellow; Start-Sleep -Seconds 2 }\n"
-+		"  }\n"
-+		"  Remove-Item $tmp -Recurse -Force; Remove-Item $zip -Force\n"
-+		"  Write-Host \"Done: Floppa Studio $ver. Starting it ...\" -ForegroundColor Green\n"
-+		"} catch {\n"
-+		"  Write-Host \"Update failed: $($_.Exception.Message)\" -ForegroundColor Red\n"
-+		"  Write-Host 'Get it on https://floppastudio.pages.dev/download/ instead. Press Enter to close.' -ForegroundColor Red\n"
-+		"  Read-Host | Out-Null; exit 1\n"
-+		"}\n"
-+		"$exe = Join-Path $root 'FloppaStudio.exe'\n"
-+		"if (-not (Test-Path $exe)) { $exe = Join-Path $root 'bin\\64bit\\FloppaStudio.exe' }\n"
-+		"Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe)\n")
-+			     .arg(QString(root).replace('/', '\\').replace(QStringLiteral("'"), QStringLiteral("''")), ver, sha)
-+			     .arg(QCoreApplication::applicationPid())
-+			     .arg(QString::fromStdString(base), QString::fromStdString(updateSha256).toLower());
-+	f.write(ps.toUtf8());
-+	f.close();
-+	return QProcess::startDetached(QStringLiteral("powershell.exe"),
-+				       {QStringLiteral("-NoProfile"), QStringLiteral("-ExecutionPolicy"),
-+					QStringLiteral("Bypass"), QStringLiteral("-File"),
-+					QDir::toNativeSeparators(script)});
++	QProcess p;
++	p.setProgram(QStringLiteral("powershell.exe"));
++	p.setArguments({QStringLiteral("-NoProfile"), QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
++			QStringLiteral("-WindowStyle"), QStringLiteral("Hidden"), QStringLiteral("-File"),
++			QDir::toNativeSeparators(script), QStringLiteral("-Root"), QDir::toNativeSeparators(root),
++			QStringLiteral("-Version"), QString::fromStdString(version), QStringLiteral("-Sha"),
++			QString::fromStdString(sha256).toLower(), QStringLiteral("-ProcId"),
++			QString::number(QCoreApplication::applicationPid()), QStringLiteral("-Base"),
++			QString::fromStdString(base), QStringLiteral("-UpSha"),
++			QString::fromStdString(updateSha256).toLower()});
++	/* no console window: only the update window shows */
++	p.setCreateProcessArgumentsModifier(
++		[](QProcess::CreateProcessArguments *args) { args->flags |= CREATE_NO_WINDOW; });
++	return p.startDetached();
  #else
 -	UNUSED_PARAMETER(url);
 +	UNUSED_PARAMETER(version);

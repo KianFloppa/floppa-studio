@@ -298,3 +298,9 @@ table.plain th { color: var(--muted); font-weight: 700; }
 .canvas-row .wide { aspect-ratio: 16 / 9; }
 .canvas-row .tall { aspect-ratio: 9 / 16; }
 table.plain td:nth-child(3), table.plain th:nth-child(3) { color: var(--soft); }
+.bignums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 28px 0 8px; }
+.bignum { border: 1px solid var(--line); border-radius: 12px; padding: 22px 20px; }
+.bignum b { display: block; font: 700 44px/1 var(--display); color: var(--on); letter-spacing: -1px; }
+.bignum strong { display: block; font: 600 18px/1.3 var(--display); margin: 10px 0 6px; color: var(--text); }
+.bignum span { display: block; color: var(--muted); font-size: 15px; }
+@media (max-width: 760px) { .bignums { grid-template-columns: 1fr; } }

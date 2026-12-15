@@ -14,6 +14,26 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR args, int show)
 	slash = wcsrchr(dir, L'\\');
 	if (!slash)
 		return 1;
+	/* An update is running (the update window writes update.lock): don't start a second Floppa Studio
+	   that would lock the files being replaced. The update starts Floppa Studio by itself when done. */
+	{
+		wchar_t lock[MAX_PATH * 2];
+		WIN32_FILE_ATTRIBUTE_DATA fa;
+		*slash = 0;
+		swprintf(lock, MAX_PATH * 2, L"%ls\\update.lock", dir);
+		*slash = L'\\';
+		if (GetFileAttributesExW(lock, GetFileExInfoStandard, &fa)) {
+			FILETIME now;
+			GetSystemTimeAsFileTime(&now);
+			ULONGLONG age = (((ULONGLONG)now.dwHighDateTime << 32) | now.dwLowDateTime) -
+					(((ULONGLONG)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime);
+			if (age < 15ULL * 60 * 10000000ULL) { /* younger than 15 minutes */
+				MessageBoxW(NULL, L"Floppa Studio is updating right now. It starts by itself when the update is done.",
+					    L"Floppa Studio", MB_ICONINFORMATION);
+				return 0;
+			}
+		}
+	}
 	wcscpy(slash, L"\\bin\\64bit");
 	swprintf(exe, MAX_PATH * 2, L"%ls\\FloppaStudio.exe", dir);
 	size_t len = wcslen(exe) + wcslen(args) + 8;

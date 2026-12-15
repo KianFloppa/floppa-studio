@@ -283,6 +283,8 @@ Get-ChildItem $Out -Recurse -Directory -Filter locale | ForEach-Object {
 $Tpl = Join-Path $Out 'core/aitum-stream-suite/data/scenecollections'
 if (Test-Path $Tpl) { Get-ChildItem $Tpl | Where-Object { $_.Name -notlike 'Gaming*' } | Remove-Item -Recurse -Force }
 Get-ChildItem $Out -Recurse -File -Filter *.pdb | Remove-Item -Force
+# Update window (updater/floppa-update.ps1): the app copies it to %TEMP% and runs it for UPDATE NOW
+Copy-Item (Join-Path $Root 'updater/floppa-update.ps1') (Join-Path $Out 'data/obs-studio/floppa-update.ps1') -Force
 # The browser engine's own en-GB.pak stays: the browser folder is the small-update fingerprint, so any change
 # there makes the next update a full download. 0.4.3 cleanups (Kian, 2026-12-15): one English ("English", the US texts; British English was a near copy),
 # no second-PC input tool (Floppa Studio is a one-PC setup), no Mac/old-format image readers and the unused
