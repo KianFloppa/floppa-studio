@@ -87574,7 +87574,7 @@ index fd2107b..ff24bd1 100644
      <file>media/recording.svg</file>
      <file>media/stream.svg</file>
 diff --git a/src/aitum-stream-suite.cpp b/src/aitum-stream-suite.cpp
-index 4a1c2d5..c102e56 100644
+index 4a1c2d5..fce529f 100644
 --- a/src/aitum-stream-suite.cpp
 +++ b/src/aitum-stream-suite.cpp
 @@ -1,7 +1,6 @@
@@ -87812,7 +87812,7 @@ index 4a1c2d5..c102e56 100644
  void transition_start(void *, calldata_t *)
  {
  	QMetaObject::invokeMethod(live_scenes_dock, "MainSceneChanged", Qt::QueuedConnection);
-@@ -543,6 +355,81 @@ void reset_live_dock_state()
+@@ -543,6 +355,84 @@ void reset_live_dock_state()
  	save_dock_state(QString::fromStdString("Live"));
  }
  
@@ -87876,9 +87876,12 @@ index 4a1c2d5..c102e56 100644
 +	if (scenes && sources)
 +		main_window->resizeDocks({scenes, sources}, {h / 3, 2 * h / 3}, Qt::Vertical);
 +	if (!bottom.isEmpty()) {
++		/* resizeDocks takes pixels, not ratios: Controls a quarter, Outputs and the mixer the rest
++		   (0.4.1 to 0.4.3 passed 3:4:3 and Outputs ended up a few pixels wide) */
++		const int avail = qMax(900, w - qMax(240, w / 8));
 +		QList<int> widths;
 +		for (int i = 0; i < bottom.size(); i++)
-+			widths.append(bottom[i] == outputs ? 4 : 3);
++			widths.append(bottom[i] == controls ? avail / 4 : bottom[i] == outputs ? avail * 2 / 5 : avail * 7 / 20);
 +		main_window->resizeDocks(bottom, widths, Qt::Horizontal);
 +		main_window->resizeDocks({bottom.first()}, {qMax(260, h / 4)}, Qt::Vertical);
 +	}
@@ -87894,7 +87897,7 @@ index 4a1c2d5..c102e56 100644
  void reset_build_dock_state()
  {
  	auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
-@@ -747,87 +634,10 @@ void reset_overlays_dock_state()
+@@ -747,87 +637,10 @@ void reset_overlays_dock_state()
  		Qt::QueuedConnection);
  }
  
@@ -87984,7 +87987,7 @@ index 4a1c2d5..c102e56 100644
  //,{"Design", reset_design_dock_state, QString::fromUtf8("🎨"), false}};
  
  static bool scene_collection_changing = false;
-@@ -941,12 +751,6 @@ void load_dock_state(QString mode)
+@@ -941,12 +754,6 @@ void load_dock_state(QString mode)
  	if (reset_func) {
  		reset_func();
  	} else {
@@ -87997,7 +88000,7 @@ index 4a1c2d5..c102e56 100644
  		QMetaObject::invokeMethod(main_window, [] { fill_central_widget(); }, Qt::QueuedConnection);
  	}
  }
-@@ -1142,7 +946,7 @@ void load_canvas(bool check_new_canvas)
+@@ -1142,7 +949,7 @@ void load_canvas(bool check_new_canvas)
  				ccd->UpdateSettings(t);
  			} else {
  				ccd = new CanvasCloneDock(t, main_window);
@@ -88006,7 +88009,7 @@ index 4a1c2d5..c102e56 100644
  				title += name;
  				if (obs_frontend_add_dock_by_id(name, title.c_str(), ccd)) {
  					canvas_clone_docks.push_back(ccd);
-@@ -1197,11 +1001,17 @@ void load_canvas(bool check_new_canvas)
+@@ -1197,11 +1004,17 @@ void load_canvas(bool check_new_canvas)
  				cd->UpdateSettings(t);
  			} else {
  				cd = new CanvasDock(t, main_window);
@@ -88025,7 +88028,58 @@ index 4a1c2d5..c102e56 100644
  						cd->parentWidget()->show();
  						obs_data_set_bool(t, "has_loaded", true);
  					}
-@@ -1344,7 +1154,7 @@ void load_current_profile_config()
+@@ -1302,12 +1115,46 @@ void load_current_profile_config()
+ 
+ 	current_profile_config = obs_data_create_from_json_file_safe(path.array, "bak");
+ 	dstr_free(&path);
++	if (current_profile_config && !obs_data_get_bool(current_profile_config, "floppa_outputs_v2")) {
++		/* Floppa Studio 0.4.4: profiles made before it get the same outputs dock as new ones (only the
++		   platforms; Twitch added at the top when missing). Runs once per profile. */
++		obs_data_set_bool(current_profile_config, "main_stream_output_show", false);
++		obs_data_set_bool(current_profile_config, "main_record_output_show", false);
++		obs_data_set_bool(current_profile_config, "main_backtrack_output_show", false);
++		obs_data_set_bool(current_profile_config, "main_virtual_cam_output_show", false);
++		auto outs = obs_data_get_array(current_profile_config, "outputs");
++		if (!outs) {
++			outs = obs_data_array_create();
++			obs_data_set_array(current_profile_config, "outputs", outs);
++		}
++		bool hasTwitch = false;
++		for (size_t i = 0; i < obs_data_array_count(outs); i++) {
++			auto o = obs_data_array_item(outs, i);
++			if (strcmp(obs_data_get_string(o, "name"), "Twitch") == 0)
++				hasTwitch = true;
++			obs_data_release(o);
++		}
++		if (!hasTwitch) {
++			auto tw = obs_data_create();
++			obs_data_set_bool(tw, "enabled", true);
++			obs_data_set_string(tw, "type", "stream");
++			obs_data_set_string(tw, "name", "Twitch");
++			obs_data_set_string(tw, "stream_server", "rtmp://live.twitch.tv/app");
++			obs_data_set_string(tw, "stream_key", "");
++			obs_data_array_insert(outs, 0, tw);
++			obs_data_release(tw);
++		}
++		obs_data_array_release(outs);
++		obs_data_set_bool(current_profile_config, "floppa_outputs_v2", true);
++	}
+ 	if (!current_profile_config) {
+ 		current_profile_config = obs_data_create();
+-		obs_data_set_bool(current_profile_config, "main_stream_output_show", true);
+-		obs_data_set_bool(current_profile_config, "main_record_output_show", true);
+-		obs_data_set_bool(current_profile_config, "main_backtrack_output_show", true);
+-		obs_data_set_bool(current_profile_config, "main_virtual_cam_output_show", true);
++		/* Floppa Studio: the outputs dock only lists the platforms (Twitch, YouTube, Kick, TikTok); the
++		   built-in stream, record, backtrack and virtual camera rows are not shown */
++		obs_data_set_bool(current_profile_config, "main_stream_output_show", false);
++		obs_data_set_bool(current_profile_config, "main_record_output_show", false);
++		obs_data_set_bool(current_profile_config, "main_backtrack_output_show", false);
++		obs_data_set_bool(current_profile_config, "main_virtual_cam_output_show", false);
+ 		blog(LOG_WARNING, "[Aitum Stream Suite] No configuration file loaded");
+ 		if (modesTabBar->count() <= (int)fixed_tabs.size()) {
+ 			auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
+@@ -1344,7 +1191,7 @@ void load_current_profile_config()
  			[](obs_data_t *data, void *param) {
  				UNUSED_PARAMETER(param);
  				auto empty_dock = new QFrame;
@@ -88034,7 +88088,7 @@ index 4a1c2d5..c102e56 100644
  				title += obs_data_get_string(data, "name");
  				if (obs_frontend_add_dock_by_id(obs_data_get_string(data, "name"), title.c_str(), empty_dock)) {
  					empty_docks.push_back(empty_dock);
-@@ -1381,45 +1191,27 @@ void load_current_profile_config()
+@@ -1381,45 +1228,27 @@ void load_current_profile_config()
  			obs_data_set_array(current_profile_config, "outputs", outputs2);
  		}
  		if (obs_data_array_count(outputs2) < 1) {
@@ -88077,13 +88131,13 @@ index 4a1c2d5..c102e56 100644
 -			obs_data_set_string(new_output, "canvas", canvas_name);
 -			obs_data_array_push_back(outputs2, new_output);
 -			obs_data_release(new_output);
-+			/* Floppa Studio: Twitch is the built-in stream; YouTube, Kick and TikTok are ready next to it
-+			   on the main canvas. Paste the stream key (and TikTok's server, which changes per live) in
++			/* Floppa Studio: Twitch, YouTube, Kick and TikTok are ready on the main canvas. Paste the stream key (and TikTok's server, which changes per live) in
 +			   each output's settings. Empty keys are skipped by Start All. */
 +			struct {
 +				const char *name;
 +				const char *server;
 +			} defaults[] = {
++				{"Twitch", "rtmp://live.twitch.tv/app"},
 +				{"YouTube", "rtmps://a.rtmps.youtube.com:443/live2"},
 +				{"Kick", "rtmps://fa723fc1b171.global-contribute.live-video.net/app"},
 +				{"TikTok", ""},
@@ -88101,7 +88155,7 @@ index 4a1c2d5..c102e56 100644
  		}
  		obs_data_array_release(outputs2);
  	} else {
-@@ -1503,17 +1295,10 @@ void load_current_profile_config()
+@@ -1503,17 +1332,10 @@ void load_current_profile_config()
  			}
  			std::string ss = "tab_show_" + std::get<0>(it);
  			auto show = obs_data_get_int(current_profile_config, ss.c_str());
@@ -88123,7 +88177,7 @@ index 4a1c2d5..c102e56 100644
  			break;
  		}
  	}
-@@ -1545,70 +1330,6 @@ void load_current_profile_config()
+@@ -1545,70 +1367,6 @@ void load_current_profile_config()
  		Qt::QueuedConnection);
  }
  
@@ -88194,7 +88248,7 @@ index 4a1c2d5..c102e56 100644
  static bool all_string_settings_the_same(obs_data_t *settings_a, obs_data_t *settings_b)
  {
  	size_t string_count = 0;
-@@ -1671,9 +1392,6 @@ static void log_same_sources()
+@@ -1671,9 +1429,6 @@ static void log_same_sources()
  	}
  }
  
@@ -88204,7 +88258,7 @@ index 4a1c2d5..c102e56 100644
  static bool restart = false;
  
  static void frontend_event(enum obs_frontend_event event, void *private_data)
-@@ -1696,7 +1414,6 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
+@@ -1696,7 +1451,6 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
  			return;
  		}
  		log_same_sources();
@@ -88212,7 +88266,7 @@ index 4a1c2d5..c102e56 100644
  		size_t scene_count = 0;
  		obs_enum_scenes(
  			[](void *param, obs_source_t *) {
-@@ -1725,9 +1442,10 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
+@@ -1725,9 +1479,10 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
  				if (os_file_exists(path.c_str())) {
  					const auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
  					SceneCollectionWizard wizard(main_window);
@@ -88226,7 +88280,7 @@ index 4a1c2d5..c102e56 100644
  				}
  			}
  			obs_source_release(ss);
-@@ -1769,16 +1487,10 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
+@@ -1769,16 +1524,10 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
  		if (scenes_dock) {
  			QMetaObject::invokeMethod(scenes_dock, "FinishedLoading", Qt::QueuedConnection);
  		}
@@ -88243,7 +88297,7 @@ index 4a1c2d5..c102e56 100644
  	} else if (event == OBS_FRONTEND_EVENT_EXIT || event == OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN) {
  		if (current_profile_config) {
  			obs_data_release(current_profile_config);
-@@ -1794,33 +1506,6 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
+@@ -1794,33 +1543,6 @@ static void frontend_event(enum obs_frontend_event event, void *private_data)
  			obs_frontend_remove_dock(it->parentWidget()->objectName().toUtf8().constData());
  		}
  		empty_docks.clear();
@@ -88277,7 +88331,7 @@ index 4a1c2d5..c102e56 100644
  	} else if (event == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED) {
  		if (studioModeAction && !studioModeAction->isChecked()) {
  			studioModeAction->setChecked(true);
-@@ -1984,7 +1669,6 @@ void open_config_dialog(int tab, const char *create_type)
+@@ -1984,7 +1706,6 @@ void open_config_dialog(int tab, const char *create_type)
  	}
  
  	configDialog->LoadSettings(settings);
@@ -88285,7 +88339,7 @@ index 4a1c2d5..c102e56 100644
  	if (tab > 0) {
  		configDialog->ShowTab(tab);
  	}
-@@ -2120,7 +1804,7 @@ bool obs_module_load(void)
+@@ -2120,7 +1841,7 @@ bool obs_module_load(void)
  	for (auto it : fixed_tabs) {
  		auto index = modesTabBar->addTab(QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
  		modesTabBar->setTabData(index, QString::fromUtf8(std::get<0>(it).c_str()));
@@ -88294,7 +88348,7 @@ index 4a1c2d5..c102e56 100644
  		modesTabBar->setTabVisible(index, !std::get<3>(it) || QString::fromUtf8("Overlays") == modesTabBar->tabData(index));
  		modesTabBar->setTabToolTip(index, QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
  	}
-@@ -2200,7 +1884,9 @@ bool obs_module_load(void)
+@@ -2200,7 +1921,9 @@ bool obs_module_load(void)
  		if (tab >= 0) {
  			auto d = modesTabBar->tabData(tab);
  			if (!d.isNull() && d.isValid() && !d.toString().isEmpty()) {
@@ -88305,7 +88359,7 @@ index 4a1c2d5..c102e56 100644
  				auto a = sm->addAction(QString::fromUtf8(obs_module_text("IconOnly")), [tab, d] {
  					for (auto it : fixed_tabs) {
  						if (std::get<0>(it) == d.toString().toUtf8().constData()) {
-@@ -2331,7 +2017,7 @@ bool obs_module_load(void)
+@@ -2331,7 +2054,7 @@ bool obs_module_load(void)
  			if (NameDialog::AskForName(main_window, QString::fromUtf8(obs_module_text("EmptyDockName")), name)) {
  				//break;
  				auto empty_dock = new QFrame;
@@ -88314,7 +88368,7 @@ index 4a1c2d5..c102e56 100644
  				title += name;
  				if (obs_frontend_add_dock_by_id(name.c_str(), title.c_str(), empty_dock)) {
  					empty_dock->parentWidget()->show();
-@@ -2388,26 +2074,7 @@ bool obs_module_load(void)
+@@ -2388,26 +2111,7 @@ bool obs_module_load(void)
  	aitumSettingsWidget->setObjectName("AitumStreamSuiteSettingsButton");
  	QObject::connect(aitumSettingsAction, &QAction::triggered, [] { open_config_dialog(0, nullptr); });
  
@@ -88342,7 +88396,23 @@ index 4a1c2d5..c102e56 100644
  	auto addCanvas = toolbar->addAction(QString::fromUtf8(obs_module_text("AddCanvas")));
  	QAction::connect(addCanvas, &QAction::triggered, [] { open_config_dialog(1, nullptr); });
  
-@@ -2479,15 +2146,7 @@ bool obs_module_load(void)
+@@ -2427,6 +2131,7 @@ bool obs_module_load(void)
+ 	controlsToolBar->widgetForAction(studioModeAction)->setStyleSheet("QAbstractButton:checked{background: rgb(158,0,89);}");
+ 	((QToolButton *)controlsToolBar->widgetForAction(studioModeAction))->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+ 	QObject::connect(studioModeAction, SIGNAL(triggered()), main_window, SLOT(TogglePreviewProgramMode()));
++	studioModeAction->setVisible(false); /* Floppa Studio: no Studio Mode */
+ 
+ 	//https://coolors.co/00d299-ff0000-1a57ff-c08000-9e0059
+ 
+@@ -2456,6 +2161,7 @@ bool obs_module_load(void)
+ 	}
+ 
+ 	output_dock = new OutputDock(main_window);
++	output_dock->setMinimumWidth(340); /* Floppa Studio: names and buttons stay readable */
+ 	obs_frontend_add_dock_by_id("AitumStreamSuiteOutput", obs_module_text("AitumStreamSuiteOutput"), output_dock);
+ 	//component_dock = new CanvasDock("Components", main_window);
+ 	//obs_frontend_add_dock_by_id("AitumStreamSuiteComponent", obs_module_text("AitumStreamSuiteComponent"), component_dock);
+@@ -2479,15 +2185,7 @@ bool obs_module_load(void)
  	obs_frontend_add_dock_by_id("AitumStreamSuiteTransitions", obs_module_text("AitumStreamSuiteTransitions"),
  				    transitions_dock);
  
@@ -88359,7 +88429,7 @@ index 4a1c2d5..c102e56 100644
  	return true;
  }
  
-@@ -2616,10 +2275,6 @@ void obs_module_unload()
+@@ -2616,10 +2314,6 @@ void obs_module_unload()
  	unload_obs_websocket();
  	obs_frontend_remove_save_callback(save_load, nullptr);
  	obs_frontend_remove_event_callback(frontend_event, nullptr);
@@ -88370,7 +88440,7 @@ index 4a1c2d5..c102e56 100644
  	if (current_profile_config) {
  		obs_data_release(current_profile_config);
  		current_profile_config = nullptr;
-@@ -2651,11 +2306,6 @@ void obs_module_unload()
+@@ -2651,11 +2345,6 @@ void obs_module_unload()
  	}
  	empty_docks.clear();
  
@@ -88383,7 +88453,7 @@ index 4a1c2d5..c102e56 100644
  
  MODULE_EXPORT const char *obs_module_description(void)
 diff --git a/src/dialogs/config-dialog.cpp b/src/dialogs/config-dialog.cpp
-index ad51efa..820ab8f 100644
+index ad51efa..4d12cf1 100644
 --- a/src/dialogs/config-dialog.cpp
 +++ b/src/dialogs/config-dialog.cpp
 @@ -122,10 +122,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
@@ -88429,7 +88499,16 @@ index ad51efa..820ab8f 100644
  	//guide_link->setOpenExternalLinks(true);
  	//	addButton = new QPushButton(QIcon(":/res/images/plus.svg"), QString::fromUtf8(obs_module_text("AddOutput")));
  	//	addButton->setProperty("themeID", QVariant(QString::fromUtf8("addIconSmall")));
-@@ -417,39 +405,14 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+@@ -410,6 +398,8 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+ 	});
+ 	mainOutputLayout->addWidget(mainVirtualCam);
+ 	outputLayout->addRow(QString::fromUtf8(obs_module_text("SettingsMainOutputShow")), mainOutputLayout);
++	/* Floppa Studio: the outputs dock only lists platforms; the built-in rows can't be switched on */
++	outputLayout->setRowVisible(outputLayout->rowCount() - 1, false);
+ 
+ 	outputGroup->setLayout(outputLayout);
+ 
+@@ -417,39 +407,14 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
  
  	outputsPage->setLayout(outputsLayout);
  
@@ -88470,7 +88549,7 @@ index ad51efa..820ab8f 100644
  
  	auto buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
  
-@@ -458,7 +421,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+@@ -458,7 +423,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
  
  	QHBoxLayout *bottomLayout = new QHBoxLayout;
  	bottomLayout->addWidget(version, 1, Qt::AlignLeft);
@@ -88478,7 +88557,7 @@ index ad51efa..820ab8f 100644
  	bottomLayout->addWidget(buttonBox, 0, Qt::AlignRight);
  
  	QHBoxLayout *contentLayout = new QHBoxLayout;
-@@ -480,9 +442,7 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+@@ -480,9 +444,7 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
  
  	connect(generalOutputsButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(2); });
  
@@ -88489,7 +88568,7 @@ index ad51efa..820ab8f 100644
  }
  
  OBSBasicSettings::~OBSBasicSettings()
-@@ -553,11 +513,6 @@ QIcon OBSBasicSettings::GetCanvasIcon() const
+@@ -553,11 +515,6 @@ QIcon OBSBasicSettings::GetCanvasIcon() const
  	return listWidget->item(1)->icon();
  }
  
@@ -88501,7 +88580,7 @@ index ad51efa..820ab8f 100644
  void OBSBasicSettings::SetGeneralIcon(const QIcon &icon)
  {
  	listWidget->item(0)->setIcon(icon);
-@@ -619,12 +574,6 @@ void OBSBasicSettings::SetCanvasIcon(const QIcon &icon)
+@@ -619,12 +576,6 @@ void OBSBasicSettings::SetCanvasIcon(const QIcon &icon)
  	generalCanvasButton->setIcon(icon);
  }
  
@@ -88514,7 +88593,7 @@ index ad51efa..820ab8f 100644
  void OBSBasicSettings::AddCanvas(QFormLayout *canvasesLayout, obs_data_t *settings, obs_data_array_t *canvas)
  {
  	auto canvasGroup = new QGroupBox;
-@@ -1338,15 +1287,6 @@ void OBSBasicSettings::RefreshProperties(obs_properties_t *properties, QFormLayo
+@@ -1338,15 +1289,6 @@ void OBSBasicSettings::RefreshProperties(obs_properties_t *properties, QFormLayo
  	}
  }
  
@@ -90635,10 +90714,31 @@ index c75d31c..0000000
 -	return qcef_version();
 -}
 diff --git a/src/docks/output-dock.cpp b/src/docks/output-dock.cpp
-index 76337ad..9b07eb2 100644
+index 76337ad..66153b0 100644
 --- a/src/docks/output-dock.cpp
 +++ b/src/docks/output-dock.cpp
-@@ -719,6 +719,23 @@ obs_data_array_t *OutputDock::GetOutputsArray()
+@@ -110,18 +110,8 @@ OutputDock::OutputDock(QWidget *parent) : QFrame(parent)
+ 	a = addMenu->addAction(QIcon(QString::fromUtf8(":/aitum/media/stream.svg")), QString::fromUtf8(obs_module_text("Stream")),
+ 			       [this] { open_config_dialog(2, "stream"); });
+ 
+-	a = addMenu->addAction(QIcon(QString::fromUtf8(":/aitum/media/record.svg")), QString::fromUtf8(obs_module_text("Record")),
+-			       [this] { open_config_dialog(2, "record"); });
+-
+-	a = addMenu->addAction(QIcon(QString::fromUtf8(":/aitum/media/backtrack_off.svg")),
+-			       QString::fromUtf8(obs_module_text("Backtrack")), [this] { open_config_dialog(2, "backtrack"); });
+-
+-	a = addMenu->addAction(QIcon(QString::fromUtf8(":/aitum/media/virtual_cam_off.svg")),
+-			       QString::fromUtf8(obs_module_text("VirtualCamera")),
+-			       [this] { open_config_dialog(2, "virtual_cam"); });
+-
+-	a = addMenu->addAction(QIcon(QString::fromUtf8(":/aitum/media/ffmpeg_off.svg")),
+-			       QString::fromUtf8(obs_module_text("FfmpegOutput")), [this] { open_config_dialog(2, "ffmpeg"); });
++	/* Floppa Studio: only stream outputs can be added (no extra record, backtrack, virtual camera or
++	   FFmpeg rows); outputs of those kinds in older settings still load */
+ 
+ 	layout->addWidget(toolbar);
+ 
+@@ -719,6 +709,23 @@ obs_data_array_t *OutputDock::GetOutputsArray()
  	return outputs2;
  }
  

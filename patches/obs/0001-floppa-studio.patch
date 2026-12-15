@@ -1009,6 +1009,28 @@ index 6115c4e..7adc82b 100644
        VALUE "LegalCopyright", "${OBS_LEGAL_COPYRIGHT}"
      END
    END
+diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
+index 537bf86..ce7fcfa 100644
+--- a/frontend/data/locale/de-DE.ini
++++ b/frontend/data/locale/de-DE.ini
+@@ -594,7 +594,7 @@ Basic.Main.Connecting="Verbindung wird hergestellt …"
+ Basic.Main.StartRecording="Aufnahme starten"
+ Basic.Main.StartReplayBuffer="Replaypuffer starten"
+ Basic.Main.SaveReplay="Replay speichern"
+-Basic.Main.StartStreaming="Stream starten"
++Basic.Main.StartStreaming="Eigenen Stream starten"
+ Basic.Main.StartBroadcast="Live gehen"
+ Basic.Main.StartVirtualCam="Virtuelle Kamera starten"
+ Basic.Main.StopRecording="Aufnahme beenden"
+@@ -606,7 +606,7 @@ Basic.Main.StoppingRecording="Aufnahme wird beendet …"
+ Basic.Main.StopReplayBuffer="Replaypuffer stoppen"
+ Basic.Main.StoppingReplayBuffer="Replaypuffer wird beendet …"
+ Basic.Main.SetupBroadcast="Übertragung verwalten"
+-Basic.Main.StopStreaming="Stream beenden"
++Basic.Main.StopStreaming="Eigenen Stream beenden"
+ Basic.Main.StopBroadcast="Übertragung beenden"
+ Basic.Main.AutoStopEnabled="(automatisch beenden)"
+ Basic.Main.StoppingStreaming="Stream wird beendet …"
 diff --git a/frontend/data/locale/en-GB.ini b/frontend/data/locale/en-GB.ini
 index 248fb30..6830f58 100644
 --- a/frontend/data/locale/en-GB.ini
@@ -1048,7 +1070,7 @@ index 248fb30..6830f58 100644
  Basic.Settings.General.WarnBeforeStoppingStream="Show confirmation dialogue when stopping streams"
  Basic.Settings.General.WarnBeforeStoppingRecord="Show confirmation dialogue when stopping recording"
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..ec3f7b9 100644
+index 3046ec3..874455b 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
 @@ -127,35 +127,27 @@ PluginsFailedToLoad.Title="Plugin Load Error"
@@ -1158,6 +1180,24 @@ index 3046ec3..ec3f7b9 100644
  Basic.Main.RemigrateSceneCollection.CannotMigrate.BaseResolutionMatches="Reset not possible: Current resolution already the base resolution of scene collection."
  
  # add profile dialog
+@@ -776,7 +756,7 @@ Basic.Main.Connecting="Connecting..."
+ Basic.Main.StartRecording="Start Recording"
+ Basic.Main.StartReplayBuffer="Start Replay Buffer"
+ Basic.Main.SaveReplay="Save Replay"
+-Basic.Main.StartStreaming="Start Streaming"
++Basic.Main.StartStreaming="Start Custom Stream"
+ Basic.Main.StartBroadcast="Go Live"
+ Basic.Main.StartVirtualCam="Start Virtual Camera"
+ Basic.Main.StopRecording="Stop Recording"
+@@ -788,7 +768,7 @@ Basic.Main.StoppingRecording="Stopping Recording..."
+ Basic.Main.StopReplayBuffer="Stop Replay Buffer"
+ Basic.Main.StoppingReplayBuffer="Stopping Replay Buffer..."
+ Basic.Main.SetupBroadcast="Manage Broadcast"
+-Basic.Main.StopStreaming="Stop Streaming"
++Basic.Main.StopStreaming="Stop Custom Stream"
+ Basic.Main.StopBroadcast="End Broadcast"
+ Basic.Main.AutoStopEnabled="(Auto Stop)"
+ Basic.Main.StoppingStreaming="Stopping Stream..."
 @@ -909,8 +889,6 @@ Basic.MainMenu.Help.Logs.ViewCurrentLog="&View Current Log"
  Basic.MainMenu.Help.ReleaseNotes="Release Notes"
  Basic.MainMenu.Help.CheckForUpdates="Check For Updates"
@@ -3627,7 +3667,7 @@ index 15efbba..d212ab6 100644
  	for (auto &entry : installedPluginEntries) {
  		// Only prompt for restart when a loadable plugin entry changed.
 diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
-index 765bb29..2cef8e9 100644
+index 765bb29..30c8a08 100644
 --- a/frontend/settings/OBSBasicSettings.cpp
 +++ b/frontend/settings/OBSBasicSettings.cpp
 @@ -53,7 +53,6 @@ using namespace std;
@@ -3654,7 +3694,15 @@ index 765bb29..2cef8e9 100644
  	HookWidget(ui->twitchAddonDropdown,  COMBO_CHANGED,  STREAM1_CHANGED);
  	HookWidget(ui->useAuth,              CHECK_CHANGED,  STREAM1_CHANGED);
  	HookWidget(ui->authUsername,         EDIT_CHANGED,   STREAM1_CHANGED);
-@@ -596,15 +593,9 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+@@ -535,6 +532,7 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+ 	HookWidget(ui->outputResolution,     CBEDIT_CHANGED, VIDEO_RES);
+ 	HookWidget(ui->downscaleFilter,      COMBO_CHANGED,  VIDEO_CHANGED);
+ 	HookWidget(ui->fpsType,              COMBO_CHANGED,  VIDEO_CHANGED);
++	ui->groupBox_11->setVisible(false); /* Floppa Studio: Studio Mode settings (Studio Mode is off) */
+ 	HookWidget(ui->fpsCommon,            COMBO_CHANGED,  VIDEO_CHANGED);
+ 	HookWidget(ui->fpsInteger,           SCROLL_CHANGED, VIDEO_CHANGED);
+ 	HookWidget(ui->fpsNumerator,         SCROLL_CHANGED, VIDEO_CHANGED);
+@@ -596,15 +594,9 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
  #if !defined(_WIN32) && !defined(ENABLE_SPARKLE_UPDATER)
  	delete ui->updateSettingsGroupBox;
  	ui->updateSettingsGroupBox = nullptr;
@@ -3671,7 +3719,7 @@ index 765bb29..2cef8e9 100644
  
  	// Remove the Advanced Audio section if monitoring is not supported, as the monitoring device selection is the only item in the group box.
  	if (!obs_audio_monitoring_available()) {
-@@ -615,6 +606,15 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+@@ -615,6 +607,15 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
  	}
  
  #ifdef _WIN32
@@ -3687,7 +3735,7 @@ index 765bb29..2cef8e9 100644
  	if (!SetDisplayAffinitySupported()) {
  		delete ui->hideOBSFromCapture;
  		ui->hideOBSFromCapture = nullptr;
-@@ -809,8 +809,6 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+@@ -809,8 +810,6 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
  	};
  
  	addScaleFilter("Basic.Settings.Output.Adv.Rescale.Disabled", OBS_SCALE_DISABLE);
@@ -3696,7 +3744,7 @@ index 765bb29..2cef8e9 100644
  	addScaleFilter("Basic.Settings.Video.DownscaleFilter.Bicubic", OBS_SCALE_BICUBIC);
  	addScaleFilter("Basic.Settings.Video.DownscaleFilter.Lanczos", OBS_SCALE_LANCZOS);
  
-@@ -1210,69 +1208,6 @@ void OBSBasicSettings::LoadLanguageList()
+@@ -1210,69 +1209,6 @@ void OBSBasicSettings::LoadLanguageList()
  	ui->language->model()->sort(0);
  }
  
@@ -3766,7 +3814,7 @@ index 765bb29..2cef8e9 100644
  void OBSBasicSettings::LoadGeneralSettings()
  {
  	loading = true;
-@@ -1283,7 +1218,6 @@ void OBSBasicSettings::LoadGeneralSettings()
+@@ -1283,7 +1219,6 @@ void OBSBasicSettings::LoadGeneralSettings()
  	bool enableAutoUpdates = config_get_bool(App()->GetAppConfig(), "General", "EnableAutoUpdates");
  	ui->enableAutoUpdates->setChecked(enableAutoUpdates);
  
@@ -3774,7 +3822,7 @@ index 765bb29..2cef8e9 100644
  #endif
  	bool openStatsOnStartup = config_get_bool(main->Config(), "General", "OpenStatsOnStartup");
  	ui->openStatsOnStartup->setChecked(openStatsOnStartup);
-@@ -1430,14 +1364,10 @@ void OBSBasicSettings::LoadGeneralSettings()
+@@ -1430,14 +1365,10 @@ void OBSBasicSettings::LoadGeneralSettings()
  
  void OBSBasicSettings::LoadRendererList()
  {
@@ -3792,7 +3840,7 @@ index 765bb29..2cef8e9 100644
  	ui->renderer->addItem(QString("OpenGL"), QString("OpenGL"));
  	ui->renderer->addItem(QTStr("Basic.Settings.Video.Renderer.Experimental").arg("Metal"), QString("Metal"));
  #endif
-@@ -1598,21 +1528,10 @@ void OBSBasicSettings::LoadDownscaleFilters()
+@@ -1598,21 +1529,10 @@ void OBSBasicSettings::LoadDownscaleFilters()
  					     downscaleFilter);
  	} else {
  		ui->downscaleFilter->setEnabled(true);
@@ -3817,7 +3865,7 @@ index 765bb29..2cef8e9 100644
  	}
  }
  
-@@ -1670,9 +1589,10 @@ static inline void LoadFPSCommon(OBSBasic *main, Ui::OBSBasicSettings *ui)
+@@ -1670,9 +1590,10 @@ static inline void LoadFPSCommon(OBSBasic *main, Ui::OBSBasicSettings *ui)
  {
  	const char *val = config_get_string(main->Config(), "Video", "FPSCommon");
  
@@ -3829,7 +3877,7 @@ index 765bb29..2cef8e9 100644
  	}
  	ui->fpsCommon->setCurrentIndex(idx);
  }
-@@ -1699,7 +1619,7 @@ void OBSBasicSettings::LoadFPSData()
+@@ -1699,7 +1620,7 @@ void OBSBasicSettings::LoadFPSData()
  	LoadFPSFraction(main, ui.get());
  
  	uint32_t fpsType = config_get_uint(main->Config(), "Video", "FPSType");
@@ -3838,7 +3886,7 @@ index 765bb29..2cef8e9 100644
  		fpsType = 0;
  	}
  
-@@ -1874,6 +1794,8 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
+@@ -1874,6 +1795,8 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
  {
  	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RescaleRes");
  	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RescaleFilter");
@@ -3847,7 +3895,7 @@ index 765bb29..2cef8e9 100644
  	int trackIndex = config_get_int(main->Config(), "AdvOut", "TrackIndex");
  	int audioMixes = config_get_int(main->Config(), "AdvOut", "StreamMultiTrackAudioMixes");
  	ui->advOutRescale->setEnabled(rescaleFilter != OBS_SCALE_DISABLE);
-@@ -1991,6 +1913,8 @@ void OBSBasicSettings::LoadAdvOutputRecordingSettings()
+@@ -1991,6 +1914,8 @@ void OBSBasicSettings::LoadAdvOutputRecordingSettings()
  	bool noSpace = config_get_bool(main->Config(), "AdvOut", "RecFileNameWithoutSpace");
  	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RecRescaleRes");
  	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RecRescaleFilter");
@@ -3856,7 +3904,7 @@ index 765bb29..2cef8e9 100644
  	const char *muxCustom = config_get_string(main->Config(), "AdvOut", "RecMuxerCustom");
  	int tracks = config_get_int(main->Config(), "AdvOut", "RecTracks");
  	int flvTrack = config_get_int(main->Config(), "AdvOut", "FLVTrack");
-@@ -2506,17 +2430,11 @@ void OBSBasicSettings::LoadAudioSettings()
+@@ -2506,17 +2431,11 @@ void OBSBasicSettings::LoadAudioSettings()
  
  	loading = true;
  
@@ -3879,7 +3927,7 @@ index 765bb29..2cef8e9 100644
  
  	if (strcmp(speakers, "Mono") == 0) {
  		ui->channelSetup->setCurrentIndex(0);
-@@ -3043,13 +2961,6 @@ void OBSBasicSettings::SaveGeneralSettings()
+@@ -3043,13 +2962,6 @@ void OBSBasicSettings::SaveGeneralSettings()
  		config_set_bool(App()->GetAppConfig(), "General", "EnableAutoUpdates",
  				ui->enableAutoUpdates->isChecked());
  	}
@@ -3893,7 +3941,7 @@ index 765bb29..2cef8e9 100644
  #endif
  #ifdef _WIN32
  	if (ui->hideOBSFromCapture && WidgetChanged(ui->hideOBSFromCapture)) {
-@@ -3264,7 +3175,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
+@@ -3264,7 +3176,7 @@ void OBSBasicSettings::SaveAdvancedSettings()
  {
  	QString lastMonitoringDevice = config_get_string(main->Config(), "Audio", "MonitoringDeviceId");
  
@@ -3902,7 +3950,7 @@ index 765bb29..2cef8e9 100644
  	if (WidgetChanged(ui->renderer)) {
  		config_set_string(App()->GetAppConfig(), "Video", "Renderer",
  				  QT_TO_UTF8(ui->renderer->currentData().toString()));
-@@ -3637,14 +3548,8 @@ void OBSBasicSettings::SaveAudioSettings()
+@@ -3637,14 +3549,8 @@ void OBSBasicSettings::SaveAudioSettings()
  		break;
  	}
  
@@ -3919,7 +3967,7 @@ index 765bb29..2cef8e9 100644
  
  	if (WidgetChanged(ui->channelSetup)) {
  		config_set_string(main->Config(), "Audio", "ChannelSetup", channelSetup);
-@@ -4217,11 +4122,6 @@ bool OBSBasicSettings::AskIfCanCloseSettings()
+@@ -4217,11 +4123,6 @@ bool OBSBasicSettings::AskIfCanCloseSettings()
  		forceAuthReload = false;
  	}
  
@@ -3931,7 +3979,7 @@ index 765bb29..2cef8e9 100644
  	return canCloseSettings;
  }
  
-@@ -4904,7 +4804,6 @@ void OBSBasicSettings::FillSimpleRecordingValues()
+@@ -4904,7 +4805,6 @@ void OBSBasicSettings::FillSimpleRecordingValues()
  	ADD_QUALITY("Lossless");
  
  	ui->simpleOutRecEncoder->addItem(ENCODER_STR("Software"), QString(SIMPLE_ENCODER_X264));
@@ -3939,7 +3987,7 @@ index 765bb29..2cef8e9 100644
  	if (EncoderAvailable("obs_qsv11")) {
  		ui->simpleOutRecEncoder->addItem(ENCODER_STR("Hardware.QSV.H264"), QString(SIMPLE_ENCODER_QSV));
  	}
-@@ -5419,7 +5318,7 @@ void OBSBasicSettings::SimpleRecordingEncoderChanged()
+@@ -5419,7 +5319,7 @@ void OBSBasicSettings::SimpleRecordingEncoderChanged()
  	} else if (qual != "Stream") {
  		QString enc = ui->simpleOutRecEncoder->currentData().toString();
  		QString streamEnc = ui->simpleOutStrEncoder->currentData().toString();
@@ -3969,7 +4017,7 @@ index 0922880..ae427a6 100644
  	/* stream */
  	void InitStreamPage();
 diff --git a/frontend/settings/OBSBasicSettings_Stream.cpp b/frontend/settings/OBSBasicSettings_Stream.cpp
-index 1307e26..3c3fb73 100644
+index 1307e26..2a58de8 100644
 --- a/frontend/settings/OBSBasicSettings_Stream.cpp
 +++ b/frontend/settings/OBSBasicSettings_Stream.cpp
 @@ -51,10 +51,10 @@ void OBSBasicSettings::InitStreamPage()
@@ -4122,7 +4170,16 @@ index 1307e26..3c3fb73 100644
  
  /* Checks for and updates the resolution and FPS limits of a service, if any.
   *
-@@ -1288,7 +1287,7 @@ bool OBSBasicSettings::UpdateResFPSLimits()
+@@ -1253,8 +1252,6 @@ bool OBSBasicSettings::UpdateResFPSLimits()
+ 
+ 		if (fpsType == 1) { //Integer
+ 			fpsd = (double)ui->fpsInteger->value();
+-		} else if (fpsType == 2) { //Fractional
+-			fpsd = (double)ui->fpsNumerator->value() / (double)ui->fpsDenominator->value();
+ 		} else { //Common
+ 			sscanf(QT_TO_UTF8(ui->fpsCommon->currentText()), "%lf", &fpsd);
+ 		}
+@@ -1288,7 +1285,7 @@ bool OBSBasicSettings::UpdateResFPSLimits()
  	if (!valid) {
  		/* if the user was already on facebook with an incompatible
  		 * resolution, assume it's an upgrade */
@@ -4131,6 +4188,17 @@ index 1307e26..3c3fb73 100644
  			ui->ignoreRecommended->setChecked(true);
  			ui->ignoreRecommended->setProperty("changed", true);
  			stream1Changed = true;
+@@ -1394,8 +1391,9 @@ bool OBSBasicSettings::UpdateResFPSLimits()
+ 		}
+ 	}
+ 
++	/* Floppa Studio: the list has two entries (Common, Integer); the third (Fractional) is removed, and
++	   touching it crashed Settings in 0.4.0 to 0.4.3 */
+ 	SetComboItemEnabled(ui->fpsType, 1, !max_fps);
+-	SetComboItemEnabled(ui->fpsType, 2, !max_fps);
+ 
+ 	/* ------------------------------------ */
+ 
 diff --git a/frontend/updater/CMakeLists.txt b/frontend/updater/CMakeLists.txt
 deleted file mode 100644
 index 1b6dbae..0000000
@@ -9663,6 +9731,18 @@ index 571de9f..cd5160c 100644
  
  	/* -------------------------------------
  	 * MARK: - OBSBasic_VirtualCam
+diff --git a/frontend/widgets/OBSBasicControls.cpp b/frontend/widgets/OBSBasicControls.cpp
+index 81d8ad8..bea2773 100644
+--- a/frontend/widgets/OBSBasicControls.cpp
++++ b/frontend/widgets/OBSBasicControls.cpp
+@@ -42,6 +42,7 @@ OBSBasicControls::OBSBasicControls(OBSBasic *main) : QFrame(nullptr), ui(new Ui:
+ 	connect(
+ 		ui->modeSwitch, &QPushButton::clicked, this, [this]() { emit this->StudioModeButtonClicked(); },
+ 		Qt::DirectConnection);
++	ui->modeSwitch->setVisible(false); /* Floppa Studio: no Studio Mode */
+ 	connect(
+ 		ui->settingsButton, &QPushButton::clicked, this, [this]() { emit this->SettingsButtonClicked(); },
+ 		Qt::DirectConnection);
 diff --git a/frontend/widgets/OBSBasic_MainControls.cpp b/frontend/widgets/OBSBasic_MainControls.cpp
 index 97db563..6a2a263 100644
 --- a/frontend/widgets/OBSBasic_MainControls.cpp
@@ -10196,6 +10276,19 @@ index bd6deb5..c02baf2 100644
  			QMessageBox::StandardButton button =
  				OBSMessageBox::question(this, QTStr("ConfirmStart.Title"), QTStr("ConfirmStart.Text"),
  							QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
+diff --git a/frontend/widgets/OBSBasic_StudioMode.cpp b/frontend/widgets/OBSBasic_StudioMode.cpp
+index e37c4a7..ef1a7d6 100644
+--- a/frontend/widgets/OBSBasic_StudioMode.cpp
++++ b/frontend/widgets/OBSBasic_StudioMode.cpp
+@@ -183,6 +183,8 @@ void OBSBasic::TogglePreviewProgramMode()
+ 
+ void OBSBasic::SetPreviewProgramMode(bool enabled)
+ {
++	/* Floppa Studio: Studio Mode is switched off (no button, no settings); every request turns it off */
++	enabled = false;
+ 	if (IsPreviewProgramMode() == enabled) {
+ 		return;
+ 	}
 diff --git a/frontend/widgets/OBSBasic_SysTray.cpp b/frontend/widgets/OBSBasic_SysTray.cpp
 index d2a2c3a..a7af5c0 100644
 --- a/frontend/widgets/OBSBasic_SysTray.cpp
