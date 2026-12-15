@@ -2,7 +2,7 @@
  {
   "version": "0.4.3",
   "date": "",
-  "notes": "Fixed: the installer showed an \"Internal error\" message while installing (the install itself worked)."
+  "notes": "Fixed: the installer showed an \"Internal error\" message while installing (the install itself worked). One English (British English, a near copy, is gone). Removed: the input overlay's second-PC tool, image readers for Mac icons and old formats that only the menus used, and the LUT filter's example files (the filter stays)."
  },
  {
   "version": "0.4.2",

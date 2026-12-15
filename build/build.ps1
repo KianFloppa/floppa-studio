@@ -276,13 +276,29 @@ Copy-Item "$Root/LICENSE" (Join-Path $Out 'LICENSE.txt')
 # Smaller download (Kian, 2026-12-14): English and German only for the browser engine and every text file
 # (the app is English; CEF needs en-US.pak), only the Gaming template of Aitum, and no pdb leftovers.
 $CefLoc = Join-Path $Out 'core/obs-browser/locales'
-if (Test-Path $CefLoc) { Get-ChildItem $CefLoc -Filter *.pak | Where-Object { $_.BaseName -notin @('en-US', 'en-GB', 'de') } | Remove-Item -Force }
+if (Test-Path $CefLoc) { Get-ChildItem $CefLoc -Filter *.pak | Where-Object { $_.BaseName -notin @('en-US', 'de') } | Remove-Item -Force }
 Get-ChildItem $Out -Recurse -Directory -Filter locale | ForEach-Object {
-    Get-ChildItem $_.FullName -File -Filter *.ini | Where-Object { $_.BaseName -notin @('en-US', 'en-GB', 'de-DE') } | Remove-Item -Force
+    Get-ChildItem $_.FullName -File -Filter *.ini | Where-Object { $_.BaseName -notin @('en-US', 'de-DE') } | Remove-Item -Force
 }
 $Tpl = Join-Path $Out 'core/aitum-stream-suite/data/scenecollections'
 if (Test-Path $Tpl) { Get-ChildItem $Tpl | Where-Object { $_.Name -notlike 'Gaming*' } | Remove-Item -Recurse -Force }
 Get-ChildItem $Out -Recurse -File -Filter *.pdb | Remove-Item -Force
+# 0.4.3 cleanups (Kian, 2026-12-15): one English ("English", the US texts; British English was a near copy),
+# no second-PC input tool (Floppa Studio is a one-PC setup), no Mac/old-format image readers and the unused
+# minimal window driver (only the app's own menus use Qt's readers), no LUT example files (the LUT filter stays)
+$LocIni = Join-Path $Out 'data/obs-studio/locale.ini'
+if (Test-Path $LocIni) {
+    $Ini = Get-Content $LocIni -Raw
+    $Ini = [regex]::Replace($Ini, '(?ms)^\[en-GB\].*?(?=^\[|\z)', '')
+    $Ini = [regex]::Replace($Ini, '(?m)^(\[en-US\]\s*\r?\nName=).*$', '${1}English')
+    Set-Content $LocIni $Ini -NoNewline
+}
+foreach ($Gone in @('plugins/input-overlay/io_client', 'core/obs-filters/data/LUTs',
+        'bin/64bit/imageformats/qicns.dll', 'bin/64bit/imageformats/qtga.dll', 'bin/64bit/imageformats/qwbmp.dll',
+        'bin/64bit/imageformats/qtiff.dll', 'bin/64bit/platforms/qminimal.dll')) {
+    $P = Join-Path $Out $Gone
+    if (Test-Path $P) { Remove-Item $P -Recurse -Force } else { Write-Host "Cleanup: $Gone not found (already gone?)" }
+}
 
 # Base: the browser engine (core/obs-browser) is most of the size and only changes with a new OBS version. Its
 # fingerprint goes into base.txt; the update zip leaves it out, so an update with the same base is small.
