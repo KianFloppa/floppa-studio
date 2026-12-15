@@ -17,7 +17,7 @@
  },
  "/features/": {
   "date": "2026-12-16",
-  "hash": "0d69250e175c73e9d10ece10170ba8c4cd2999c1658d9786a8edd84477598e8d"
+  "hash": "031e85e20c24080303f200edf306e0f73d9061f9bef4462da5d8ae5b78496548"
  },
  "/legal/": {
   "date": "2026-12-16",
@@ -25,7 +25,7 @@
  },
  "/patch-notes/": {
   "date": "2026-12-16",
-  "hash": "e34e97b66eefb8f86ff86a1cb5a857f2cfed9b8958eef5b52efaeb903c848a9e"
+  "hash": "07f4706c9c1df106d46fb97d95b8e8656ee3e847d9376244f184f5fed2d2e6b1"
  },
  "/privacy/": {
   "date": "2026-12-16",
@@ -33,6 +33,6 @@
  },
  "/vs-obs/": {
   "date": "2026-12-16",
-  "hash": "47b913910fbf84bacbdb37b67c626d883c2a8b681467a353c554a44ec0121a1b"
+  "hash": "b80ddd827cb749aa3f116975177e554183f959cc9d09a0770bec00bf432baae4"
  }
 }

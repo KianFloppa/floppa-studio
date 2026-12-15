@@ -372,6 +372,7 @@ def features():
 <ul class="ticks">
 <li><b>Windows 10 and 11, 64-bit</b><span>Built and tested for gaming PCs with an AMD graphics card; x264 works on any PC.</span></li>
 <li><b>Settings folder</b><span>Everything is saved in <code>config\\obs-studio</code> inside the Floppa Studio folder.</span></li>
+<li><b>Coming from OBS with Aitum Stream Suite?</b><span>Tools &gt; Import from OBS Studio brings over your scenes, profiles and every output with its stream key. OBS itself isn't changed, and your Floppa Studio setup is backed up first.</span></li>
 <li><b>Plugins</b><span>OBS plugins can be added to the Floppa Studio folder like in a portable OBS. Plugins that need the parts taken out won't work.</span></li>
 <li><b>Help and log files</b><span>Help &gt; Log Files opens your logs. Questions about Floppa Studio go to the <a href="/contact/">contact page</a>, not to OBS support.</span></li>
 </ul>
@@ -451,6 +452,7 @@ def vs_obs():
 <li><b>Input overlay</b><span>Floppa Input Overlay, Floppa Studio's own: keyboard, mouse and controller on stream.</span></li>
 <li><b>Spout2 output</b><span>The official Off World Live plugin {SPOUT_VER}, signed by them and checked during every build.</span></li>
 <li><b>Updater</b><span>Floppa Studio's own: asks UPDATE NOW or SKIP VERSION at start, shows a progress window with speed and time left, checks every download's SHA-256 and starts the new version by itself.</span></li>
+<li><b>Import from OBS</b><span>For people who used OBS with Aitum Stream Suite: scenes, profiles and every output with its stream key come over in one step (Tools menu).</span></li>
 <li><b>Installer</b><span>{size} for your Windows user, no admin prompt, with a Start menu entry and an uninstaller.</span></li>
 </ul>
 <p>Chat isn't built in on purpose: chat from every platform in one window, with its own stream overlay, is <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a>'s job.</p>

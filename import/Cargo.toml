@@ -1,0 +1,22 @@
+[package]
+name = "floppa-import"
+version = "1.0.0"
+edition = "2021"
+description = "Floppa Studio: one-time import from OBS Studio with Aitum Stream Suite (scenes, profiles, outputs with stream keys)"
+license = "GPL-2.0-or-later"
+
+[[bin]]
+name = "floppa-import"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
+panic = "abort"

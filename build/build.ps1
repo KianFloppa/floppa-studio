@@ -255,6 +255,19 @@ if ($LASTEXITCODE -ne 0) { throw 'launcher build failed' }
 $LauncherExe = if ($Portable) { Join-Path $LauncherBuild 'FloppaStudio.exe' } else { Join-Path $LauncherBuild 'Release/FloppaStudio.exe' }
 Copy-Item $LauncherExe (Join-Path $Out 'FloppaStudio.exe')
 
+# Import tool (import/, Rust): Tools > Import from OBS Studio (with Aitum Stream Suite) starts it
+Step 'Import tool (Rust)'
+if ($Portable) { $env:VCINSTALLDIR = "$Portable\VC\" }   # cargo finds the portable linker and libraries through it
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    if (-not $env:GITHUB_ACTIONS) { Write-Host 'Rust (cargo) not installed: no import tool in this local build.' }
+    else { throw 'cargo (Rust) not found on the runner' }
+} else {
+cargo build --release --locked --manifest-path (Join-Path $Root 'import/Cargo.toml') --target-dir (Join-Path $Work 'import-target')
+if ($LASTEXITCODE -ne 0) { throw 'Import tool build failed' }
+Copy-Item (Join-Path $Work 'import-target/release/floppa-import.exe') (Join-Path $Out 'bin/64bit/floppa-import.exe') -Force
+}
+EndStep
+
 # Portable: settings stay in this folder (the build already defaults to it; the file makes it obvious).
 Set-Content -Path (Join-Path $Out 'portable_mode.txt') -Value 'Floppa Studio keeps its settings in the config folder next to it.'
 Copy-Item "$Root/LICENSE" (Join-Path $Out 'LICENSE.txt')

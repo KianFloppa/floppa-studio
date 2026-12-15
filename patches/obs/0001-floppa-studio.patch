@@ -1010,7 +1010,7 @@ index 6115c4e..7adc82b 100644
      END
    END
 diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
-index 537bf86..ce7fcfa 100644
+index 537bf86..1d7b184 100644
 --- a/frontend/data/locale/de-DE.ini
 +++ b/frontend/data/locale/de-DE.ini
 @@ -594,7 +594,7 @@ Basic.Main.Connecting="Verbindung wird hergestellt …"
@@ -1031,6 +1031,17 @@ index 537bf86..ce7fcfa 100644
  Basic.Main.StopBroadcast="Übertragung beenden"
  Basic.Main.AutoStopEnabled="(automatisch beenden)"
  Basic.Main.StoppingStreaming="Stream wird beendet …"
+@@ -1358,3 +1358,10 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Veraltete Grafiktreiber"
+ EncoderMissing.NVENC.Reason.NoSupportedDevices="Keine NVIDIA-Geräte mit NVENC-Unterstützung gefunden"
+ EncoderMissing.NVENC.Reason.SessionLimitExceeded="Kodierer-Sitzungslimit überschritten"
+ EncoderMissing.NVENC.Reason.AV1Unsupported="Die AV1-Kodierung wird von keiner installierten NVIDIA-Grafikkarte unterstützt"
++
++# Floppa Studio: Import aus OBS Studio mit Aitum Stream Suite
++Floppa.ImportObs="Aus OBS Studio importieren (mit Aitum Stream Suite)..."
++Floppa.ImportObs.Title="Aus OBS Studio importieren"
++Floppa.ImportObs.Go="Importieren und neu starten"
++Floppa.ImportObs.NoObs="Auf diesem PC wurden keine OBS-Studio-Einstellungen gefunden."
++Floppa.ImportObs.Text="Dieser Import ist nur für alle, die OBS Studio mit dem Plugin Aitum Stream Suite benutzt haben.\n\nEr kopiert deine OBS-Szenensammlungen und Profile in Floppa Studio, auch die Ausgaben von Aitum Stream Suite mit ihren Stream-Schlüsseln. Dein eingebauter OBS-Stream (zum Beispiel Twitch) wird eine Ausgabe daneben. Die Einstellungen von obs-websocket und dem Input Overlay kommen mit.\n\nDeine bisherigen Floppa-Studio-Szenen und Profile werden vorher gesichert, und OBS Studio selbst wird nicht verändert. Quellen von Plugins, die Floppa Studio nicht hat, werden als fehlend angezeigt.\n\nFloppa Studio schließt sich, importiert und öffnet sich wieder."
 diff --git a/frontend/data/locale/en-GB.ini b/frontend/data/locale/en-GB.ini
 index 248fb30..6830f58 100644
 --- a/frontend/data/locale/en-GB.ini
@@ -1070,7 +1081,7 @@ index 248fb30..6830f58 100644
  Basic.Settings.General.WarnBeforeStoppingStream="Show confirmation dialogue when stopping streams"
  Basic.Settings.General.WarnBeforeStoppingRecord="Show confirmation dialogue when stopping recording"
 diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
-index 3046ec3..874455b 100644
+index 3046ec3..886aabc 100644
 --- a/frontend/data/locale/en-US.ini
 +++ b/frontend/data/locale/en-US.ini
 @@ -127,35 +127,27 @@ PluginsFailedToLoad.Title="Plugin Load Error"
@@ -1275,6 +1286,17 @@ index 3046ec3..874455b 100644
  PluginManager.Section.Discover="Browse"
  PluginManager.Section.Manage="Installed"
  PluginManager.Section.Updates="Updates"
+@@ -1727,3 +1704,10 @@ EncoderMissing.NVENC.Reason.DriverOutdated="Outdated driver"
+ EncoderMissing.NVENC.Reason.NoSupportedDevices="No NVIDIA devices with NVENC support found"
+ EncoderMissing.NVENC.Reason.SessionLimitExceeded="Encoder session limit exceeded"
+ EncoderMissing.NVENC.Reason.AV1Unsupported="AV1 encoding is not supported by any of the system's NVIDIA GPUs"
++
++# Floppa Studio: import from OBS Studio with Aitum Stream Suite
++Floppa.ImportObs="Import from OBS Studio (with Aitum Stream Suite)..."
++Floppa.ImportObs.Title="Import from OBS Studio"
++Floppa.ImportObs.Go="Import and restart"
++Floppa.ImportObs.NoObs="No OBS Studio settings were found on this PC."
++Floppa.ImportObs.Text="This import is only for people who used OBS Studio with the Aitum Stream Suite plugin.\n\nIt copies your OBS scene collections and profiles into Floppa Studio, including the outputs of Aitum Stream Suite with their stream keys. Your OBS built-in stream (for example Twitch) becomes an output next to them. The obs-websocket and input overlay settings come along too.\n\nYour current Floppa Studio scenes and profiles are backed up first, and OBS Studio itself is not changed. Sources from plugins Floppa Studio doesn't have will show up as missing.\n\nFloppa Studio closes, imports and opens again."
 diff --git a/frontend/dialogs/LogUploadDialog.cpp b/frontend/dialogs/LogUploadDialog.cpp
 deleted file mode 100644
 index fc21de3..0000000
@@ -9249,7 +9271,7 @@ index f07ee4f..0000000
 -
 -std::string strprintf(const char *format, ...);
 diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
-index 049a8b8..47cedfb 100644
+index 049a8b8..6e77a43 100644
 --- a/frontend/widgets/OBSBasic.cpp
 +++ b/frontend/widgets/OBSBasic.cpp
 @@ -43,7 +43,6 @@
@@ -9260,7 +9282,20 @@ index 049a8b8..47cedfb 100644
  #endif
  #include <widgets/AudioMixer.hpp>
  #include <widgets/OBSProjector.hpp>
-@@ -82,7 +81,6 @@ extern bool opt_minimize_tray;
+@@ -58,6 +57,12 @@
+ #include <qt-wrappers.hpp>
+ 
+ #include <QActionGroup>
++#include <QCoreApplication>
++#include <QDir>
++#include <QFile>
++#include <QMessageBox>
++#include <QProcess>
++#include <QPushButton>
+ #include <QThread>
+ #include <QWidgetAction>
+ 
+@@ -82,7 +87,6 @@ extern bool opt_minimize_tray;
  extern std::string opt_starting_profile;
  extern std::string opt_starting_collection;
  
@@ -9268,7 +9303,49 @@ index 049a8b8..47cedfb 100644
  extern bool opt_start_recording;
  extern bool opt_start_replaybuffer;
  extern bool opt_start_virtualcam;
-@@ -337,7 +335,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
+@@ -139,6 +143,41 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
+ 	ui->setupUi(this);
+ 	ui->previewDisabledWidget->setVisible(false);
+ 
++#ifdef _WIN32
++	/* Floppa Studio: one-time import from OBS Studio with Aitum Stream Suite (bin\64bit\floppa-import.exe, Rust,
++	   import/ in the floppa-studio repo). It runs after Floppa Studio closes and starts it again. */
++	if (QFile::exists(QCoreApplication::applicationDirPath() + QStringLiteral("/floppa-import.exe"))) {
++		QAction *importObs = new QAction(QTStr("Floppa.ImportObs"), this);
++		QAction *first = ui->menuTools->actions().value(0, nullptr);
++		ui->menuTools->insertAction(first, importObs);
++		ui->menuTools->insertSeparator(first);
++		connect(importObs, &QAction::triggered, this, [this]() {
++			QString obsDir = QDir::cleanPath(qEnvironmentVariable("APPDATA") + QStringLiteral("/obs-studio"));
++			if (!QDir(obsDir + QStringLiteral("/basic/profiles")).exists()) {
++				OBSMessageBox::warning(this, QTStr("Floppa.ImportObs.Title"), QTStr("Floppa.ImportObs.NoObs"));
++				return;
++			}
++			QMessageBox box(QMessageBox::Warning, QTStr("Floppa.ImportObs.Title"), QTStr("Floppa.ImportObs.Text"),
++					QMessageBox::NoButton, this);
++			QPushButton *go = box.addButton(QTStr("Floppa.ImportObs.Go"), QMessageBox::AcceptRole);
++			box.addButton(QTStr("Cancel"), QMessageBox::RejectRole);
++			box.exec();
++			if (box.clickedButton() != go)
++				return;
++			QString bin = QCoreApplication::applicationDirPath();
++			QString root = QDir::cleanPath(bin + QStringLiteral("/../.."));
++			QStringList args = {QStringLiteral("--obs"), QDir::toNativeSeparators(obsDir),
++					    QStringLiteral("--floppa"),
++					    QDir::toNativeSeparators(root + QStringLiteral("/config/obs-studio")),
++					    QStringLiteral("--pid"), QString::number(QCoreApplication::applicationPid()),
++					    QStringLiteral("--restart"),
++					    QDir::toNativeSeparators(root + QStringLiteral("/FloppaStudio.exe"))};
++			if (QProcess::startDetached(bin + QStringLiteral("/floppa-import.exe"), args))
++				close();
++		});
++	}
++#endif
++
+ 	/* Set up streaming connections */
+ 	connect(
+ 		this, &OBSBasic::StreamingStarting, this, [this] { this->streamingStarting = true; },
+@@ -337,7 +376,7 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
  	installEventFilter(shortcutFilter);
  
  	stringstream name;
@@ -9277,7 +9354,7 @@ index 049a8b8..47cedfb 100644
  	blog(LOG_INFO, "%s", name.str().c_str());
  	blog(LOG_INFO, "---------------------------------");
  
-@@ -633,7 +631,7 @@ bool OBSBasic::InitBasicConfigDefaults()
+@@ -633,7 +672,7 @@ bool OBSBasic::InitBasicConfigDefaults()
  	config_set_default_string(activeConfiguration, "SimpleOutput", "FilePath", GetDefaultVideoSavePath().c_str());
  	config_set_default_string(activeConfiguration, "SimpleOutput", "RecFormat2", DEFAULT_CONTAINER);
  	config_set_default_uint(activeConfiguration, "SimpleOutput", "VBitrate", 6000);
@@ -9286,7 +9363,7 @@ index 049a8b8..47cedfb 100644
  	config_set_default_bool(activeConfiguration, "SimpleOutput", "UseAdvanced", false);
  	config_set_default_string(activeConfiguration, "SimpleOutput", "Preset", "veryfast");
  	config_set_default_string(activeConfiguration, "SimpleOutput", "NVENCPreset2", "p5");
-@@ -671,12 +669,12 @@ bool OBSBasic::InitBasicConfigDefaults()
+@@ -671,12 +710,12 @@ bool OBSBasic::InitBasicConfigDefaults()
  	config_set_default_uint(activeConfiguration, "AdvOut", "FFABitrate", 160);
  	config_set_default_uint(activeConfiguration, "AdvOut", "FFAudioMixes", 1);
  
@@ -9305,7 +9382,7 @@ index 049a8b8..47cedfb 100644
  
  	config_set_default_uint(activeConfiguration, "AdvOut", "RecSplitFileTime", 15);
  	config_set_default_uint(activeConfiguration, "AdvOut", "RecSplitFileSize", 2048);
-@@ -736,11 +734,11 @@ bool OBSBasic::InitBasicConfigDefaults()
+@@ -736,11 +775,11 @@ bool OBSBasic::InitBasicConfigDefaults()
  	}
  
  	config_set_default_uint(activeConfiguration, "Video", "FPSType", 0);
@@ -9319,7 +9396,7 @@ index 049a8b8..47cedfb 100644
  	config_set_default_string(activeConfiguration, "Video", "ColorFormat", "NV12");
  	config_set_default_string(activeConfiguration, "Video", "ColorSpace", "709");
  	config_set_default_string(activeConfiguration, "Video", "ColorRange", "Partial");
-@@ -1162,18 +1160,9 @@ void OBSBasic::OBSInit()
+@@ -1162,18 +1201,9 @@ void OBSBasic::OBSInit()
  		config_save_safe(App()->GetUserConfig(), "tmp", nullptr);
  	}
  
@@ -9340,7 +9417,7 @@ index 049a8b8..47cedfb 100644
  	TimedCheckForUpdates();
  
  	emit userSettingChanged("BasicWindow", "VerticalVolumeControl");
-@@ -1195,15 +1184,11 @@ void OBSBasic::OBSInit()
+@@ -1195,15 +1225,11 @@ void OBSBasic::OBSInit()
  	ui->sources->UpdateIcons();
  
  #if !defined(_WIN32)
@@ -9356,7 +9433,7 @@ index 049a8b8..47cedfb 100644
  	ui->menuCrashLogs = nullptr;
  	ui->actionCheckForUpdates = nullptr;
  #endif
-@@ -1219,24 +1204,11 @@ void OBSBasic::OBSInit()
+@@ -1219,24 +1245,11 @@ void OBSBasic::OBSInit()
  	ui->actionShowMacPermissions = nullptr;
  #endif
  
@@ -9384,7 +9461,7 @@ index 049a8b8..47cedfb 100644
  	UpdatePreviewProgramIndicators();
  	OnFirstLoad();
  
-@@ -1251,17 +1223,6 @@ void OBSBasic::OnFirstLoad()
+@@ -1251,17 +1264,6 @@ void OBSBasic::OnFirstLoad()
  {
  	OnEvent(OBS_FRONTEND_EVENT_FINISHED_LOADING);
  
@@ -9402,7 +9479,7 @@ index 049a8b8..47cedfb 100644
  	Auth::Load();
  
  	bool showLogViewerOnStartup = config_get_bool(App()->GetUserConfig(), "LogViewer", "ShowLogStartup");
-@@ -1281,14 +1242,6 @@ void OBSBasic::applicationShutdown() noexcept
+@@ -1281,14 +1283,6 @@ void OBSBasic::applicationShutdown() noexcept
  	QApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
  #endif
  
@@ -9417,7 +9494,7 @@ index 049a8b8..47cedfb 100644
  	delete screenshotData;
  	delete previewProjectorSource;
  	delete previewProjectorMain;
-@@ -1299,7 +1252,6 @@ void OBSBasic::applicationShutdown() noexcept
+@@ -1299,7 +1293,6 @@ void OBSBasic::applicationShutdown() noexcept
  	delete colorMenu;
  	delete colorWidgetAction;
  	delete colorSelect;
@@ -9425,7 +9502,7 @@ index 049a8b8..47cedfb 100644
  	delete perSceneTransitionMenu;
  	delete shortcutFilter;
  	delete programOptions;
-@@ -1380,15 +1332,8 @@ static inline enum obs_scale_type GetScaleType(ConfigFile &activeConfiguration)
+@@ -1380,15 +1373,8 @@ static inline enum obs_scale_type GetScaleType(ConfigFile &activeConfiguration)
  {
  	const char *scaleTypeStr = config_get_string(activeConfiguration, "Video", "ScaleType");
  
@@ -9443,7 +9520,7 @@ index 049a8b8..47cedfb 100644
  }
  
  static inline enum video_format GetVideoFormatFromName(const char *name)
-@@ -1528,7 +1473,7 @@ bool OBSBasic::ResetAudio()
+@@ -1528,7 +1514,7 @@ bool OBSBasic::ResetAudio()
  	ProfileScope("OBSBasic::ResetAudio");
  
  	struct obs_audio_info2 ai = {};
@@ -9452,7 +9529,7 @@ index 049a8b8..47cedfb 100644
  
  	const char *channelSetupStr = config_get_string(activeConfiguration, "Audio", "ChannelSetup");
  
-@@ -1660,39 +1605,10 @@ void OBSBasic::changeEvent(QEvent *event)
+@@ -1660,39 +1646,10 @@ void OBSBasic::changeEvent(QEvent *event)
  
  void OBSBasic::GetFPSCommon(uint32_t &num, uint32_t &den) const
  {
@@ -9495,7 +9572,7 @@ index 049a8b8..47cedfb 100644
  }
  
  void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
-@@ -1701,12 +1617,6 @@ void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
+@@ -1701,12 +1658,6 @@ void OBSBasic::GetFPSInteger(uint32_t &num, uint32_t &den) const
  	den = 1;
  }
  
@@ -9508,7 +9585,7 @@ index 049a8b8..47cedfb 100644
  void OBSBasic::GetFPSNanoseconds(uint32_t &num, uint32_t &den) const
  {
  	num = 1000000000;
-@@ -1719,8 +1629,6 @@ void OBSBasic::GetConfigFPS(uint32_t &num, uint32_t &den) const
+@@ -1719,8 +1670,6 @@ void OBSBasic::GetConfigFPS(uint32_t &num, uint32_t &den) const
  
  	if (type == 1) { //"Integer"
  		GetFPSInteger(num, den);
@@ -9517,7 +9594,7 @@ index 049a8b8..47cedfb 100644
  	}
  	/*
  	 * 	else if (false) //"Nanoseconds", currently not implemented
-@@ -1849,18 +1757,6 @@ void OBSBasic::closeWindow()
+@@ -1849,18 +1798,6 @@ void OBSBasic::closeWindow()
  		outputHandler->StopVirtualCam();
  	}
  
@@ -9536,7 +9613,7 @@ index 049a8b8..47cedfb 100644
  	if (devicePropertiesThread && devicePropertiesThread->isRunning()) {
  		devicePropertiesThread->wait();
  		devicePropertiesThread.reset();
-@@ -1982,17 +1878,9 @@ void OBSBasic::UpdateTitleBar()
+@@ -1982,17 +1919,9 @@ void OBSBasic::UpdateTitleBar()
  	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
  	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
  
@@ -9556,7 +9633,7 @@ index 049a8b8..47cedfb 100644
  	}
  
  	name << " - " << Str("TitleBar.Profile") << ": " << profile;
-@@ -2006,15 +1894,6 @@ OBSBasic *OBSBasic::Get()
+@@ -2006,15 +1935,6 @@ OBSBasic *OBSBasic::Get()
  	return reinterpret_cast<OBSBasic *>(App()->GetMainWindow());
  }
  
