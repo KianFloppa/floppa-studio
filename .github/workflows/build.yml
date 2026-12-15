@@ -51,6 +51,7 @@ jobs:
             dist/FloppaStudio-windows-x64.zip
             dist/FloppaStudio-windows-x64.zip.sha256
             dist/FloppaStudio-windows-x64-update.zip
+            dist/FloppaStudio-Setup.exe
             dist/build-info.json
           retention-days: 14
           compression-level: 0

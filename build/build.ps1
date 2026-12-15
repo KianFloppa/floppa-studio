@@ -307,11 +307,25 @@ New-Zip $Out $UpZip 'obs-browser'
 $UpHash = (Get-FileHash $UpZip -Algorithm SHA256).Hash.ToLower()
 $UpSize = [math]::Round((Get-Item $UpZip).Length / 1MB, 1)
 New-Zip $Pdbs (Join-Path $Dist 'FloppaStudio-windows-x64-pdbs.zip')
+# Installer (the main download): Inno Setup, installed with Chocolatey on the runner when missing
+$Iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+if (-not (Test-Path $Iscc) -and (Get-Command choco -ErrorAction SilentlyContinue)) {
+    choco install innosetup -y --no-progress | Out-Null
+}
+if (Test-Path $Iscc) {
+    & $Iscc /Q "/DAppVersion=$Version" "/DSourceDir=$Out" "/DOutDir=$Dist" (Join-Path $Root 'installer/floppastudio.iss')
+    if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+    $SetupExe = Join-Path $Dist 'FloppaStudio-Setup.exe'
+    $SetupHash = (Get-FileHash $SetupExe -Algorithm SHA256).Hash.ToLower()
+    $SetupSize = [math]::Round((Get-Item $SetupExe).Length / 1MB, 1)
+} else {
+    throw 'Inno Setup (ISCC.exe) not found'
+}
 $ZipHash = (Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower()
 $Size = [math]::Round((Get-Item $Zip).Length / 1MB, 1)
 Set-Content -Path (Join-Path $Dist 'FloppaStudio-windows-x64.zip.sha256') -Value "$ZipHash  FloppaStudio-windows-x64.zip"
 Set-Content -Path (Join-Path $Dist 'build-info.json') -Value (@{
-    version = $Version; obs = $ObsTag; aitum = $AitumTag; plugins = @($Spec.plugins | ForEach-Object { "$($_.name) $($_.tag)" }); sha256 = $ZipHash; sizeMB = $Size; base = $Base; updateSha256 = $UpHash; updateSizeMB = $UpSize
+    version = $Version; obs = $ObsTag; aitum = $AitumTag; plugins = @($Spec.plugins | ForEach-Object { "$($_.name) $($_.tag)" }); sha256 = $ZipHash; sizeMB = $Size; base = $Base; updateSha256 = $UpHash; updateSizeMB = $UpSize; setupSha256 = $SetupHash; setupSizeMB = $SetupSize
     modules = @(Get-ChildItem -Path (Join-Path $Out 'core') -Directory | ForEach-Object { $_.Name })
 } | ConvertTo-Json)
 Write-Host "FloppaStudio-windows-x64.zip: $Size MB, SHA-256 $ZipHash; update zip $UpSize MB (base $Base)"

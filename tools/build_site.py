@@ -38,6 +38,8 @@ INDEXNOW_KEY = "93471775a7b577d6d017b1f3f17518d5"
 GOOGLE_FILE = "googlee3e2342532254b80.html"  # same Google Search Console verification file as the other KianFloppa sites
 ZIP = "FloppaStudio-windows-x64.zip"
 ZIP_URL = f"{GITHUB}/releases/latest/download/{ZIP}"
+SETUP = "FloppaStudio-Setup.exe"
+SETUP_URL = f"{GITHUB}/releases/latest/download/{SETUP}"
 TODAY = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Berlin")).date()
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
@@ -60,11 +62,17 @@ if REL:
     VER = REL["version"]
     UPDATED = nice_date(REL["date"])
     SIZE = f"{REL['sizeMB']:.0f} MB"
-    DL_META = f"Version {VER}, updated {UPDATED}. {SIZE} zip for Windows 10 and 11 (64-bit), no installer."
+    HAS_SETUP = bool(REL.get("setupSha256"))
+    if HAS_SETUP:
+        SIZE = f"{REL['setupSizeMB']:.0f} MB"
+        DL_META = f"Version {VER}, updated {UPDATED}. {SIZE} installer for Windows 10 and 11 (64-bit), no admin rights needed."
+    else:
+        DL_META = f"Version {VER}, updated {UPDATED}. {SIZE} zip for Windows 10 and 11 (64-bit), no installer."
 else:
     VER = SPEC["version"]
     UPDATED = ""
     SIZE = ""
+    HAS_SETUP = False
     DL_META = f"Version {VER} is being tested right now. The download button works as soon as it is published."
 
 
@@ -251,8 +259,31 @@ def home():
          extra_head=f'<meta name="msvalidate.01" content="{BING}">\n')
 
 
+def install_steps():
+    if HAS_SETUP:
+        return f"""<h2 class="sub" id="install">Install</h2>
+<ol class="steps">
+<li>Run {SETUP}. It installs Floppa Studio for your Windows user into <code>AppData\\Local\\Programs\\FloppaStudio</code> (no admin prompt) and adds it to the Start menu, and to the desktop if you tick that.</li>
+<li>Done: Floppa Studio starts. After that you can delete {SETUP} from your Downloads. Updates come in the app itself.</li>
+<li>Your normal OBS install stays as it is. Both can be used side by side, just not streaming at the same time. To remove Floppa Studio: Windows Settings, Apps, Installed apps.</li>
+</ol>"""
+    return f"""<h2 class="sub" id="install">Install</h2>
+<ol class="steps">
+<li>Unzip {ZIP} to a folder of your choice, for example <code>Documents\\FloppaStudio</code>. Not into Program Files: Floppa Studio keeps its settings in its own folder.</li>
+<li>Start <code>FloppaStudio.exe</code> in that folder. You can pin it to the taskbar or make a desktop shortcut.</li>
+<li>Your normal OBS install stays as it is. Both can be used side by side, just not streaming at the same time.</li>
+</ol>"""
+
+
 def download():
-    if REL:
+    if REL and HAS_SETUP:
+        card = f"""<a class="btn-dl" href="{SETUP_URL}">Download {SETUP}</a>
+<p class="meta">{e(DL_META)} The file comes from the project's GitHub releases.</p>"""
+        check = f"""<details id="check"><summary>Check that you got the real file</summary>
+<p>Open a command window in your Downloads folder and run <code>certutil -hashfile {SETUP} SHA256</code>. The result must be exactly this (version {VER}):</p>
+<p><code class="hash">{REL["setupSha256"]}</code></p>
+</details>"""
+    elif REL:
         card = f"""<a class="btn-dl" href="{ZIP_URL}">Download {ZIP}</a>
 <p class="meta">{e(DL_META)} The file comes from the project's GitHub releases.</p>
 <h2 class="sub" id="setup">Or let the setup script do it</h2>
@@ -279,12 +310,7 @@ def download():
 <li>Windows says <b>Windows protected your PC</b>: click <b>More info</b>, then <b>Run anyway</b>.</li>
 </ol>
 </div>
-<h2 class="sub" id="install">Install</h2>
-<ol class="steps">
-<li>Unzip {ZIP} to a folder of your choice, for example <code>Documents\\FloppaStudio</code>. Not into Program Files: Floppa Studio keeps its settings in its own folder.</li>
-<li>Start <code>FloppaStudio.exe</code> in that folder. You can pin it to the taskbar or make a desktop shortcut.</li>
-<li>Your normal OBS install stays as it is. Both can be used side by side, just not streaming at the same time.</li>
-</ol>
+{install_steps()}
 <h2 class="sub" id="move">Bring your OBS setup over</h2>
 <ol class="steps">
 <li>In OBS: <b>Profile &gt; Export</b> and <b>Scene Collection &gt; Export</b>, each into a folder of your choice.</li>
@@ -294,7 +320,7 @@ def download():
 <p class="small">An exported profile contains your stream keys. Keep those files private and delete them when you're done.</p>
 <h2 class="sub">Stuck? Pick what you see</h2>
 <details><summary>Your browser blocked the download</summary>
-<p><b>Chrome</b>: press Ctrl+J to open your downloads, open the menu next to {ZIP}, choose <b>Keep</b> and confirm.</p>
+<p><b>Chrome</b>: press Ctrl+J to open your downloads, open the menu next to {SETUP if HAS_SETUP else ZIP}, choose <b>Keep</b> and confirm.</p>
 <p><b>Edge</b>: open the downloads (Ctrl+J), open the menu next to the file, choose <b>Keep</b>, then <b>Show more</b> and <b>Keep anyway</b>.</p>
 <p><b>Firefox</b>: open the downloads list at the top right, right-click the file and choose <b>Allow Download</b>.</p>
 </details>

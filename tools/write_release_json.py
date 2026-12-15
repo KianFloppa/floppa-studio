@@ -14,7 +14,8 @@ assert info["version"] == spec["version"], f"build is {info['version']}, floppa.
 date = sys.argv[2] if len(sys.argv) > 2 else datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Berlin")).date().isoformat()
 rel = {"version": info["version"], "date": date, "sha256": info["sha256"], "sizeMB": info["sizeMB"],
        "obs": info["obs"], "aitum": info["aitum"],
-       **({"base": info["base"], "updateSha256": info["updateSha256"], "updateSizeMB": info["updateSizeMB"]} if info.get("base") else {})}
+       **({"base": info["base"], "updateSha256": info["updateSha256"], "updateSizeMB": info["updateSizeMB"]} if info.get("base") else {}),
+       **({"setupSha256": info["setupSha256"], "setupSizeMB": info["setupSizeMB"]} if info.get("setupSha256") else {})}
 (ROOT / "updates" / "release.json").write_text(json.dumps(rel, indent=1) + "\n", encoding="utf-8")
 log = json.loads((ROOT / "updates" / "changelog.json").read_text(encoding="utf-8"))
 for x in log:

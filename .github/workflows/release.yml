@@ -55,5 +55,5 @@ jobs:
           # The tag goes on this run's commit: GitHub refuses (403) a tag from Actions on an older commit whose
           # workflow files differ from today's. The build's own commit is written in the notes.
           { cat "notes/$VERSION.md"; echo; echo "Built by Build run $RUN_ID from commit $SHA (same patches and build script)."; } > notes.tmp.md
-          gh release create "v$VERSION" dist/FloppaStudio-windows-x64.zip dist/FloppaStudio-windows-x64.zip.sha256 dist/FloppaStudio-windows-x64-update.zip \
+          gh release create "v$VERSION" dist/FloppaStudio-windows-x64.zip dist/FloppaStudio-windows-x64.zip.sha256 dist/FloppaStudio-windows-x64-update.zip dist/FloppaStudio-Setup.exe \
             --target "$GITHUB_SHA" --title "Floppa Studio $VERSION" --notes-file notes.tmp.md --latest
