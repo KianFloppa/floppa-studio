@@ -40,7 +40,10 @@ foreach ($Name in 'mspdbsrv', 'vctip', 'cl', 'link') {
     Get-Process -Name $Name -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Dest, 'OrdinalIgnoreCase') } |
         Stop-Process -Force -ErrorAction SilentlyContinue
 }
-$VcDone = (Test-Path "$Dest\.vc") -or (Test-Path "$Dest\.complete")
+# the marker alone isn't enough: an earlier cleanup that got stopped halfway deleted cl.exe but left the marker
+$VcFiles = (Test-Path "$Dest\VC\Tools\MSVC\*\bin\Hostx64\x64\cl.exe") -and (Test-Path "$Dest\VC\Tools\MSVC\*\bin\Hostx64\x64\link.exe") -and
+    (Test-Path "$Dest\VC\Tools\MSVC\*\atlmfc\include\atlbase.h") -and (Test-Path "$Dest\VC\Tools\MSVC\*\include\vector")
+$VcDone = ((Test-Path "$Dest\.vc") -or (Test-Path "$Dest\.complete")) -and $VcFiles
 $SdkDone = (Test-Path "$Dest\.sdk") -and ((Get-Content "$Dest\.sdk" -Raw) -match 'recipe 2')
 if ($VcDone -and $SdkDone) { return }
 New-Item -ItemType Directory -Path $Dest -Force | Out-Null

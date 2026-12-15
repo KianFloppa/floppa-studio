@@ -31,6 +31,7 @@ if ($Portable) {
     & (Join-Path $PSScriptRoot 'portable_msvc.ps1') -Dest $Portable
     . (Join-Path $PSScriptRoot 'portable_msvc.ps1') -Dest $Portable -EnvOnly
     $PortableSdk = $env:WindowsSDKVersion.TrimEnd('\')
+    if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) { throw "cl.exe not found in $Portable (portable compiler incomplete)" }
 }
 function Step($Text) { Write-Host "::group::$Text"; Write-Host "== $Text" }
 function EndStep { Write-Host '::endgroup::' }
