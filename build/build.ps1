@@ -111,6 +111,10 @@ try {
             '-DCMAKE_C_COMPILER=cl', '-DCMAKE_CXX_COMPILER=cl', '-DCMAKE_VS_PLATFORM_NAME=x64',
             "-DCMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION=$PortableSdk", "-DCMAKE_SYSTEM_VERSION=$PortableSdk",
             '-DVIRTUALCAM_GUID=A3FCE0F5-3493-419F-958A-ABA1250EC20B', '-DENABLE_BROWSER=ON', '-DFLOPPA_NO_X86=ON') +
+            $(if (Get-Command sccache -ErrorAction SilentlyContinue) {
+                # compile cache (cloud): unchanged files come from the cache instead of being compiled again
+                @('-DFLOPPA_EMBEDDED_PDB=ON', '-DCMAKE_C_COMPILER_LAUNCHER=sccache', '-DCMAKE_CXX_COMPILER_LAUNCHER=sccache')
+            } else { @() }) +
             ($CmakeArgs | Where-Object { $_ -ne '--preset' -and $_ -ne 'windows-x64' })
     }
     cmake @CmakeArgs
@@ -118,7 +122,10 @@ try {
     EndStep
 
     Step 'Build'
-    if ($Portable) { cmake --build build_x64 --parallel }
+    if ($Portable) {
+        cmake --build build_x64 --parallel
+        if (Get-Command sccache -ErrorAction SilentlyContinue) { sccache --show-stats }
+    }
     else { cmake --build --preset windows-x64 --config $Config --parallel -- /consoleLoggerParameters:Summary /noLogo }
     if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
     EndStep

@@ -334,6 +334,20 @@ index 1dc2fbd..c163647 100644
      execute_process(
        COMMAND
          "${CMAKE_COMMAND}" -S ${CMAKE_CURRENT_SOURCE_DIR} -B ${CMAKE_SOURCE_DIR}/build_x86 -A
+diff --git a/cmake/windows/compilerconfig.cmake b/cmake/windows/compilerconfig.cmake
+index ea0c6a6..7bf1061 100644
+--- a/cmake/windows/compilerconfig.cmake
++++ b/cmake/windows/compilerconfig.cmake
+@@ -36,7 +36,8 @@ endif()
+ 
+ # CMake 3.25 changed the way symbol generation is handled on Windows
+ if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.25.0)
+-  if(CMAKE_C_COMPILER_ID STREQUAL "MSVC")
++  # Floppa Studio: FLOPPA_EMBEDDED_PDB keeps debug info in the .obj files (/Z7) so the compile cache can store them
++  if(CMAKE_C_COMPILER_ID STREQUAL "MSVC" AND NOT FLOPPA_EMBEDDED_PDB)
+     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT ProgramDatabase)
+   else()
+     set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT Embedded)
 diff --git a/cmake/windows/helpers.cmake b/cmake/windows/helpers.cmake
 index e2fbadf..6bfcdd5 100644
 --- a/cmake/windows/helpers.cmake

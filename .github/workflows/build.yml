@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   windows:
-    runs-on: windows-2025-vs2026
+    runs-on: windows-2025
     timeout-minutes: 180
     defaults:
       run:
@@ -27,20 +27,44 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Same step as OBS's own CI: the runner's VS lacks the ATL headers for the 14.44 toolset OBS builds with.
-      - name: Install MSVC 14.44 ATL
+      # Same toolchain as the local build script (tools/floppa_studio_build.bat): MSVC 14.44, ATL and the Windows SDK
+      # unpacked from Microsoft's servers (build/portable_msvc.ps1), Ninja, and a compile cache. The folders are
+      # kept between builds, so after the first build only changed files are compiled. (Before 0.4.2: the runner's
+      # Visual Studio plus a 4-minute ATL install, MSBuild and a separate 32-bit build.)
+      - name: Restore compiler
+        uses: actions/cache@v4
+        with:
+          path: C:\fs-msvc
+          key: msvc-${{ hashFiles('build/portable_msvc.ps1') }}
+
+      - name: Restore compile cache
+        uses: actions/cache@v4
+        with:
+          path: C:\fs-sccache
+          key: sccache-${{ github.run_id }}
+          restore-keys: sccache-
+
+      - name: Ninja and sccache
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vsPath = & $vswhere -latest -property installationPath
-          $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vs_installer.exe"
-          $argList = "modify --installPath `"$vsPath`" --add Microsoft.VisualStudio.Component.VC.14.44.17.14.ATL --quiet --norestart --nocache"
-          $proc = Start-Process -FilePath $installer -ArgumentList $argList -Wait -PassThru
-          if ($proc.ExitCode -notin 0, 3010) { throw "bad exit code: $($proc.ExitCode)" }
-          if (-not (Test-Path -Path "$vsPath\VC\Tools\MSVC\14.44*\atlmfc\include\atlbase.h")) { throw "ATL header not found" }
+          $t = 'C:\fs-tools'
+          New-Item -ItemType Directory -Path $t -Force | Out-Null
+          gh release download --repo ninja-build/ninja --pattern 'ninja-win.zip' --dir $t --clobber
+          Expand-Archive "$t\ninja-win.zip" $t -Force
+          gh release download --repo mozilla/sccache --pattern 'sccache-v*-x86_64-pc-windows-msvc.zip' --dir $t --clobber
+          $z = Get-ChildItem $t -Filter 'sccache-v*.zip' | Select-Object -First 1
+          Expand-Archive $z.FullName $t -Force
+          $s = Get-ChildItem $t -Recurse -Filter sccache.exe | Select-Object -First 1
+          Copy-Item $s.FullName $t
+          Add-Content $env:GITHUB_PATH $t
 
       - name: Build
         env:
           GH_TOKEN: ${{ github.token }}
+          FLOPPA_PORTABLE_MSVC: C:\fs-msvc
+          SCCACHE_DIR: C:\fs-sccache
+          SCCACHE_CACHE_SIZE: 4G
         run: ./build/build.ps1
 
       - name: Upload build
