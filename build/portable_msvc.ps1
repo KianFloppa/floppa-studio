@@ -115,7 +115,7 @@ foreach ($Pl in $SdkPkg.payloads) {
         if ($Cabs.ContainsKey($M.Value)) { $null = Get-Payload $Cabs[$M.Value] }
     }
 }
-if ($Got.Count -lt 5) { throw "Windows SDK 10.0.$Sdk: only $($Got.Count) of its parts found in Microsoft's package list" }
+if ($Got.Count -lt 5) { throw "Windows SDK 10.0.${Sdk}: only $($Got.Count) of its parts found in Microsoft's package list" }
 $SdkTmp = Join-Path $Dest '_sdk'
 foreach ($File in $Got) {
     $P = Start-Process msiexec.exe -ArgumentList @('/a', "`"$File`"", '/quiet', '/qn', "TARGETDIR=`"$SdkTmp`"") -Wait -PassThru -NoNewWindow
