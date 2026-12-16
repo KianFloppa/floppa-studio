@@ -1,6 +1,6 @@
 {
   "name": "Floppa Studio",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "obs": {
     "tag": "33.0.3",
     "repo": "https://github.com/obsproject/obs-studio",
