@@ -1,3 +1,7 @@
 dist/
 work/
 __pycache__/
+
+# Rust build files of the native module (built on the native branch)
+native/floppa-native/target/
+native/floppa-native/preview.png
