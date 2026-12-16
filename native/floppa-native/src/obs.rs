@@ -11,6 +11,26 @@ pub type obs_data_t = c_void;
 pub type gs_effect_t = c_void;
 pub type gs_eparam_t = c_void;
 pub type gs_texture_t = c_void;
+pub type obs_properties_t = c_void;
+pub type obs_property_t = c_void;
+
+pub const OBS_SOURCE_AUDIO: u32 = 1 << 1;
+pub const OBS_PATH_FILE: c_int = 0;
+pub const OBS_COMBO_TYPE_LIST: c_int = 2;
+pub const OBS_COMBO_FORMAT_INT: c_int = 1;
+pub const SPEAKERS_STEREO: c_int = 2;
+pub const AUDIO_FORMAT_FLOAT: c_int = 4;
+
+/// struct obs_source_audio (obs.h), MAX_AV_PLANES = 8
+#[repr(C)]
+pub struct obs_source_audio {
+    pub data: [*const u8; 8],
+    pub frames: u32,
+    pub speakers: c_int,
+    pub format: c_int,
+    pub samples_per_sec: u32,
+    pub timestamp: u64,
+}
 
 // enum values (graphics.h, obs.h, obs-source.h)
 pub const GS_RGBA: c_int = 3;
@@ -40,9 +60,9 @@ pub struct obs_source_info {
     pub destroy: Option<unsafe extern "C" fn(*mut c_void)>,
     pub get_width: Option<unsafe extern "C" fn(*mut c_void) -> u32>,
     pub get_height: Option<unsafe extern "C" fn(*mut c_void) -> u32>,
-    pub get_defaults: Fp,
-    pub get_properties: Fp,
-    pub update: Fp,
+    pub get_defaults: Option<unsafe extern "C" fn(*mut obs_data_t)>,
+    pub get_properties: Option<unsafe extern "C" fn(*mut c_void) -> *mut obs_properties_t>,
+    pub update: Option<unsafe extern "C" fn(*mut c_void, *mut obs_data_t)>,
     pub activate: Fp,
     pub deactivate: Fp,
     pub show: Fp,
@@ -127,6 +147,16 @@ api! {
     gs_blend_state_pop: fn();
     gs_blend_function: fn(c_int, c_int);
     gs_enable_blending: fn(bool);
+    obs_properties_create: fn() -> *mut obs_properties_t;
+    obs_properties_add_int_slider: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int, c_int, c_int) -> *mut obs_property_t;
+    obs_properties_add_path: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int, *const c_char, *const c_char) -> *mut obs_property_t;
+    obs_properties_add_list: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int, c_int) -> *mut obs_property_t;
+    obs_property_list_add_int: fn(*mut obs_property_t, *const c_char, i64) -> usize;
+    obs_data_get_int: fn(*mut obs_data_t, *const c_char) -> i64;
+    obs_data_get_string: fn(*mut obs_data_t, *const c_char) -> *const c_char;
+    obs_data_set_default_int: fn(*mut obs_data_t, *const c_char, i64);
+    obs_source_output_audio: fn(*mut obs_source_t, *const obs_source_audio);
+    os_gettime_ns: fn() -> u64;
 }
 
 /// blog(level, format, ...) is variadic, so it is looked up on its own

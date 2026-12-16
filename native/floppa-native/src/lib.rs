@@ -8,6 +8,7 @@
 //! Safety rules: every call from OBS is wrapped in catch_unwind (a bug stops this source's drawing, never Floppa
 //! Studio); the source only reads from the app on 127.0.0.1; the old browser source keeps working next to it.
 
+pub mod alerts;
 pub mod draw;
 pub mod events;
 mod obs;
@@ -48,7 +49,7 @@ pub extern "C" fn obs_module_name() -> *const c_char {
 
 #[no_mangle]
 pub extern "C" fn obs_module_description() -> *const c_char {
-    c"Floppa Studio's native sources in Rust (FINALS DATA pop-ups without a browser)".as_ptr()
+    c"Floppa Studio's native sources in Rust (FINALS DATA pop-ups and stream alerts without a browser)".as_ptr()
 }
 
 #[no_mangle]
@@ -99,6 +100,7 @@ pub extern "C" fn obs_module_load() -> bool {
             icon_type: obs::OBS_ICON_TYPE_BROWSER,
         };
         unsafe { (obs::api().obs_register_source_s)(&info, std::mem::size_of::<obs::obs_source_info>()) };
+        alerts::register();
         obs::log(obs::LOG_INFO, &format!("loaded version {}", env!("CARGO_PKG_VERSION")));
         true
     })
@@ -112,7 +114,7 @@ pub extern "C" fn obs_module_unload() {}
 // timing, the same curves as the page's CSS
 
 /// CSS cubic-bezier(x1, y1, x2, y2) at time t (0..1)
-fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
+pub(crate) fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     let c = |a: f32, b: f32, u: f32| 3.0 * a * u * (1.0 - u) * (1.0 - u) + 3.0 * b * u * u * (1.0 - u) + u * u * u;
     // find u with x(u) = t (bisection; plenty for animation)
@@ -124,7 +126,7 @@ fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
     c(y1, y2, (lo + hi) / 2.0)
 }
 
-fn ease_in(t: f32) -> f32 {
+pub(crate) fn ease_in(t: f32) -> f32 {
     bezier(0.42, 0.0, 1.0, 1.0, t)
 }
 fn ease_out(t: f32) -> f32 {
@@ -187,15 +189,15 @@ impl Frame {
 }
 
 /// A picture on the GPU, updated only when its pixels change
-struct Tex {
-    tex: *mut c_void,
-    w: u32,
-    h: u32,
+pub(crate) struct Tex {
+    pub(crate) tex: *mut c_void,
+    pub(crate) w: u32,
+    pub(crate) h: u32,
 }
 
 impl Tex {
     /// call in the graphics context
-    unsafe fn upload(slot: &mut Option<Tex>, pm: &tiny_skia::Pixmap) {
+    pub(crate) unsafe fn upload(slot: &mut Option<Tex>, pm: &tiny_skia::Pixmap) {
         let api = obs::api();
         let (w, h) = (pm.width(), pm.height());
         match slot {

@@ -83,3 +83,15 @@ resolution and bitrate can share one encoder in Aitum's multistream settings.
   the /popups page in Chrome (sizes within 1 to 2 px; the big number uses tabular digits like the page). The Windows
   DLL links and exports the seven module functions (cross-built with zig).
 - Not tested yet inside Floppa Studio. It goes out as a beta first (risky: a new native module).
+
+### Stream alerts (native), 0.7.0-beta.6 (2026-12-16)
+
+Source **"Stream alerts (native)"** (`floppa_stream_alerts`, src/alerts.rs): replaces StreamElements alert browser
+sources. Alerts come from Floppa StreamChat 0.5.18+ (`GET http://127.0.0.1:17565/alerts`, server-sent events, one JSON
+per alert: kind, platform, color, name, title, text; only the streamer's own channels, i.e. named like the Twitch login;
+StreamChat's Settings, OBS overlay has "Send a test alert"). One alert at a time, others wait (up to 50). Card: dark
+rounded box, platform color bar, label (NEW SUB, GIFT, RAID, BITS, NEW FOLLOWER, SUPER CHAT, NEW MEMBER), platform tag,
+name (Barlow Condensed 800), the event line and the message (Inter). Slides in .5 s, stays "Seconds on screen"
+(default 6), leaves .4 s. Properties: seconds, position (top, middle, bottom), sound file (MP3/WAV/OGG/FLAC, decoded
+with symphonia, at most 30 s, played through the source's own audio in 20 ms pieces, so it is in the mixer), volume.
+Preview: `cargo run --example alert_preview -- <dir>`. Kian's StreamElements look can be matched once he sends it.
