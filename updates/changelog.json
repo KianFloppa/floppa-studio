@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.6.7",
+    "notes": "Updates no longer hang on \"Waiting for Floppa Studio to close\": the update window shows what's still running and ends leftovers (like a browser source's helper) after 10 seconds. An open Floppa Studio window is never ended; the update window asks you to close it instead. This works from the next update on."
+  },
+  {
     "version": "0.6.6",
     "notes": "AMD encoder: Keyframe Interval (now always 2 s, as the platforms ask), Preset (always the best one, steps down by itself if the card can't keep up), Profile (H.264 High) and Pre-Analysis (off, it costs game FPS) are set for you and their fields are gone. Settings, Advanced, \"Show expert encoder options\" brings them back.",
     "date": "2026-12-16"

@@ -108,13 +108,33 @@ $Form.Show(); Pump
 $Ok = $false
 try {
     Set-Step 'Waiting for Floppa Studio to close' 1
-    $Deadline = (Get-Date).AddSeconds(60)
-    while ((Get-Date) -lt $Deadline) {
-        # the browser engine's helper processes can outlive the main window for a moment and keep files locked
-        $Running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Root, 'OrdinalIgnoreCase') }
-        if (-not $Running) { break }
+    # Everything running from the install folder has to be gone, or its files stay locked. The browser engine's helper
+    # processes (browser sources, for example a chat overlay page that keeps a live connection) can outlive the main
+    # window. Floppa Studio already saved and asked to close for the update, so after 10 seconds whatever is left of it
+    # is ended. The one exception: a Floppa Studio window that is still open (a question is waiting, for example
+    # "stop the stream?") is never ended, the window asks the user to close it instead.
+    $Folder = $Root.TrimEnd('\') + '\'
+    function Get-Left { @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($Folder, 'OrdinalIgnoreCase') }) }
+    $Started = Get-Date
+    while ($true) {
+        $Left = Get-Left
+        if ($Left.Count -eq 0) { break }
+        $Names = ($Left | ForEach-Object { $_.ProcessName + '.exe' } | Select-Object -Unique) -join ', '
+        $Open = @($Left | Where-Object { $_.MainWindowHandle -ne [IntPtr]::Zero -and $_.ProcessName -eq 'FloppaStudio' })
+        if ($Open.Count -gt 0) {
+            $Status.Text = 'Close Floppa Studio to continue'
+            $Detail.Text = 'Floppa Studio is still open'
+        } elseif (((Get-Date) - $Started).TotalSeconds -ge 10) {
+            $Status.Text = 'Closing what is left of Floppa Studio'
+            $Detail.Text = "Ending: $Names"
+            $Left | Stop-Process -Force -ErrorAction SilentlyContinue
+            Wait-Ms 1000
+        } else {
+            $Detail.Text = "Still running: $Names"
+        }
         Wait-Ms 250
     }
+    $Detail.Text = ''
     Set-Step 'Floppa Studio is closed' 6
 
     $File = 'FloppaStudio-windows-x64.zip'; $WantSha = $Sha.ToLower()
