@@ -89243,18 +89243,20 @@ index 4a1c2d5..84a3277 100644
  
  MODULE_EXPORT const char *obs_module_description(void)
 diff --git a/src/dialogs/config-dialog.cpp b/src/dialogs/config-dialog.cpp
-index ad51efa..338e56a 100644
+index ad51efa..accda9c 100644
 --- a/src/dialogs/config-dialog.cpp
 +++ b/src/dialogs/config-dialog.cpp
-@@ -16,6 +16,7 @@
+@@ -16,6 +16,9 @@
  #include <QHBoxLayout>
  #include <QIcon>
  #include <QLabel>
++#include <cmath>
++#include <QInputDialog>
 +#include <QStandardItemModel>
  #include <QLineEdit>
  #include <QListWidget>
  #include <QMenu>
-@@ -24,6 +25,8 @@
+@@ -24,6 +27,8 @@
  #include <QPushButton>
  #include <QRadioButton>
  #include <QScrollArea>
@@ -89263,7 +89265,7 @@ index ad51efa..338e56a 100644
  #include <QSpinBox>
  #include <QStackedWidget>
  #include <QTabWidget>
-@@ -122,14 +125,11 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+@@ -122,14 +127,11 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
  	listwidgetitem->setIcon(main_window->property("defaultIcon").value<QIcon>());
  	listwidgetitem->setText(QString::fromUtf8(obs_module_text("Help")));
  
@@ -89279,7 +89281,7 @@ index ad51efa..338e56a 100644
  	settingsPages->setContentsMargins(0, 0, 0, 0);
  	settingsPages->setFrameShape(QFrame::NoFrame);
  	settingsPages->setLineWidth(0);
-@@ -167,15 +167,9 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+@@ -167,15 +169,9 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
  	generalHelpButton->setIcon(main_window->property("defaultIcon").value<QIcon>());
  	//generalHelpButton->setIconSize(QSize(100, 100));
  
@@ -89295,7 +89297,7 @@ index ad51efa..338e56a 100644
  
  	buttonGroupBox->setLayout(buttonLayout);
  
-@@ -259,7 +253,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+@@ -259,7 +255,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
  	auto canvas_title = new QLabel(QString::fromUtf8(obs_module_text("Canvas")));
  	canvas_title->setStyleSheet(QString::fromUtf8("font-weight: bold;"));
  	canvas_title_layout->addWidget(canvas_title, 0, Qt::AlignLeft);
@@ -89303,7 +89305,7 @@ index ad51efa..338e56a 100644
  	//guide_link->setOpenExternalLinks(true);
  
  	auto addButton = new QPushButton(QIcon(":/res/images/plus.svg"), QString::fromUtf8(obs_module_text("AddCanvas")));
-@@ -306,7 +299,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+@@ -306,7 +301,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
  	auto output_title = new QLabel(QString::fromUtf8(obs_module_text("Outputs")));
  	output_title->setStyleSheet(QString::fromUtf8("font-weight: bold;"));
  	output_title_layout->addWidget(output_title, 0, Qt::AlignLeft);
@@ -89311,7 +89313,7 @@ index ad51efa..338e56a 100644
  	//guide_link->setOpenExternalLinks(true);
  	//	addButton = new QPushButton(QIcon(":/res/images/plus.svg"), QString::fromUtf8(obs_module_text("AddOutput")));
  	//	addButton->setProperty("themeID", QVariant(QString::fromUtf8("addIconSmall")));
-@@ -410,6 +402,8 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+@@ -410,6 +404,8 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
  	});
  	mainOutputLayout->addWidget(mainVirtualCam);
  	outputLayout->addRow(QString::fromUtf8(obs_module_text("SettingsMainOutputShow")), mainOutputLayout);
@@ -89320,7 +89322,7 @@ index ad51efa..338e56a 100644
  
  	outputGroup->setLayout(outputLayout);
  
-@@ -417,39 +411,14 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+@@ -417,39 +413,14 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
  
  	outputsPage->setLayout(outputsLayout);
  
@@ -89361,7 +89363,7 @@ index ad51efa..338e56a 100644
  
  	auto buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
  
-@@ -458,7 +427,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+@@ -458,7 +429,6 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
  
  	QHBoxLayout *bottomLayout = new QHBoxLayout;
  	bottomLayout->addWidget(version, 1, Qt::AlignLeft);
@@ -89369,24 +89371,24 @@ index ad51efa..338e56a 100644
  	bottomLayout->addWidget(buttonBox, 0, Qt::AlignRight);
  
  	QHBoxLayout *contentLayout = new QHBoxLayout;
-@@ -476,13 +444,11 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
+@@ -476,13 +446,11 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
  	setLayout(vlayout);
  
  	// Button connects for general page, clean this up in the future when we abstract pages
 -	connect(generalCanvasButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(1); });
+-
+-	connect(generalOutputsButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(2); });
 +	connect(generalCanvasButton, &QPushButton::clicked, [this] { GoToRow(1); });
  
--	connect(generalOutputsButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(2); });
+-	connect(generalHelpButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 2); });
 +	connect(generalOutputsButton, &QPushButton::clicked, [this] { GoToRow(2); });
  
--	connect(generalHelpButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 2); });
--
 -	connect(generalSupportAitumButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 1); });
 +	connect(generalHelpButton, &QPushButton::clicked, [this] { GoToRow(listWidget->count() - 1); });
  }
  
  OBSBasicSettings::~OBSBasicSettings()
-@@ -528,6 +494,64 @@ QIcon OBSBasicSettings::GetVideoIcon() const
+@@ -528,6 +496,64 @@ QIcon OBSBasicSettings::GetVideoIcon() const
  	return QIcon();
  }
  
@@ -89451,7 +89453,7 @@ index ad51efa..338e56a 100644
  QIcon OBSBasicSettings::GetHotkeysIcon() const
  {
  	return QIcon();
-@@ -553,11 +577,6 @@ QIcon OBSBasicSettings::GetCanvasIcon() const
+@@ -553,11 +579,6 @@ QIcon OBSBasicSettings::GetCanvasIcon() const
  	return listWidget->item(1)->icon();
  }
  
@@ -89463,7 +89465,7 @@ index ad51efa..338e56a 100644
  void OBSBasicSettings::SetGeneralIcon(const QIcon &icon)
  {
  	listWidget->item(0)->setIcon(icon);
-@@ -619,12 +638,6 @@ void OBSBasicSettings::SetCanvasIcon(const QIcon &icon)
+@@ -619,12 +640,6 @@ void OBSBasicSettings::SetCanvasIcon(const QIcon &icon)
  	generalCanvasButton->setIcon(icon);
  }
  
@@ -89476,7 +89478,7 @@ index ad51efa..338e56a 100644
  void OBSBasicSettings::AddCanvas(QFormLayout *canvasesLayout, obs_data_t *settings, obs_data_array_t *canvas)
  {
  	auto canvasGroup = new QGroupBox;
-@@ -704,24 +717,21 @@ void OBSBasicSettings::AddCanvas(QFormLayout *canvasesLayout, obs_data_t *settin
+@@ -704,24 +719,21 @@ void OBSBasicSettings::AddCanvas(QFormLayout *canvasesLayout, obs_data_t *settin
  		canvas_title->setText(newName);
  	});
  
@@ -89484,7 +89486,8 @@ index ad51efa..338e56a 100644
 +	 * platform expects) and P010 (10-bit, for HEVC and AV1). A canvas already set to another one keeps it in the list. */
  	auto colorFormat = new QComboBox;
  	colorFormat->addItem(QString::fromUtf8(obs_module_text("CanvasColorFormatMain")), "");
- 	colorFormat->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorFormat.NV12")),
+-	colorFormat->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorFormat.NV12")),
++	colorFormat->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorFormat.NV12")) + QStringLiteral(" (recommended)"),
  			     "NV12");
 -	colorFormat->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorFormat.I420")),
 -			     "I420");
@@ -89510,7 +89513,7 @@ index ad51efa..338e56a 100644
  	auto cf = QString::fromUtf8(obs_data_get_string(settings, "color_format"));
  	for (auto i = 0; i < colorFormat->count(); i++) {
  		if (colorFormat->itemData(i).toString() == cf) {
-@@ -1338,15 +1348,6 @@ void OBSBasicSettings::RefreshProperties(obs_properties_t *properties, QFormLayo
+@@ -1338,15 +1350,6 @@ void OBSBasicSettings::RefreshProperties(obs_properties_t *properties, QFormLayo
  	}
  }
  
@@ -89526,7 +89529,7 @@ index ad51efa..338e56a 100644
  void OBSBasicSettings::AddCanvas()
  {
  	QString newName = QString::fromUtf8(obs_module_text("AitumStreamSuiteCanvas"));
-@@ -1380,12 +1381,84 @@ void OBSBasicSettings::AddCanvas()
+@@ -1380,12 +1383,84 @@ void OBSBasicSettings::AddCanvas()
  	obs_data_release(s);
  
  	obs_data_array_release(canvases);
@@ -89613,7 +89616,7 @@ index ad51efa..338e56a 100644
  }
  
  void OBSBasicSettings::SetCreateType(const char *create_type)
-@@ -1438,7 +1511,14 @@ void OBSBasicSettings::AddOutput(QFormLayout *outputsLayout, obs_data_t *setting
+@@ -1438,7 +1513,14 @@ void OBSBasicSettings::AddOutput(QFormLayout *outputsLayout, obs_data_t *setting
  	} else if (strcmp(output_type, "ffmpeg") == 0) {
  		iconLabel->setPixmap(QIcon(":/aitum/media/ffmpeg_off.svg").pixmap(36, 36));
  	} else {
@@ -89629,7 +89632,7 @@ index ad51efa..338e56a 100644
  		iconLabel->setPixmap(platformIcon.pixmap(36, 36));
  	}
  	output_title_layout->addWidget(iconLabel, 0);
-@@ -1742,8 +1822,35 @@ void OBSBasicSettings::LoadOutputLayout(obs_data_t *settings, QFormLayout *outpu
+@@ -1742,8 +1824,35 @@ void OBSBasicSettings::LoadOutputLayout(obs_data_t *settings, QFormLayout *outpu
  	QWidget *hotkeyGroup = nullptr;
  
  	if (!isNew) {
@@ -89666,7 +89669,7 @@ index ad51efa..338e56a 100644
  		auto hotkeyLayout = new QFormLayout;
  		hotkeyLayout->setContentsMargins(0, 0, 0, 0);
  		hotkeyGroup->setLayout(hotkeyLayout);
-@@ -2353,6 +2460,21 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2353,6 +2462,21 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  	auto outputVideoEncoder = new QComboBox;
  	outputVideoEncoder->addItem(QString::fromUtf8(obs_module_text("None")), QVariant(QString::fromUtf8("")));
  	videoPageLayout->addRow(QString::fromUtf8(obs_module_text("OutputVideoEncoder")), outputVideoEncoder);
@@ -89688,7 +89691,7 @@ index ad51efa..338e56a 100644
  
  	// VIDEO ENCODER
  	auto videoEncoder = new QComboBox;
-@@ -2427,24 +2549,29 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2427,24 +2551,29 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  	struct obs_video_info ovi;
  	obs_get_video_info(&ovi);
  
@@ -89697,7 +89700,8 @@ index ad51efa..338e56a 100644
 +	 * set to another format keeps it in the list. */
  	auto colorFormat = new QComboBox;
  	colorFormat->addItem(QString::fromUtf8(obs_module_text("Original")), QVariant(VIDEO_FORMAT_NONE));
- 	colorFormat->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorFormat.NV12")),
+-	colorFormat->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorFormat.NV12")),
++	colorFormat->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorFormat.NV12")) + QStringLiteral(" (recommended)"),
  			     QVariant(VIDEO_FORMAT_NV12));
 -	colorFormat->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorFormat.I420")),
 -			     QVariant(VIDEO_FORMAT_I420));
@@ -89731,7 +89735,128 @@ index ad51efa..338e56a 100644
  	colorFormat->setCurrentIndex(colorFormat->findData(QVariant(obs_data_get_int(settings, "color_format"))));
  	connect(colorFormat, &QComboBox::currentIndexChanged, [colorFormat, settings] {
  		if (colorFormat->currentIndex() >= 0) {
-@@ -2520,38 +2647,9 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2454,18 +2583,24 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+ 	videoEncoderGroupLayout->addRow(
+ 		QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorFormat")), colorFormat);
+ 
++	/* Floppa Studio: Original and Rec. 709, the HD standard the platforms convert to anyway (Kian approved cutting sRGB,
++	 * Rec. 601 and both Rec. 2100 HDR spaces, 2026-12-16). An output already set to one of them keeps it in the list. */
+ 	auto colorSpace = new QComboBox;
+ 	colorSpace->addItem(QString::fromUtf8(obs_module_text("Original")), QVariant(VIDEO_CS_DEFAULT));
+-	colorSpace->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorSpace.sRGB")),
+-			    QVariant(VIDEO_CS_SRGB));
+-	colorSpace->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorSpace.601")),
+-			    QVariant(VIDEO_CS_601));
+-	colorSpace->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorSpace.709")),
++	colorSpace->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorSpace.709")) + QStringLiteral(" (recommended)"),
+ 			    QVariant(VIDEO_CS_709));
+-	colorSpace->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorSpace.2100PQ")),
+-			    QVariant(VIDEO_CS_2100_PQ));
+-	colorSpace->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorSpace.2100HLG")),
+-			    QVariant(VIDEO_CS_2100_HLG));
++	{
++		static const struct {
++			int space;
++			const char *key;
++		} olderSpaces[] = {{VIDEO_CS_SRGB, "sRGB"}, {VIDEO_CS_601, "601"}, {VIDEO_CS_2100_PQ, "2100PQ"}, {VIDEO_CS_2100_HLG, "2100HLG"}};
++		const int kept = (int)obs_data_get_int(settings, "color_space");
++		for (auto &o : olderSpaces)
++			if (o.space == kept)
++				colorSpace->addItem(QString::fromUtf8(obs_frontend_get_locale_string(
++							    (std::string("Basic.Settings.Advanced.Video.ColorSpace.") + o.key).c_str())),
++						    QVariant(o.space));
++	}
+ 	colorSpace->setCurrentIndex(colorSpace->findData(QVariant(obs_data_get_int(settings, "color_space"))));
+ 	connect(colorSpace, &QComboBox::currentIndexChanged, [colorSpace, settings] {
+ 		if (colorSpace->currentIndex() >= 0) {
+@@ -2480,7 +2615,7 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+ 	colorRange->addItem(QString::fromUtf8(obs_module_text("Original")), QVariant(VIDEO_RANGE_DEFAULT));
+ 	colorRange->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorRange.Partial")),
+ 			    QVariant(VIDEO_RANGE_PARTIAL));
+-	colorRange->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorRange.Full")),
++	colorRange->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorRange.Full")) + QStringLiteral(" (recommended)"),
+ 			    QVariant(VIDEO_RANGE_FULL));
+ 	colorRange->setCurrentIndex(colorRange->findData(QVariant(obs_data_get_int(settings, "color_range"))));
+ 	connect(colorRange, &QComboBox::currentIndexChanged, [colorRange, settings] {
+@@ -2492,21 +2627,64 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+ 		QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorRange")), colorRange);
+ 
+ 	double fps = ovi.fps_den > 0 ? (double)ovi.fps_num / (double)ovi.fps_den : 0.0;
++	/* Floppa Studio: the canvas rate, 30 and 60 (where the canvas rate allows them) and Custom, instead of every
++	 * divisor (20, 15, 12, 10, 8.57, ...). An output can only run at the canvas rate divided by a whole number, so
++	 * Custom only takes such values; an output already set to another one keeps it in the list. */
+ 	auto fpsDivisor = new QComboBox;
+-	auto frd = obs_data_get_int(settings, "frame_rate_divisor");
+-	for (int i = 1; i <= 10; i++) {
+-		if (i == 1) {
+-			fpsDivisor->addItem(QString::number(fps, 'g', 3) + " " + QString::fromUtf8(obs_module_text("Original")), i);
+-			fpsDivisor->setCurrentIndex(0);
+-		} else {
+-			fpsDivisor->addItem(QString::number(fps / i, 'g', 3), i);
+-			if (frd == i) {
+-				fpsDivisor->setCurrentIndex(fpsDivisor->count() - 1);
+-			}
+-		}
++	const int frd = (int)obs_data_get_int(settings, "frame_rate_divisor");
++	if (fps <= 0.0)
++		fps = 60.0; /* no video info yet: the list still makes sense */
++	auto fpsText = [fps](int d) { return QString::number(fps / d, 'g', 4); };
++	fpsDivisor->addItem(fpsText(1) + QStringLiteral(" (same as the canvas)"), 1);
++	for (double want : {60.0, 30.0}) {
++		const double d = fps / want;
++		const int di = (int)(d + 0.5);
++		if (di > 1 && std::abs(d - di) < 0.001 && fpsDivisor->findData(di) < 0)
++			fpsDivisor->addItem(fpsText(di), di);
+ 	}
+-	connect(fpsDivisor, &QComboBox::currentIndexChanged,
+-		[fpsDivisor, settings] { obs_data_set_int(settings, "frame_rate_divisor", fpsDivisor->currentData().toInt()); });
++	if (frd > 1 && fpsDivisor->findData(frd) < 0)
++		fpsDivisor->addItem(fpsText(frd), frd);
++	fpsDivisor->addItem(QStringLiteral("Custom..."), 0);
++	{
++		const int cur = fpsDivisor->findData(frd > 1 ? frd : 1);
++		fpsDivisor->setCurrentIndex(cur >= 0 ? cur : 0);
++	}
++	connect(fpsDivisor, &QComboBox::activated, [this, fpsDivisor, settings, fps, fpsText](int index) {
++		if (fpsDivisor->itemData(index).toInt() != 0)
++			return;
++		/* Custom: ask for a frame rate and check that the canvas rate divides into it evenly */
++		const int prev = (int)obs_data_get_int(settings, "frame_rate_divisor");
++		bool ok = false;
++		const int want = QInputDialog::getInt(this, QStringLiteral("Custom FPS"),
++						      QStringLiteral("Frame rate for this output. It must divide the canvas rate (%1) "
++								     "evenly, for example %2 or %3.")
++							      .arg(fpsText(1), fpsText(2), fpsText(4)),
++						      (int)(fps / (prev > 1 ? prev : 1) + 0.5), 1, (int)(fps + 0.5), 1, &ok);
++		int di = 0;
++		if (ok && want > 0) {
++			const double d = fps / want;
++			if (std::abs(d - std::round(d)) < 0.001 && std::round(d) >= 1)
++				di = (int)std::round(d);
++			else
++				QMessageBox::information(this, QStringLiteral("Custom FPS"),
++							 QStringLiteral("%1 FPS is not possible here: an output can only use the canvas "
++									"rate (%2) divided by a whole number, for example %2, %3, %4 or %5.")
++								 .arg(QString::number(want), fpsText(1), fpsText(2), fpsText(3), fpsText(4)));
++		}
++		if (di == 0)
++			di = prev > 1 ? prev : 1;
++		int i = fpsDivisor->findData(di);
++		if (i < 0) {
++			fpsDivisor->insertItem(fpsDivisor->count() - 1, fpsText(di), di);
++			i = fpsDivisor->findData(di);
++		}
++		fpsDivisor->setCurrentIndex(i);
++	});
++	connect(fpsDivisor, &QComboBox::currentIndexChanged, [fpsDivisor, settings] {
++		const int d = fpsDivisor->currentData().toInt();
++		if (d > 0)
++			obs_data_set_int(settings, "frame_rate_divisor", d);
++	});
+ 
+ 	videoEncoderGroupLayout->addRow(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Video.FPS")), fpsDivisor);
+ 	//obs_encoder_get_frame_rate_divisor
+@@ -2520,38 +2698,9 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  	auto scaleLayout = new QFormLayout();
  	scale->setLayout(scaleLayout);
  
@@ -89773,7 +89898,7 @@ index ad51efa..338e56a 100644
  
  	auto resolution = new QComboBox;
  	resolution->setEditable(true);
-@@ -2601,8 +2699,16 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2601,8 +2750,16 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  			if (astrcmpi(codec, "h264") != 0 && astrcmpi(codec, "hevc") != 0 && astrcmpi(codec, "av1") != 0) {
  				continue;
  			}
@@ -89791,7 +89916,7 @@ index ad51efa..338e56a 100644
  		if (strcmp(type, current_type) == 0) {
  			videoEncoder->setCurrentIndex(videoEncoder->count() - 1);
  		}
-@@ -2644,11 +2750,22 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2644,11 +2801,22 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  		}
  	};
  	connect(outputVideoEncoder, &QComboBox::currentTextChanged, ouputVideoEncoderChanged);
@@ -89815,7 +89940,7 @@ index ad51efa..338e56a 100644
  			const bool encoder_changed = strcmp(obs_data_get_string(settings, "video_encoder"), encoder) != 0;
  			if (encoder_changed) {
  				obs_data_set_string(settings, "video_encoder", encoder);
-@@ -2708,6 +2825,16 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2708,6 +2876,16 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  				obs_property_t *property = obs_properties_first(stream_encoder_properties);
  				while (property) {
  					AddProperty(stream_encoder_properties, property, ves, videoEncoderGroupLayout);

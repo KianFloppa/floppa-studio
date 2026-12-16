@@ -1,7 +1,7 @@
 # Floppa Studio status (handoff, 2026-12-16)
 
-Newest release: **0.5.9 Stable** (GitHub release v0.5.9, floppastudio.pages.dev/release.json). Kian uninstalled his
-old OBS on 2026-12-16 and streams with Floppa Studio only; game capture in THE FINALS works.
+Newest release: **0.6.1 Stable** (2026-12-16; 0.6.0 the same morning). Kian uninstalled his old OBS on 2026-12-16
+and streams with Floppa Studio only; game capture in THE FINALS works.
 
 ## How releases work now
 - Stable: every finished, successful cloud build is published right away (Kian, 2026-12-16).
@@ -15,6 +15,15 @@ old OBS on 2026-12-16 and streams with Floppa Studio only; game capture in THE F
   changes and start one build instead of cancelling builds for every new request.
 - Patches: patches/obs/0001-0016, patches/obs-websocket/0001, patches/aitum/0001 (one combined patch, regenerated
   with `git diff --cached --binary` against Aitum 1.2.6).
+
+## Done in 0.6.x
+0.6.0: Color Format lists cut to NV12 + P010 (Kian approved each of I420, I444, I010, P216, P416, BGRA; settings that
+use one keep it), P010 greyed out for H.264 outputs, HQCBR (recommended), platform bitrate note under Bitrate on
+multistream outputs (Twitch 6,000 / Kick 8,000 / YouTube AV1 12,000-24,000 / Instagram 2,250-6,000, checked
+2026-12-16). 0.6.1: tray menu with Check For Updates, no Virtual Camera entry, Replay Buffer entry only while the
+replay buffer is on; faster cloud builds (version define only on 3 files, patches/obs/0019; Rust import tool cached).
+Build time before: about 7.5 min with an unchanged frontend, 10 min when much changed; the first build after 0019
+still recompiles the frontend once.
 
 ## Done in 0.5.x (see notes/ for details)
 Multistream inside Settings, OLED default, never-ending reconnect, 100 GB disk warning, own About/Release notes,

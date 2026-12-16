@@ -1,0 +1,73 @@
+diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
+index a630859..5e0f7c1 100644
+--- a/frontend/settings/OBSBasicSettings.cpp
++++ b/frontend/settings/OBSBasicSettings.cpp
+@@ -1015,10 +1015,11 @@ void OBSBasicSettings::SaveGroupBox(QGroupBox *widget, const char *section, cons
+ #define CS_PARTIAL_STR QTStr("Basic.Settings.Advanced.Video.ColorRange.Partial")
+ #define CS_FULL_STR QTStr("Basic.Settings.Advanced.Video.ColorRange.Full")
+ 
++/* Floppa Studio: Full is marked recommended (Kian, 2026-12-16); both stay */
+ void OBSBasicSettings::LoadColorRanges()
+ {
+ 	ui->colorRange->addItem(CS_PARTIAL_STR, "Partial");
+-	ui->colorRange->addItem(CS_FULL_STR, "Full");
++	ui->colorRange->addItem(CS_FULL_STR + QStringLiteral(" (recommended)"), "Full");
+ }
+ 
+ #define CS_SRGB_STR QTStr("Basic.Settings.Advanced.Video.ColorSpace.sRGB")
+@@ -1027,16 +1028,15 @@ void OBSBasicSettings::LoadColorRanges()
+ #define CS_2100PQ_STR QTStr("Basic.Settings.Advanced.Video.ColorSpace.2100PQ")
+ #define CS_2100HLG_STR QTStr("Basic.Settings.Advanced.Video.ColorSpace.2100HLG")
+ 
++/* Floppa Studio: only Rec. 709, the HD standard the platforms convert to anyway (Kian approved cutting sRGB, Rec. 601
++ * and both Rec. 2100 HDR spaces, 2026-12-16). A profile already set to one of them keeps it in the list
++ * (LoadAdvancedSettings). */
+ void OBSBasicSettings::LoadColorSpaces()
+ {
+-	ui->colorSpace->addItem(CS_SRGB_STR, "sRGB");
+-	ui->colorSpace->addItem(CS_709_STR, "709");
+-	ui->colorSpace->addItem(CS_601_STR, "601");
+-	ui->colorSpace->addItem(CS_2100PQ_STR, "2100PQ");
+-	ui->colorSpace->addItem(CS_2100HLG_STR, "2100HLG");
++	ui->colorSpace->addItem(CS_709_STR + QStringLiteral(" (recommended)"), "709");
+ }
+ 
+-#define CF_NV12_STR QTStr("Basic.Settings.Advanced.Video.ColorFormat.NV12")
++#define CF_NV12_STR (QTStr("Basic.Settings.Advanced.Video.ColorFormat.NV12") + QStringLiteral(" (recommended)"))
+ #define CF_I420_STR QTStr("Basic.Settings.Advanced.Video.ColorFormat.I420")
+ #define CF_I444_STR QTStr("Basic.Settings.Advanced.Video.ColorFormat.I444")
+ #define CF_P010_STR QTStr("Basic.Settings.Advanced.Video.ColorFormat.P010")
+@@ -2458,9 +2458,10 @@ void OBSBasicSettings::LoadAudioSettings()
+ void OBSBasicSettings::UpdateColorFormatSpaceWarning()
+ {
+ 	const QString format = ui->colorFormat->currentData().toString();
+-	switch (ui->colorSpace->currentIndex()) {
+-	case 3: /* Rec.2100 (PQ) */
+-	case 4: /* Rec.2100 (HLG) */
++	/* Floppa Studio: by name, the list no longer has fixed positions */
++	const QString space = ui->colorSpace->currentData().toString();
++	switch ((space == "2100PQ" || space == "2100HLG") ? 3 : 0) {
++	case 3: /* Rec.2100 (PQ or HLG) */
+ 		if ((format == "P010") || (format == "P216") || (format == "P416")) {
+ 			ui->advancedMsg2->clear();
+ 			ui->advancedMsg2->setVisible(false);
+@@ -2562,6 +2563,19 @@ void OBSBasicSettings::LoadAdvancedSettings()
+ 				ui->colorFormat->addItem(o.label(), o.value);
+ 	}
+ 	SetComboByValue(ui->colorFormat, videoColorFormat);
++	/* Floppa Studio: a color space that left the list stays selectable for a profile that uses it */
++	if (videoColorSpace && ui->colorSpace->findData(QString::fromUtf8(videoColorSpace)) < 0) {
++		static const struct {
++			const char *value;
++			QString (*label)();
++		} olderSpaces[] = {{"sRGB", [] { return CS_SRGB_STR; }},
++				   {"601", [] { return CS_601_STR; }},
++				   {"2100PQ", [] { return CS_2100PQ_STR; }},
++				   {"2100HLG", [] { return CS_2100HLG_STR; }}};
++		for (auto &o : olderSpaces)
++			if (strcmp(videoColorSpace, o.value) == 0)
++				ui->colorSpace->addItem(o.label(), o.value);
++	}
+ 	SetComboByValue(ui->colorSpace, videoColorSpace);
+ 	SetComboByValue(ui->colorRange, videoColorRange);
+ 	ui->sdrWhiteLevel->setValue(sdrWhiteLevel);

@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.6.2",
+    "notes": "Multistream outputs list only the canvas FPS, 30 and Custom. Color Space keeps only Rec. 709 (recommended), NV12 and Full are marked recommended, and settings that use a removed choice keep it."
+  },
+  {
     "version": "0.6.1",
     "notes": "Tray menu: Check For Updates added, the always-greyed Start Virtual Camera removed, and Start Replay Buffer only shows while the replay buffer is switched on."
   },
