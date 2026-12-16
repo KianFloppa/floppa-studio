@@ -1,0 +1,227 @@
+diff --git a/frontend/widgets/OBSBasic_SysTray.cpp b/frontend/widgets/OBSBasic_SysTray.cpp
+index dee7b6b..7340dcd 100644
+--- a/frontend/widgets/OBSBasic_SysTray.cpp
++++ b/frontend/widgets/OBSBasic_SysTray.cpp
+@@ -20,6 +20,7 @@
+ #include "OBSBasic.hpp"
+ 
+ extern bool opt_minimize_tray;
++void FloppaTrayCheckForUpdates(QWidget *main); /* Floppa Studio: OBSBasic_Updater.cpp */
+ 
+ void OBSBasic::SystemTrayInit()
+ {
+@@ -59,11 +60,11 @@ void OBSBasic::SystemTrayInit()
+ 	trayMenu->addAction(sysTrayStream);
+ 	trayMenu->addAction(sysTrayRecord);
+ 	trayMenu->addAction(sysTrayReplayBuffer);
+-	/* Floppa Studio: no Virtual Camera entry (the virtual camera isn't part of Floppa Studio); Check For Updates
+-	 * is the same action as in the Help menu */
++	/* Floppa Studio: no Virtual Camera entry (the virtual camera isn't part of Floppa Studio). Check For Updates
++	 * answers with an overlay in the corner (OBSBasic_Updater.cpp) and never brings Floppa Studio to the front. */
+ 	trayMenu->addSeparator();
+-	if (ui->actionCheckForUpdates)
+-		trayMenu->addAction(ui->actionCheckForUpdates);
++	auto trayCheck = trayMenu->addAction(QTStr("Basic.MainMenu.Help.CheckForUpdates"));
++	connect(trayCheck, &QAction::triggered, this, [this] { FloppaTrayCheckForUpdates(this); });
+ 	trayMenu->addAction(exit);
+ 	trayIcon->setContextMenu(trayMenu);
+ 	trayIcon->show();
+diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
+index 528f862..ef72138 100644
+--- a/frontend/widgets/OBSBasic_Updater.cpp
++++ b/frontend/widgets/OBSBasic_Updater.cpp
+@@ -36,8 +36,21 @@
+ #include <QTimer>
+ #include <sstream>
+ #include <vector>
++#include <functional>
++#include <QApplication>
++#include <QCursor>
++#include <QEnterEvent>
++#include <QGuiApplication>
++#include <QHBoxLayout>
++#include <QMouseEvent>
++#include <QPointer>
++#include <QPropertyAnimation>
++#include <QScreen>
++#include <QVBoxLayout>
+ #ifdef _WIN32
+ #include <windows.h>
++#include <mmsystem.h>
++#pragma comment(lib, "winmm.lib")
+ #endif
+ 
+ /* Floppa Studio: OBS's updater, update channels and What's New are removed. Updates come only from
+@@ -223,6 +236,172 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+ 	config_save_safe(App()->GetAppConfig(), "tmp", nullptr);
+ }
+ 
++/* Floppa Studio: Check For Updates from the tray. The answer comes as a small overlay in the corner of the screen,
++ * with a sound, instead of a dialog: it never takes the focus or brings Floppa Studio to the front (you may be in a
++ * game). It fades out by itself; with an update it stays longer and has an Update now button. */
++namespace {
++enum class FloppaToastKind { UpToDate, Update, Failed };
++
++class FloppaToast : public QWidget {
++public:
++	FloppaToast(const QString &title, const QString &text, FloppaToastKind kind, std::function<void()> onUpdate)
++		: QWidget(nullptr, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint |
++					   Qt::WindowDoesNotAcceptFocus | Qt::NoDropShadowWindowHint)
++	{
++		setAttribute(Qt::WA_ShowWithoutActivating);
++		setAttribute(Qt::WA_DeleteOnClose);
++		setObjectName(QStringLiteral("floppaToast"));
++		/* the OLED look of the app: true black, a thin line, the accent on the left */
++		const char *accent = kind == FloppaToastKind::Update ? "#3ddc84" : kind == FloppaToastKind::Failed ? "#f0a020"
++														 : "#5a9bff";
++		setStyleSheet(QStringLiteral("#floppaToast { background: #000; border: 1px solid #2a2a2a; border-left: 4px solid %1; }"
++					     "#floppaToast QLabel { color: #e6e6e6; background: transparent; }"
++					     "#floppaToastTitle { font-weight: bold; font-size: 14px; }"
++					     "#floppaToast QPushButton { padding: 4px 12px; }")
++				      .arg(QString::fromLatin1(accent)));
++		setAttribute(Qt::WA_StyledBackground);
++		auto row = new QHBoxLayout(this);
++		row->setContentsMargins(14, 12, 14, 12);
++		row->setSpacing(12);
++		auto icon = new QLabel;
++		icon->setPixmap(QApplication::windowIcon().pixmap(36, 36));
++		row->addWidget(icon, 0, Qt::AlignTop);
++		auto col = new QVBoxLayout;
++		col->setSpacing(4);
++		auto t = new QLabel(title);
++		t->setObjectName(QStringLiteral("floppaToastTitle"));
++		col->addWidget(t);
++		auto body = new QLabel(text);
++		body->setWordWrap(true);
++		col->addWidget(body);
++		if (onUpdate) {
++			auto buttons = new QHBoxLayout;
++			auto now = new QPushButton(QStringLiteral("Update now"));
++			auto notes = new QPushButton(QStringLiteral("Patch notes"));
++			now->setFocusPolicy(Qt::NoFocus);
++			notes->setFocusPolicy(Qt::NoFocus);
++			connect(now, &QPushButton::clicked, this, [this, onUpdate] {
++				close();
++				onUpdate();
++			});
++			connect(notes, &QPushButton::clicked, this, [] {
++				QDesktopServices::openUrl(QUrl(QStringLiteral("https://floppastudio.pages.dev/patch-notes/")));
++			});
++			buttons->addWidget(now);
++			buttons->addWidget(notes);
++			buttons->addStretch();
++			col->addLayout(buttons);
++		}
++		row->addLayout(col, 1);
++		setFixedWidth(360);
++		adjustSize();
++
++		/* bottom right of the screen the mouse is on, above the taskbar */
++		QScreen *screen = QGuiApplication::screenAt(QCursor::pos());
++		if (!screen)
++			screen = QGuiApplication::primaryScreen();
++		const QRect area = screen ? screen->availableGeometry() : QRect(0, 0, 1280, 720);
++		move(area.right() - width() - 16, area.bottom() - height() - 16);
++
++		/* clicking the overlay (not a button) closes it; hovering keeps it */
++		lifetime = new QTimer(this);
++		lifetime->setSingleShot(true);
++		connect(lifetime, &QTimer::timeout, this, &FloppaToast::fadeOut);
++		lifetime->start(kind == FloppaToastKind::Update ? 15000 : 5000);
++	}
++
++	void popUp()
++	{
++		setWindowOpacity(0.0);
++		show();
++		auto in = new QPropertyAnimation(this, "windowOpacity", this);
++		in->setDuration(180);
++		in->setEndValue(1.0);
++		in->start(QAbstractAnimation::DeleteWhenStopped);
++	}
++
++protected:
++	void mousePressEvent(QMouseEvent *) override { fadeOut(); }
++	void enterEvent(QEnterEvent *) override { lifetime->stop(); }
++	void leaveEvent(QEvent *) override { lifetime->start(4000); }
++
++private:
++	QTimer *lifetime = nullptr;
++	bool fading = false;
++	void fadeOut()
++	{
++		if (fading)
++			return;
++		fading = true;
++		auto out = new QPropertyAnimation(this, "windowOpacity", this);
++		out->setDuration(250);
++		out->setEndValue(0.0);
++		connect(out, &QPropertyAnimation::finished, this, &QWidget::close);
++		out->start(QAbstractAnimation::DeleteWhenStopped);
++	}
++};
++
++QPointer<FloppaToast> floppaToast;
++
++void FloppaToastShow(const QString &title, const QString &text, FloppaToastKind kind, std::function<void()> onUpdate = {})
++{
++	if (floppaToast)
++		floppaToast->close();
++	floppaToast = new FloppaToast(title, text, kind, std::move(onUpdate));
++	floppaToast->popUp();
++#ifdef _WIN32
++	/* Windows' own notification sounds: a different one when there is an update */
++	const wchar_t *sound = kind == FloppaToastKind::Update   ? L"Notification.Reminder"
++			       : kind == FloppaToastKind::Failed ? L"SystemExclamation"
++								 : L"Notification.Default";
++	PlaySoundW(sound, nullptr, SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
++#endif
++}
++} // namespace
++
++void FloppaTrayCheckForUpdates(QWidget *main)
++{
++	const bool betaChannel = config_get_bool(App()->GetAppConfig(), "FloppaStudio", "BetaChannel");
++	std::string latest, sha, base, upSha;
++	if (!FloppaFetchRelease("https://floppastudio.pages.dev/release.json", latest, sha, base, upSha)) {
++		FloppaToastShow(QStringLiteral("Couldn't check for updates"),
++				QStringLiteral("floppastudio.pages.dev didn't answer. Try again later."), FloppaToastKind::Failed);
++		return;
++	}
++	if (betaChannel) {
++		std::string bv, bs, bb, bu;
++		if (FloppaFetchRelease("https://floppastudio.pages.dev/beta.json", bv, bs, bb, bu) &&
++		    FloppaVersionParts(bv) > FloppaVersionParts(latest)) {
++			latest = bv;
++			sha = bs;
++			base = bb;
++			upSha = bu;
++		}
++	}
++	const std::string current = FLOPPA_STUDIO_VERSION;
++	const bool backToStable = !betaChannel && FloppaIsBeta(current) && !FloppaIsBeta(latest) &&
++				  FloppaVersionParts(latest) != FloppaVersionParts(current);
++	if (!backToStable && FloppaVersionParts(latest) <= FloppaVersionParts(current)) {
++		FloppaToastShow(QStringLiteral("Floppa Studio is up to date"),
++				QStringLiteral("You have the newest version (%1).").arg(FloppaVersionLabel(current)),
++				FloppaToastKind::UpToDate);
++		return;
++	}
++	QPointer<QWidget> mainWindow = main;
++	FloppaToastShow(QStringLiteral("Floppa Studio %1 is out").arg(FloppaVersionLabel(latest)),
++			QStringLiteral("You have %1. Update now closes Floppa Studio, updates it and starts it again; your "
++				       "settings, scenes and profiles stay.")
++				.arg(FloppaVersionLabel(current)),
++			FloppaToastKind::Update, [mainWindow, latest, sha, base, upSha] {
++				if (FloppaStartUpdate(latest, sha, base, upSha)) {
++					if (mainWindow)
++						QMetaObject::invokeMethod(mainWindow, "close", Qt::QueuedConnection);
++					return;
++				}
++				QDesktopServices::openUrl(QUrl(QStringLiteral("https://floppastudio.pages.dev/download/")));
++			});
++}
++
+ void OBSBasic::TimedCheckForUpdates()
+ {
+ 	FloppaCheckForUpdate(this, false);
