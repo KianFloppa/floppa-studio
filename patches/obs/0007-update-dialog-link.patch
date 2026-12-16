@@ -1,0 +1,32 @@
+diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
+index b382db8..24e30ca 100644
+--- a/frontend/widgets/OBSBasic_Updater.cpp
++++ b/frontend/widgets/OBSBasic_Updater.cpp
+@@ -25,6 +25,7 @@
+ #include <nlohmann/json.hpp>
+ #include <QDesktopServices>
+ #include <QMessageBox>
++#include <QLabel>
+ #include <QPushButton>
+ #include <QUrl>
+ #include <QCoreApplication>
+@@ -149,9 +150,16 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+ 	box.setWindowTitle(QStringLiteral("Floppa Studio update"));
+ 	box.setText(QStringLiteral("Floppa Studio %1 is out. You have %2.")
+ 			    .arg(QString::fromStdString(latest), QStringLiteral(FLOPPA_STUDIO_VERSION)));
+-	box.setInformativeText(QStringLiteral("Update now closes Floppa Studio, downloads the new version, checks it and "
+-					      "starts it again. Your settings, scenes and profiles stay.\nWhat is new: "
+-					      "floppastudio.pages.dev/patch-notes/"));
++	/* the patch notes link can be clicked (opens in the browser) */
++	box.setInformativeText(QStringLiteral(
++		"Update now closes Floppa Studio, downloads the new version, checks it and starts it again. Your settings, "
++		"scenes and profiles stay.<br><br>What is new: <a href=\"https://floppastudio.pages.dev/patch-notes/\">"
++		"patch notes</a>"));
++	if (auto info = box.findChild<QLabel *>(QStringLiteral("qt_msgbox_informativelabel"))) {
++		info->setTextFormat(Qt::RichText);
++		info->setOpenExternalLinks(true);
++		info->setTextInteractionFlags(Qt::TextBrowserInteraction);
++	}
+ 	QPushButton *now = box.addButton(QStringLiteral("UPDATE NOW"), QMessageBox::AcceptRole);
+ 	QPushButton *skip = box.addButton(QStringLiteral("SKIP VERSION"), QMessageBox::RejectRole);
+ 	box.setDefaultButton(now);
