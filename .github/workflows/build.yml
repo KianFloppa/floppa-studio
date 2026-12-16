@@ -108,5 +108,7 @@ jobs:
           VERSION=$(python3 -c "import json;print(json.load(open('floppa.json'))['version'])")
           NOTES_FILE=notes/$VERSION.md
           [ -f "$NOTES_FILE" ] || { echo "notes/$VERSION.md is missing"; exit 1; }
+          # all four files: the website download is the installer, the in-app update uses the small update zip
           gh release create "v$VERSION" dist/FloppaStudio-windows-x64.zip dist/FloppaStudio-windows-x64.zip.sha256 \
+            dist/FloppaStudio-windows-x64-update.zip dist/FloppaStudio-Setup.exe \
             --title "Floppa Studio $VERSION" --notes-file "$NOTES_FILE" --latest
