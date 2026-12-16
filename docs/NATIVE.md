@@ -22,7 +22,8 @@ aren't built.
 | Native source | Replaces | Data comes from |
 |---|---|---|
 | FINALS DATA popups | `127.0.0.1:47392/popups` browser source | the FINALS DATA app's local event stream (same events, window positions) |
-| Alerts (later) | StreamElements alert overlays | Floppa StreamChat (follows, subs, gifts, raids it already receives) |
+| Alerts (0.7.0) | StreamElements alert overlays | Floppa StreamChat (follows, subs, gifts, raids it already receives) |
+| StreamChat chat (0.7.3) | ChatIS / chat browser sources | Floppa StreamChat's overlay stream (/events) and pictures (/img) |
 
 ## How
 
@@ -116,4 +117,16 @@ page's current values (put back on Cancel), Export/Import write and read "Floppa
 The source keeps size and position, status, Check again and Show a test alert; while its window is open it shows a
 quiet example card so the preview isn't empty. The first source with 0.7.0/0.7.1 settings brings them over once
 (legacy_setup in alerts.rs).
+
+0.7.3: source "StreamChat chat (native)" (`floppa_streamchat_chat`, src/chat.rs), Kian 2026-12-16 ("continue" on the
+plan to replace his ChatIS browser source: chatis.is2511.com/v2/?channel=KianFloppa&fade=30&size=3&font=11&shadow=1,
+800x600). Reads StreamChat's overlay stream (127.0.0.1:17564/events, the own-look messages; "style" events are ignored)
+and gets emotes and badges from StreamChat 0.5.20's /img (only pictures of messages it sent, from its cache, decoded:
+"FRM1", w, h, n, durations, RGBA frames, at most 128 px high and 150 frames), so the module stays offline. Look =
+StreamChat's overlay page own-look numbers (overlay.css .s1-.s3, ChatIS-like): size, font (Inter 800 from rsms/inter
+4.1, Barlow Condensed, Sniglet), shadow (drop-shadow 2px 2px blur, done as a blurred alpha copy on the row's picture),
+outline, fade (0.45 s), tags, badges, hide bots, hide !commands, upper case, most messages, width and height (800x600).
+Each message: one texture for its text, labels and tag (laid out again when the width or look changes or a waited-for
+picture's size arrives); emotes and image badges are shared textures per animation frame drawn on top; a fading
+message is drawn into one picture with its pictures and faded in 16 steps (OBS's default effect can't fade alpha).
 

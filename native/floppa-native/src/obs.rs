@@ -169,6 +169,9 @@ api! {
     obs_data_get_string: fn(*mut obs_data_t, *const c_char) -> *const c_char;
     obs_data_set_default_int: fn(*mut obs_data_t, *const c_char, i64);
     obs_data_get_bool: fn(*mut obs_data_t, *const c_char) -> bool;
+    obs_properties_add_int: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int, c_int, c_int) -> *mut obs_property_t;
+    obs_properties_add_bool: fn(*mut obs_properties_t, *const c_char, *const c_char) -> *mut obs_property_t;
+    obs_data_set_default_bool: fn(*mut obs_data_t, *const c_char, bool);
     obs_properties_add_text: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int) -> *mut obs_property_t;
     obs_source_output_audio: fn(*mut obs_source_t, *const obs_source_audio);
     os_gettime_ns: fn() -> u64;

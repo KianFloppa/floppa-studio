@@ -10,6 +10,7 @@
 
 pub mod alert_setup;
 pub mod alerts;
+pub mod chat;
 pub mod draw;
 pub mod events;
 mod obs;
@@ -107,6 +108,7 @@ pub extern "C" fn obs_module_load() -> bool {
         };
         unsafe { (obs::api().obs_register_source_s)(&info, std::mem::size_of::<obs::obs_source_info>()) };
         alerts::register();
+        chat::register();
         obs::log(obs::LOG_INFO, &format!("loaded version {}", env!("CARGO_PKG_VERSION")));
         true
     })

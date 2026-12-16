@@ -9,3 +9,5 @@ reads TTF.
   `nine.tf`) as the normal digits, for the big rank number (the page uses `font-variant-numeric: tabular-nums`, an
   OpenType feature the Rust text library doesn't apply). Font names get " Tnum" added (OFL: a modified font must not
   use the reserved name alone).
+- `Inter-800.ttf`: Inter 4.1 ExtraBold, `extras/ttf/Inter-ExtraBold.ttf` from the release zip on
+  github.com/rsms/inter (OFL, `OFL-Inter.txt`), for the native chat (ChatIS-like bold text).

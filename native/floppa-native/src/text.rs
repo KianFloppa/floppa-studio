@@ -19,6 +19,8 @@ pub enum Face {
     I4,
     /// Sniglet (the Floppa games; an option for the stream alerts. names)
     S,
+    /// Inter 800 (the native chat: bold like ChatIS)
+    I8,
 }
 
 struct Fonts {
@@ -27,6 +29,7 @@ struct Fonts {
     i6: Font,
     i4: Font,
     s: Font,
+    i8: Font,
     /// system fonts tried in order for characters the page fonts don't have
     fallback: Vec<Font>,
 }
@@ -63,6 +66,8 @@ fn fonts() -> &'static Fonts {
             i4: load(include_bytes!("../fonts/Inter-400.ttf")),
             // from kianfloppa.pages.dev's woff2, made a TTF with fontTools (OFL-Sniglet.txt)
             s: load(include_bytes!("../fonts/Sniglet-Regular.ttf")),
+            // Inter 4.1 ExtraBold from github.com/rsms/inter (OFL-Inter.txt)
+            i8: load(include_bytes!("../fonts/Inter-800.ttf")),
             fallback,
         }
     })
@@ -77,6 +82,7 @@ fn pick(face: Face, c: char) -> (&'static Font, usize) {
         Face::I6 => &f.i6,
         Face::I4 => &f.i4,
         Face::S => &f.s,
+        Face::I8 => &f.i8,
     };
     if c.is_whitespace() || main.lookup_glyph_index(c) != 0 {
         return (main, 0);
@@ -141,6 +147,7 @@ pub fn ascent_descent(face: Face, px: f32) -> (f32, f32) {
         Face::I6 => &f.i6,
         Face::I4 => &f.i4,
         Face::S => &f.s,
+        Face::I8 => &f.i8,
     };
     font.horizontal_line_metrics(px).map(|m| (m.ascent, -m.descent)).unwrap_or((px * 0.8, px * 0.2))
 }
