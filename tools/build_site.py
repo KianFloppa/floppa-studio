@@ -55,6 +55,18 @@ SPEC = json.loads((ROOT / "floppa.json").read_text(encoding="utf-8"))
 LOG = json.loads((OUT / "changelog.json").read_text(encoding="utf-8"))
 REL_PATH = OUT / "release.json"
 REL = json.loads(REL_PATH.read_text(encoding="utf-8")) if REL_PATH.exists() else None
+# Patch notes only for versions that are out (release.json, or beta.json for a beta): notes for the next version can
+# already be in changelog.json while its build is still running.
+def _ver_key(v):
+    main, _, beta = v.partition("-beta.")
+    return tuple(int(x) for x in main.split(".")) + ((0, int(beta)) if beta else (1, 0))
+
+
+_BETA_PATH = OUT / "beta.json"
+_OUT_VERS = [json.loads(p.read_text(encoding="utf-8"))["version"] for p in (REL_PATH, _BETA_PATH) if p.exists()]
+if _OUT_VERS:
+    _newest = max(_OUT_VERS, key=_ver_key)
+    LOG = [x for x in LOG if _ver_key(x["version"]) <= _ver_key(_newest)]
 OBS_VER = SPEC["obs"]["tag"]
 AITUM_VER = SPEC["aitum"]["tag"]
 SPOUT_VER = next((p["tag"] for p in SPEC.get("plugins", []) if p.get("name") == "win-spout"), "")

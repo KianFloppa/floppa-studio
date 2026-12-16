@@ -1,8 +1,7 @@
 [
   {
     "version": "0.6.1",
-    "notes": "Tray menu: Check For Updates added, the always-greyed Start Virtual Camera removed, and Start Replay Buffer only shows while the replay buffer is switched on.",
-    "date": "2026-12-16"
+    "notes": "Tray menu: Check For Updates added, the always-greyed Start Virtual Camera removed, and Start Replay Buffer only shows while the replay buffer is switched on."
   },
   {
     "version": "0.6.0",
