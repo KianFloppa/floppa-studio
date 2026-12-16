@@ -67,3 +67,33 @@ Not planned, with reasons:
 Kian's setup runs 4 encodes at once (Twitch H.264 1440p, YouTube AV1 1440p, TikTok HEVC, Kick H.264 720p,
 docs/PERFORMANCE.md). That is the biggest load in the setup, more than all browser sources. Outputs with the same codec,
 resolution and bitrate can share one encoder in Aitum's multistream settings.
+
+## Status (2026-12-16)
+
+`native/floppa-native` (Rust, built by build/build.ps1 into `obs-plugins/64bit/floppa-native.dll`):
+
+- Source **"FINALS DATA pop-ups (native)"** (`floppa_finals_popups`): listens to the FINALS DATA app's
+  `127.0.0.1:47392/events` like the /popups page, and draws the toasts (up to 3, every corner, slide in and out, shine,
+  icon pop, rank count-up) and the lobby ranks panel (full, compact, minimal; nine positions) with tiny-skia and
+  fontdue, in the page's sizes and fonts (fonts/, OFL). Each pop-up is one small texture, drawn again only while it
+  animates.
+- libobs functions are looked up at load time in obs.dll (src/obs.rs, layouts from OBS 33.0.3's headers), so nothing
+  is linked. Every call from OBS goes through catch_unwind.
+- Checked: `cargo run --release --example preview` draws the demo pop-ups and panels into preview.png; compared with
+  the /popups page in Chrome (sizes within 1 to 2 px; the big number uses tabular digits like the page). The Windows
+  DLL links and exports the seven module functions (cross-built with zig).
+- Not tested yet inside Floppa Studio. It goes out as a beta first (risky: a new native module).
+
+### Stream alerts (native), 0.7.0-beta.6 (2026-12-16)
+
+Source **"Stream alerts (native)"** (`floppa_stream_alerts`, src/alerts.rs): replaces StreamElements alert browser
+sources. Alerts come from Floppa StreamChat 0.5.18+ (`GET http://127.0.0.1:17565/alerts`, server-sent events, one JSON
+per alert: kind, platform, color, name, title, text; only the streamer's own channels, i.e. named like the Twitch login;
+StreamChat's Settings, OBS overlay has "Send a test alert"). One alert at a time, others wait (up to 50). Card in kianfloppa.pages.dev's style (Kian chose it 2026-12-16): its colors (card #17171b, text #f4f4f6, muted #a6a6b0,
+gold #ffcf3f to orange #ff8a3d), dark gradient card with golden border and glow like the site's Patreon card, gold pill label
+(NEW SUB, GIFT, RAID, BITS, NEW FOLLOWER, SUPER CHAT, NEW MEMBER), platform tag, name in Sniglet (fonts/, OFL, from the site's
+woff2), message in a card2 box with an orange bar, and the site's light sweep once after it appears. Slides in .5 s, stays "Seconds on screen"
+(default 6), leaves .4 s. Properties: seconds, size %, position (top, middle, bottom), on/off and an own sound per type (follows, subs,
+gifts, raids, bits, Super Chats/members), one sound for all (MP3/WAV/OGG/FLAC, decoded
+with symphonia, at most 30 s, played through the source's own audio in 20 ms pieces, so it is in the mixer), volume.
+Preview: `cargo run --example alert_preview -- <dir>`. Kian's StreamElements look can be matched once he sends it.
