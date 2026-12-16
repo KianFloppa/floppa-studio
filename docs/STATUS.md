@@ -1,6 +1,6 @@
 # Floppa Studio status (handoff, 2026-12-16)
 
-Newest release: **0.6.4 Stable** (2026-12-16; 0.6.0 to 0.6.3 the same morning). 0.6.4: "up to date" and "couldn't check" as the corner overlay everywhere, the update window keeps (patches/obs/0022). 0.6.3: tray Check For Updates answers with a corner overlay and sound, no focus (patches/obs/0021). Kian uninstalled his old OBS on 2026-12-16
+Newest release: **0.6.5 Stable** (2026-12-16; 0.6.0 to 0.6.4 the same morning). 0.6.5: Max B-frames field gone (2 up to 1080p60, 0 above or with 10-bit, OBS's own rule), AMF/FFmpeg Options hidden unless Settings > Advanced "Show expert encoder options" is on (patches/obs/0023), bold tray and projector menus (0024). 0.6.4: "up to date" and "couldn't check" as the corner overlay everywhere, the update window keeps (patches/obs/0022). 0.6.3: tray Check For Updates answers with a corner overlay and sound, no focus (patches/obs/0021). Kian uninstalled his old OBS on 2026-12-16
 and streams with Floppa Studio only; game capture in THE FINALS works.
 
 ## How releases work now
