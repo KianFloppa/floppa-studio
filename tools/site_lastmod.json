@@ -1,7 +1,7 @@
 {
  "/": {
   "date": "2026-12-16",
-  "hash": "32808edfbc6eaf1bea99ccaf1ab04d9a0b933ce45140341535709e86b0fdb7ec"
+  "hash": "1632009d66adf4bd1ecec0515adfa16ad581c0e7a98ff4724cc0b6210c9c444e"
  },
  "/anti-cheat/": {
   "date": "2026-12-16",
@@ -13,7 +13,7 @@
  },
  "/download/": {
   "date": "2026-12-16",
-  "hash": "9af5f757e3b32d24aa6952a3ef56bbf39d136d7e3aeab717c14ea234a6f94cc5"
+  "hash": "9595eee1896bbfa991b668489354e1acc797e8fb22fcdfa3c40d53537cea8908"
  },
  "/features/": {
   "date": "2026-12-16",
@@ -25,7 +25,7 @@
  },
  "/patch-notes/": {
   "date": "2026-12-16",
-  "hash": "e850480c1fc5bc83590bea05a8a8b5eb2ac2ab2b7df0c667fe5aa219031ab13c"
+  "hash": "0f5e80a5290ee7f04d68a1132cd79daa873686151184abe20eeea1fb56652f8b"
  },
  "/privacy/": {
   "date": "2026-12-16",
@@ -37,6 +37,6 @@
  },
  "/vs-obs/": {
   "date": "2026-12-16",
-  "hash": "32c16021004f25363dd6f5671820716aeda54952a656474970532acb6012add9"
+  "hash": "2bcdd1839366fce66f7fa914899fc2848fc444a8614ff9f61e4a2ffd2047f7cc"
  }
 }
