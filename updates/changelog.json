@@ -4,6 +4,11 @@
     "notes": "Instagram output: the rate control list only offers CBR (other modes made Instagram show a gray or frozen picture), with a tooltip saying why."
   },
   {
+    "version": "0.7.0-beta.2",
+    "notes": "Beta: everything in 0.6.13 (Instagram uses CBR) plus the Rust source \"FINALS DATA pop-ups (native)\".",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.6.13",
     "notes": "Instagram output always uses plain CBR: with HQCBR the bitrate fell to a few hundred kbps on calm pictures, and Instagram showed gray or frozen video and dropped the connection. Other outputs keep HQCBR.",
     "date": "2026-12-16"
