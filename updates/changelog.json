@@ -1,7 +1,8 @@
 [
   {
     "version": "0.6.8",
-    "notes": "Fixed: an Instagram output set up on the main canvas streamed the 16:9 picture (Instagram showed only its middle, and the View button did nothing). It now really switches to the 9:16 Instagram canvas when it starts."
+    "notes": "Fixed: an Instagram output set up on the main canvas streamed the 16:9 picture (Instagram showed only its middle, and the View button did nothing). It now really switches to the 9:16 Instagram canvas when it starts.",
+    "date": "2026-12-16"
   },
   {
     "version": "0.6.7",
