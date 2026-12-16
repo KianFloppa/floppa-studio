@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.6.4",
+    "notes": "Check For Updates: \"newest version\" and \"couldn't check\" come as the corner overlay with a sound instead of a window, in the Help menu and the tray. An update still opens the update window (UPDATE NOW / SKIP VERSION), now with a sound."
+  },
+  {
     "version": "0.6.3",
     "notes": "Check For Updates in the tray answers with a small overlay in the corner and a sound (a different one when there is an update), without bringing Floppa Studio to the front. With an update it has Update now and Patch notes buttons.",
     "date": "2026-12-16"

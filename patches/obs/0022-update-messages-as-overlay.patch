@@ -1,0 +1,157 @@
+diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
+index ef72138..0d395cc 100644
+--- a/frontend/widgets/OBSBasic_Updater.cpp
++++ b/frontend/widgets/OBSBasic_Updater.cpp
+@@ -162,6 +162,15 @@ static bool FloppaFetchRelease(const char *url, std::string &version, std::strin
+ 	return !version.empty();
+ }
+ 
++/* Floppa Studio: the corner overlay (defined further down) */
++namespace {
++enum class FloppaToastKind;
++void FloppaToastShow(const QString &title, const QString &text, FloppaToastKind kind, std::function<void()> onUpdate);
++void FloppaToastUpToDate(const QString &version);
++void FloppaToastFailed();
++void FloppaUpdateSound();
++} // namespace
++
+ /* Asks floppastudio.pages.dev/release.json once per start (nothing is sent) and waits up to 4 seconds for the
+  * answer, so a new version is offered before Floppa Studio is used. "Check for updates on startup" in Settings,
+  * General switches it off; "Skip version" stops asking for that version. */
+@@ -173,9 +182,9 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+ 	const bool betaChannel = config_get_bool(App()->GetAppConfig(), "FloppaStudio", "BetaChannel");
+ 	std::string latest, sha, base, upSha;
+ 	if (!FloppaFetchRelease("https://floppastudio.pages.dev/release.json", latest, sha, base, upSha)) {
++		/* Floppa Studio: a corner overlay instead of a window that has to be clicked away */
+ 		if (manual)
+-			QMessageBox::warning(parent, QStringLiteral("Floppa Studio update"),
+-					     QStringLiteral("Could not reach floppastudio.pages.dev. Try again later."));
++			FloppaToastFailed();
+ 		return;
+ 	}
+ 	if (betaChannel) {
+@@ -194,15 +203,15 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+ 				  FloppaVersionParts(latest) != FloppaVersionParts(current);
+ 	if (!backToStable && FloppaVersionParts(latest) <= FloppaVersionParts(current)) {
+ 		if (manual)
+-			QMessageBox::information(parent, QStringLiteral("Floppa Studio update"),
+-						 QStringLiteral("You have the newest version (%1).")
+-							 .arg(FloppaVersionLabel(current)));
++			FloppaToastUpToDate(FloppaVersionLabel(current));
+ 		return;
+ 	}
+ 	const char *skipped = config_get_string(App()->GetAppConfig(), "FloppaStudio", "SkipVersion");
+ 	if (!manual && skipped && latest == skipped)
+ 		return;
+ 
++	/* an update keeps the window with UPDATE NOW / SKIP VERSION, with the update sound */
++	FloppaUpdateSound();
+ 	QMessageBox box(parent);
+ 	box.setWindowTitle(QStringLiteral("Floppa Studio update"));
+ 	box.setText(backToStable ? QStringLiteral("Back to stable: Floppa Studio %1. You have %2.")
+@@ -242,6 +251,19 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+ namespace {
+ enum class FloppaToastKind { UpToDate, Update, Failed };
+ 
++void FloppaPlaySound(FloppaToastKind kind)
++{
++#ifdef _WIN32
++	/* Windows' own notification sounds: a different one when there is an update */
++	const wchar_t *sound = kind == FloppaToastKind::Update   ? L"Notification.Reminder"
++			       : kind == FloppaToastKind::Failed ? L"SystemExclamation"
++								 : L"Notification.Default";
++	PlaySoundW(sound, nullptr, SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
++#else
++	UNUSED_PARAMETER(kind);
++#endif
++}
++
+ class FloppaToast : public QWidget {
+ public:
+ 	FloppaToast(const QString &title, const QString &text, FloppaToastKind kind, std::function<void()> onUpdate)
+@@ -343,63 +365,38 @@ private:
+ 
+ QPointer<FloppaToast> floppaToast;
+ 
+-void FloppaToastShow(const QString &title, const QString &text, FloppaToastKind kind, std::function<void()> onUpdate = {})
++void FloppaToastShow(const QString &title, const QString &text, FloppaToastKind kind, std::function<void()> onUpdate)
+ {
+ 	if (floppaToast)
+ 		floppaToast->close();
+ 	floppaToast = new FloppaToast(title, text, kind, std::move(onUpdate));
+ 	floppaToast->popUp();
+-#ifdef _WIN32
+-	/* Windows' own notification sounds: a different one when there is an update */
+-	const wchar_t *sound = kind == FloppaToastKind::Update   ? L"Notification.Reminder"
+-			       : kind == FloppaToastKind::Failed ? L"SystemExclamation"
+-								 : L"Notification.Default";
+-	PlaySoundW(sound, nullptr, SND_ALIAS | SND_ASYNC | SND_NODEFAULT);
+-#endif
++	FloppaPlaySound(kind);
++}
++
++void FloppaToastUpToDate(const QString &version)
++{
++	FloppaToastShow(QStringLiteral("Floppa Studio is up to date"),
++			QStringLiteral("You have the newest version (%1).").arg(version), FloppaToastKind::UpToDate, {});
++}
++
++void FloppaToastFailed()
++{
++	FloppaToastShow(QStringLiteral("Couldn't check for updates"),
++			QStringLiteral("floppastudio.pages.dev didn't answer. Try again later."), FloppaToastKind::Failed, {});
++}
++
++void FloppaUpdateSound()
++{
++	FloppaPlaySound(FloppaToastKind::Update);
+ }
+ } // namespace
+ 
++/* Tray, Check For Updates: the same check as Help, Check For Updates. Up to date or not reachable comes as the
++ * corner overlay (no focus, nothing to click away); an update opens the update window, as at start. */
+ void FloppaTrayCheckForUpdates(QWidget *main)
+ {
+-	const bool betaChannel = config_get_bool(App()->GetAppConfig(), "FloppaStudio", "BetaChannel");
+-	std::string latest, sha, base, upSha;
+-	if (!FloppaFetchRelease("https://floppastudio.pages.dev/release.json", latest, sha, base, upSha)) {
+-		FloppaToastShow(QStringLiteral("Couldn't check for updates"),
+-				QStringLiteral("floppastudio.pages.dev didn't answer. Try again later."), FloppaToastKind::Failed);
+-		return;
+-	}
+-	if (betaChannel) {
+-		std::string bv, bs, bb, bu;
+-		if (FloppaFetchRelease("https://floppastudio.pages.dev/beta.json", bv, bs, bb, bu) &&
+-		    FloppaVersionParts(bv) > FloppaVersionParts(latest)) {
+-			latest = bv;
+-			sha = bs;
+-			base = bb;
+-			upSha = bu;
+-		}
+-	}
+-	const std::string current = FLOPPA_STUDIO_VERSION;
+-	const bool backToStable = !betaChannel && FloppaIsBeta(current) && !FloppaIsBeta(latest) &&
+-				  FloppaVersionParts(latest) != FloppaVersionParts(current);
+-	if (!backToStable && FloppaVersionParts(latest) <= FloppaVersionParts(current)) {
+-		FloppaToastShow(QStringLiteral("Floppa Studio is up to date"),
+-				QStringLiteral("You have the newest version (%1).").arg(FloppaVersionLabel(current)),
+-				FloppaToastKind::UpToDate);
+-		return;
+-	}
+-	QPointer<QWidget> mainWindow = main;
+-	FloppaToastShow(QStringLiteral("Floppa Studio %1 is out").arg(FloppaVersionLabel(latest)),
+-			QStringLiteral("You have %1. Update now closes Floppa Studio, updates it and starts it again; your "
+-				       "settings, scenes and profiles stay.")
+-				.arg(FloppaVersionLabel(current)),
+-			FloppaToastKind::Update, [mainWindow, latest, sha, base, upSha] {
+-				if (FloppaStartUpdate(latest, sha, base, upSha)) {
+-					if (mainWindow)
+-						QMetaObject::invokeMethod(mainWindow, "close", Qt::QueuedConnection);
+-					return;
+-				}
+-				QDesktopServices::openUrl(QUrl(QStringLiteral("https://floppastudio.pages.dev/download/")));
+-			});
++	FloppaCheckForUpdate(main, true);
+ }
+ 
+ void OBSBasic::TimedCheckForUpdates()
