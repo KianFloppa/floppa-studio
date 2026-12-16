@@ -87736,7 +87736,7 @@ index fd2107b..ba9358e 100644
      <file>media/twitter.png</file>
      <file>media/unknown.png</file>
 diff --git a/src/aitum-stream-suite.cpp b/src/aitum-stream-suite.cpp
-index 4a1c2d5..ae57cf7 100644
+index 4a1c2d5..56283b5 100644
 --- a/src/aitum-stream-suite.cpp
 +++ b/src/aitum-stream-suite.cpp
 @@ -1,7 +1,11 @@
@@ -88540,7 +88540,7 @@ index 4a1c2d5..ae57cf7 100644
  	} else if (event == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED) {
  		if (studioModeAction && !studioModeAction->isChecked()) {
  			studioModeAction->setChecked(true);
-@@ -1965,114 +1676,261 @@ bool obs_data_array_equal(obs_data_array_t *a, obs_data_array_t *b)
+@@ -1965,114 +1676,275 @@ bool obs_data_array_equal(obs_data_array_t *a, obs_data_array_t *b)
  	return true;
  }
  
@@ -88756,7 +88756,7 @@ index 4a1c2d5..ae57cf7 100644
 -	} else {
 -		obs_data_release(settings);
 +		return QObject::eventFilter(obj, event);
- 	}
++	}
 +};
 +
 +static void install_settings_window_watcher()
@@ -88765,23 +88765,21 @@ index 4a1c2d5..ae57cf7 100644
 +	if (!watcher) {
 +		watcher = new SettingsWindowWatcher(qApp);
 +		qApp->installEventFilter(watcher);
-+	}
-+}
+ 	}
+ }
 +
 +/* Floppa Studio: Tools, "Set up Instagram gaming stream". Makes a 9:16 canvas "Instagram" whose scene shows the main
 + * picture turned 90 degrees (source floppa_rotated_main_view), so the game fills the whole phone screen when viewers
 + * turn their phone sideways. Nothing else has to be set up; running it again only repairs what is missing. */
 +void open_config_dialog(int tab, const char *create_type);
-+static void floppa_setup_instagram()
++/* Floppa Studio: makes the 1080x1920 "Instagram" canvas with the turned main view, if it is not there yet.
++ * Returns false when it could not be made. */
++bool floppa_ensure_instagram_canvas()
 +{
-+	const auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
 +	const char *canvasName = "Instagram";
 +	const char *sceneName = "Instagram (turned)";
-+	if (!current_profile_config) {
-+		QMessageBox::warning(main_window, QStringLiteral("Instagram"),
-+				     QStringLiteral("Open Settings, Multistream once first, then try again."));
-+		return;
-+	}
++	if (!current_profile_config)
++		return false;
 +	auto canvases = obs_data_get_array(current_profile_config, "canvas");
 +	if (!canvases) {
 +		canvases = obs_data_array_create();
@@ -88805,15 +88803,14 @@ index 4a1c2d5..ae57cf7 100644
 +		obs_data_release(c);
 +	}
 +	obs_data_array_release(canvases);
-+	save_current_profile_config(true);
-+	load_canvas(false);
++	if (!found) {
++		save_current_profile_config(true);
++		load_canvas(false);
++	}
 +
 +	obs_canvas_t *canvas = obs_get_canvas_by_name(canvasName);
-+	if (!canvas) {
-+		QMessageBox::warning(main_window, QStringLiteral("Instagram"),
-+				     QStringLiteral("The Instagram canvas could not be made. Please try again."));
-+		return;
-+	}
++	if (!canvas)
++		return false;
 +	obs_source_t *sceneSource = obs_canvas_get_source_by_name(canvas, sceneName);
 +	if (!sceneSource) {
 +		obs_scene_t *scene = obs_canvas_scene_create(canvas, sceneName);
@@ -88840,11 +88837,28 @@ index 4a1c2d5..ae57cf7 100644
 +		obs_source_release(sceneSource);
 +	}
 +	obs_canvas_release(canvas);
++	return true;
++}
++
++static void floppa_setup_instagram()
++{
++	const auto main_window = static_cast<QMainWindow *>(obs_frontend_get_main_window());
++	if (!current_profile_config) {
++		QMessageBox::warning(main_window, QStringLiteral("Instagram"),
++				     QStringLiteral("Open Settings, Multistream once first, then try again."));
++		return;
++	}
++	if (!floppa_ensure_instagram_canvas()) {
++		QMessageBox::warning(main_window, QStringLiteral("Instagram"),
++				     QStringLiteral("The Instagram canvas could not be made. Please try again."));
++		return;
++	}
 +
 +	QMessageBox::information(
 +		main_window, QStringLiteral("Instagram gaming stream"),
 +		QStringLiteral("Done: the \"Instagram\" canvas shows your stream turned for phones (9:16). Viewers turn their "
-+			       "phone sideways to see the whole game full size.\n\n"
++			       "phone sideways to see the whole game full size. While live you can switch to the middle of "
++			       "the game, upright, with the View button on the Instagram output.\n\n"
 +			       "Next, add an output for it: in the window that opens now, add a stream output, pick the canvas "
 +			       "\"Instagram\" and paste the server and stream key from Instagram Live Producer "
 +			       "(instagram.com, Create, Live video). Instagram gives a new key for every live, so paste the new "
@@ -88861,7 +88875,7 @@ index 4a1c2d5..ae57cf7 100644
 +	pending_create_type = create_type ? create_type : "";
 +	QMetaObject::invokeMethod((QObject *)obs_frontend_get_main_window(), "on_action_Settings_triggered",
 +				  Qt::QueuedConnection);
- }
++}
  extern "C" const struct obs_source_info component_info;
 +extern "C" const struct obs_source_info floppa_rotated_view_info;
  
@@ -88883,7 +88897,7 @@ index 4a1c2d5..ae57cf7 100644
  	obs_frontend_add_tools_menu_item(
  		obs_module_text("SceneCollectionWizard"),
  		[](void *) {
-@@ -2112,7 +1970,9 @@ bool obs_module_load(void)
+@@ -2112,7 +1984,9 @@ bool obs_module_load(void)
  
  	toolbar = new TabToolBar(modesTabBar);
  	toolbar->setObjectName(QStringLiteral("AitumToolbar"));
@@ -88894,7 +88908,7 @@ index 4a1c2d5..ae57cf7 100644
  	toolbar->setFloatable(false);
  	//tb->setMovable(false);
  	//tb->setAllowedAreas(Qt::ToolBarArea::TopToolBarArea);
-@@ -2120,7 +1980,7 @@ bool obs_module_load(void)
+@@ -2120,7 +1994,7 @@ bool obs_module_load(void)
  	for (auto it : fixed_tabs) {
  		auto index = modesTabBar->addTab(QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
  		modesTabBar->setTabData(index, QString::fromUtf8(std::get<0>(it).c_str()));
@@ -88903,7 +88917,7 @@ index 4a1c2d5..ae57cf7 100644
  		modesTabBar->setTabVisible(index, !std::get<3>(it) || QString::fromUtf8("Overlays") == modesTabBar->tabData(index));
  		modesTabBar->setTabToolTip(index, QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
  	}
-@@ -2200,7 +2060,9 @@ bool obs_module_load(void)
+@@ -2200,7 +2074,9 @@ bool obs_module_load(void)
  		if (tab >= 0) {
  			auto d = modesTabBar->tabData(tab);
  			if (!d.isNull() && d.isValid() && !d.toString().isEmpty()) {
@@ -88914,7 +88928,7 @@ index 4a1c2d5..ae57cf7 100644
  				auto a = sm->addAction(QString::fromUtf8(obs_module_text("IconOnly")), [tab, d] {
  					for (auto it : fixed_tabs) {
  						if (std::get<0>(it) == d.toString().toUtf8().constData()) {
-@@ -2331,7 +2193,7 @@ bool obs_module_load(void)
+@@ -2331,7 +2207,7 @@ bool obs_module_load(void)
  			if (NameDialog::AskForName(main_window, QString::fromUtf8(obs_module_text("EmptyDockName")), name)) {
  				//break;
  				auto empty_dock = new QFrame;
@@ -88923,7 +88937,7 @@ index 4a1c2d5..ae57cf7 100644
  				title += name;
  				if (obs_frontend_add_dock_by_id(name.c_str(), title.c_str(), empty_dock)) {
  					empty_dock->parentWidget()->show();
-@@ -2388,26 +2250,7 @@ bool obs_module_load(void)
+@@ -2388,26 +2264,7 @@ bool obs_module_load(void)
  	aitumSettingsWidget->setObjectName("AitumStreamSuiteSettingsButton");
  	QObject::connect(aitumSettingsAction, &QAction::triggered, [] { open_config_dialog(0, nullptr); });
  
@@ -88951,7 +88965,7 @@ index 4a1c2d5..ae57cf7 100644
  	auto addCanvas = toolbar->addAction(QString::fromUtf8(obs_module_text("AddCanvas")));
  	QAction::connect(addCanvas, &QAction::triggered, [] { open_config_dialog(1, nullptr); });
  
-@@ -2427,6 +2270,7 @@ bool obs_module_load(void)
+@@ -2427,6 +2284,7 @@ bool obs_module_load(void)
  	controlsToolBar->widgetForAction(studioModeAction)->setStyleSheet("QAbstractButton:checked{background: rgb(158,0,89);}");
  	((QToolButton *)controlsToolBar->widgetForAction(studioModeAction))->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
  	QObject::connect(studioModeAction, SIGNAL(triggered()), main_window, SLOT(TogglePreviewProgramMode()));
@@ -88959,7 +88973,7 @@ index 4a1c2d5..ae57cf7 100644
  
  	//https://coolors.co/00d299-ff0000-1a57ff-c08000-9e0059
  
-@@ -2438,6 +2282,14 @@ bool obs_module_load(void)
+@@ -2438,6 +2296,14 @@ bool obs_module_load(void)
  	((QToolButton *)controlsToolBar->widgetForAction(settingsButton))->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
  	QObject::connect(settingsButton, SIGNAL(triggered()), main_window, SLOT(on_action_Settings_triggered()));
  
@@ -88974,7 +88988,7 @@ index 4a1c2d5..ae57cf7 100644
  	//auto action = controlsToolBar->addAction("");
  	//action->setCheckable(true);
  	//action->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::InsertLink));
-@@ -2456,6 +2308,7 @@ bool obs_module_load(void)
+@@ -2456,6 +2322,7 @@ bool obs_module_load(void)
  	}
  
  	output_dock = new OutputDock(main_window);
@@ -88982,7 +88996,7 @@ index 4a1c2d5..ae57cf7 100644
  	obs_frontend_add_dock_by_id("AitumStreamSuiteOutput", obs_module_text("AitumStreamSuiteOutput"), output_dock);
  	//component_dock = new CanvasDock("Components", main_window);
  	//obs_frontend_add_dock_by_id("AitumStreamSuiteComponent", obs_module_text("AitumStreamSuiteComponent"), component_dock);
-@@ -2479,15 +2332,7 @@ bool obs_module_load(void)
+@@ -2479,15 +2346,7 @@ bool obs_module_load(void)
  	obs_frontend_add_dock_by_id("AitumStreamSuiteTransitions", obs_module_text("AitumStreamSuiteTransitions"),
  				    transitions_dock);
  
@@ -88999,7 +89013,7 @@ index 4a1c2d5..ae57cf7 100644
  	return true;
  }
  
-@@ -2616,10 +2461,6 @@ void obs_module_unload()
+@@ -2616,10 +2475,6 @@ void obs_module_unload()
  	unload_obs_websocket();
  	obs_frontend_remove_save_callback(save_load, nullptr);
  	obs_frontend_remove_event_callback(frontend_event, nullptr);
@@ -89010,7 +89024,7 @@ index 4a1c2d5..ae57cf7 100644
  	if (current_profile_config) {
  		obs_data_release(current_profile_config);
  		current_profile_config = nullptr;
-@@ -2651,11 +2492,6 @@ void obs_module_unload()
+@@ -2651,11 +2506,6 @@ void obs_module_unload()
  	}
  	empty_docks.clear();
  
@@ -91816,20 +91830,22 @@ index 5653d48..cbb9275 100644
  	void UpdateMainStreamStatus(bool active);
 diff --git a/src/floppa-rotated-view.c b/src/floppa-rotated-view.c
 new file mode 100644
-index 0000000..c730a35
+index 0000000..93b1868
 --- /dev/null
 +++ b/src/floppa-rotated-view.c
-@@ -0,0 +1,124 @@
+@@ -0,0 +1,151 @@
 +/* Floppa Studio: "Main view (turned for phones)" source.
 + * Shows the main canvas picture turned 90 degrees, so a 16:9 game fills a 9:16 canvas (for example Instagram Live).
 + * Viewers turn their phone sideways and see the whole game full size. No copy of any scene is needed: it reads the
 + * finished main picture, so whatever is on stream is in it too. */
 +#include <obs-module.h>
++#include <string.h>
 +#include <graphics/matrix4.h>
 +
 +struct rotated_view {
 +	obs_source_t *source;
 +	bool counter_clockwise;
++	bool middle; /* Floppa Studio: false = whole game turned, true = the middle of the game, upright */
 +};
 +
 +static const char *rv_name(void *unused)
@@ -91842,6 +91858,7 @@ index 0000000..c730a35
 +{
 +	struct rotated_view *rv = data;
 +	rv->counter_clockwise = obs_data_get_bool(settings, "counter_clockwise");
++	rv->middle = strcmp(obs_data_get_string(settings, "view"), "middle") == 0;
 +}
 +
 +static void *rv_create(obs_data_t *settings, obs_source_t *source)
@@ -91869,20 +91886,24 @@ index 0000000..c730a35
 +	}
 +}
 +
-+/* turned picture: width and height swap */
++/* turned picture: width and height swap; middle picture: a 9:16 cut from the centre, full height */
 +static uint32_t rv_width(void *data)
 +{
-+	UNUSED_PARAMETER(data);
++	struct rotated_view *rv = data;
 +	uint32_t w, h;
 +	main_size(&w, &h);
++	if (rv && rv->middle)
++		return (h * 9 / 16 > w) ? w : h * 9 / 16;
 +	return h;
 +}
 +
 +static uint32_t rv_height(void *data)
 +{
-+	UNUSED_PARAMETER(data);
++	struct rotated_view *rv = data;
 +	uint32_t w, h;
 +	main_size(&w, &h);
++	if (rv && rv->middle)
++		return h;
 +	return w;
 +}
 +
@@ -91903,6 +91924,17 @@ index 0000000..c730a35
 +	gs_enable_framebuffer_srgb(true);
 +	gs_enable_blending(false);
 +	gs_effect_set_texture_srgb(image, tex);
++
++	if (rv->middle) {
++		uint32_t cw = h * 9 / 16;
++		if (cw > w)
++			cw = w;
++		while (gs_effect_loop(effect, "Draw"))
++			gs_draw_sprite_subregion(tex, 0, (w - cw) / 2, 0, cw, h);
++		gs_enable_blending(true);
++		gs_enable_framebuffer_srgb(previous);
++		return;
++	}
 +
 +	gs_matrix_push();
 +	if (rv->counter_clockwise) {
@@ -91926,11 +91958,20 @@ index 0000000..c730a35
 +{
 +	UNUSED_PARAMETER(data);
 +	obs_properties_t *props = obs_properties_create();
++	obs_property_t *v = obs_properties_add_list(props, "view", "View", OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
++	obs_property_list_add_string(v, "Whole game, turned (viewers turn their phone)", "turned");
++	obs_property_list_add_string(v, "Middle of the game, upright", "middle");
 +	obs_properties_add_bool(props, "counter_clockwise", "Turn the other way");
 +	return props;
 +}
 +
++static void rv_defaults(obs_data_t *settings)
++{
++	obs_data_set_default_string(settings, "view", "turned");
++}
++
 +const struct obs_source_info floppa_rotated_view_info = {
++	.get_defaults = rv_defaults,
 +	.id = "floppa_rotated_main_view",
 +	.type = OBS_SOURCE_TYPE_INPUT,
 +	.output_flags = OBS_SOURCE_VIDEO | OBS_SOURCE_CUSTOM_DRAW | OBS_SOURCE_SRGB,
@@ -92091,10 +92132,15 @@ index 7bf7010..9b318a9 100644
 -	obs_websocket_vendor_unregister_request(vendor, "reset_browser_panel");
  }
 diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
-index 1b130e7..ab7e0f1 100644
+index 1b130e7..3d6376c 100644
 --- a/src/utils/widgets/output-widget.cpp
 +++ b/src/utils/widgets/output-widget.cpp
-@@ -37,6 +37,10 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
+@@ -1,3 +1,4 @@
++#include <vector>
+ #include "output-widget.hpp"
+ #include <obs.hpp>
+ #include <obs-frontend-api.h>
+@@ -37,6 +38,10 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
  	auto output_type = obs_data_get_string(settings, "type");
  	if (output_type[0] == '\0' || strcmp(output_type, "stream") == 0) {
  		auto endpoint = QString::fromUtf8(obs_data_get_string(settings, "stream_server"));
@@ -92105,22 +92151,62 @@ index 1b130e7..ab7e0f1 100644
  		auto platformIconLabel = new QLabel;
  		auto platformIcon = getPlatformIconFromEndpoint(endpoint);
  
-@@ -45,6 +49,12 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
+@@ -45,6 +50,36 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
  		outputLayout->addWidget(platformIconLabel);
  	}
  	outputLayout->addWidget(new QLabel(name), 1);
 +	if (output_type[0] == '\0' || strcmp(output_type, "stream") == 0) {
 +		keyStatus = new QLabel;
 +		outputLayout->addWidget(keyStatus, 0, Qt::AlignVCenter);
++		if (QString::fromUtf8(nameChars).contains(QStringLiteral("instagram"), Qt::CaseInsensitive)) {
++			/* Floppa Studio: switch the Instagram picture between the whole game turned and the middle,
++			 * also while live */
++			auto viewButton = new QPushButton;
++			viewButton->setCheckable(true);
++			viewButton->setChecked(floppa_instagram_view_is_middle());
++			auto label = [viewButton] {
++				viewButton->setText(viewButton->isChecked() ? QStringLiteral("View: middle")
++									    : QStringLiteral("View: turned"));
++				viewButton->setToolTip(
++					viewButton->isChecked()
++						? QStringLiteral("Instagram shows the middle of your game, upright. Click to show the "
++								 "whole game turned (viewers turn their phone).")
++						: QStringLiteral("Instagram shows your whole game turned: viewers turn their phone "
++								 "sideways. Click to show only the middle, upright."));
++			};
++			label();
++			connect(viewButton, &QPushButton::toggled, viewButton, [viewButton, label](bool middle) {
++				floppa_set_instagram_view(middle);
++				label();
++			});
++			outputLayout->addWidget(viewButton, 0, Qt::AlignVCenter);
++			outputLayout->addSpacing(4);
++		}
 +		outputLayout->addSpacing(8);
 +		RefreshKeyStatus();
 +	}
  
  	if (strcmp(output_type, "record") == 0) {
  		outputButton->setIcon(create2StateIcon(":/aitum/media/recording.svg", ":/aitum/media/record.svg"));
-@@ -470,6 +480,27 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -469,7 +504,43 @@ bool OutputWidget::StartOutput(bool automated)
+ 		return false;
  	}
  
++	/* Floppa Studio: an Instagram output on the main 16:9 canvas would be cropped to the middle by Instagram,
++	 * so it uses the 9:16 "Instagram" canvas (made if needed) with the turned view */
++	{
++		const QString nm = QString::fromUtf8(obs_data_get_string(settings, "name"));
++		const char *cv = obs_data_get_string(settings, "canvas");
++		auto main_canvas = obs_get_main_canvas();
++		const bool onMain = !cv || !*cv || strcmp(cv, obs_canvas_get_name(main_canvas)) == 0;
++		obs_canvas_release(main_canvas);
++		if (nm.contains(QStringLiteral("instagram"), Qt::CaseInsensitive) && onMain &&
++		    floppa_ensure_instagram_canvas()) {
++			obs_data_set_string(settings, "canvas", "Instagram");
++			blog(LOG_INFO, "[Aitum Stream Suite] '%s' moved to the Instagram canvas", nm.toUtf8().constData());
++		}
++	}
++
  	auto output_type = obs_data_get_string(settings, "type");
 +	if (output_type[0] == '\0' || strcmp(output_type, "stream") == 0) {
 +		/* Floppa Studio: the default YouTube/Kick/TikTok outputs start empty; skip them until a server and
@@ -92146,10 +92232,49 @@ index 1b130e7..ab7e0f1 100644
  	if (!automated && (output_type[0] == '\0' || strcmp(output_type, "stream") == 0)) {
  
  		bool warnBeforeStreamStart =
-@@ -1041,6 +1072,41 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -1041,6 +1112,80 @@ bool OutputWidget::StartOutput(bool automated)
  	return true;
  }
  
++
++/* Floppa Studio: every "Main view (turned for phones)" source follows one view setting */
++static bool floppa_find_view(void *param, obs_source_t *src)
++{
++	if (strcmp(obs_source_get_unversioned_id(src), "floppa_rotated_main_view") == 0)
++		static_cast<std::vector<obs_source_t *> *>(param)->push_back(obs_source_get_ref(src));
++	return true;
++}
++
++static std::vector<obs_source_t *> floppa_views()
++{
++	std::vector<obs_source_t *> list;
++	obs_enum_all_sources(floppa_find_view, &list);
++	return list;
++}
++
++bool floppa_instagram_view_is_middle()
++{
++	bool middle = false;
++	for (auto src : floppa_views()) {
++		auto st = obs_source_get_settings(src);
++		middle = middle || strcmp(obs_data_get_string(st, "view"), "middle") == 0;
++		obs_data_release(st);
++		obs_source_release(src);
++	}
++	return middle;
++}
++
++void floppa_set_instagram_view(bool middle)
++{
++	for (auto src : floppa_views()) {
++		auto st = obs_data_create();
++		obs_data_set_string(st, "view", middle ? "middle" : "turned");
++		obs_source_update(src, st);
++		obs_data_release(st);
++		obs_source_release(src);
++	}
++}
++
 +/* Floppa Studio: an encoder of its own for an output: AMD's hardware H.264 first (graphics card, almost no game FPS),
 + * then other hardware, x264 last. CBR 6000 kbps with a keyframe every 2 seconds fits every platform's rules
 + * (Instagram takes up to 6000 kbps H.264). */
@@ -92188,7 +92313,7 @@ index 1b130e7..ab7e0f1 100644
  obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced, bool is_record, const char *output_name,
  					     bool automated)
  {
-@@ -1088,6 +1154,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1088,6 +1233,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  			}
  		} else {
  			auto venc_name = obs_data_get_string(settings, "video_encoder");
@@ -92203,7 +92328,7 @@ index 1b130e7..ab7e0f1 100644
  			if (!venc_name || venc_name[0] == '\0') {
  				if (main) {
  					//use main encoder
-@@ -1110,17 +1184,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1110,17 +1263,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						main_output = obs_frontend_get_streaming_output();
  					}
  
@@ -92226,7 +92351,7 @@ index 1b130e7..ab7e0f1 100644
  					}
  					auto vei = (int)obs_data_get_int(settings, "video_encoder_index");
  					venc = obs_output_get_video_encoder2(main_output, vei);
-@@ -1167,8 +1237,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1167,8 +1316,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						&d);
  
  					if (!venc) {
@@ -92237,7 +92362,7 @@ index 1b130e7..ab7e0f1 100644
  						const char *vencid = "obs_x264";
  						for (auto &videoEncoderId : videoEncoderIds) {
  							if (EncoderAvailable(videoEncoderId)) {
-@@ -1185,6 +1255,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1185,6 +1334,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						auto video_settings = obs_data_create();
  						obs_data_set_string(video_settings, "rate_control", "CBR");
  						obs_data_set_int(video_settings, "bitrate", 6000);
@@ -92245,7 +92370,7 @@ index 1b130e7..ab7e0f1 100644
  						obs_encoder_update(venc, video_settings);
  						obs_data_release(video_settings);
  					} else {
-@@ -1215,8 +1286,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1215,8 +1365,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  				if (scale) {
  					obs_encoder_set_scaled_size(venc, (uint32_t)obs_data_get_int(settings, "width"),
  								    (uint32_t)obs_data_get_int(settings, "height"));
@@ -92255,7 +92380,7 @@ index 1b130e7..ab7e0f1 100644
  				}
  
  				enum video_format video_format = (enum video_format)obs_data_get_int(settings, "color_format");
-@@ -1388,6 +1458,69 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
+@@ -1388,6 +1537,69 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
  	settings = data;
  	obs_data_addref(settings);
  	UpdateCanvas();
@@ -92325,7 +92450,7 @@ index 1b130e7..ab7e0f1 100644
  }
  
  void OutputWidget::UpdateCanvas()
-@@ -1494,6 +1627,19 @@ void OutputWidget::StopOutput()
+@@ -1494,6 +1706,19 @@ void OutputWidget::StopOutput()
  	}
  }
  
@@ -92346,10 +92471,10 @@ index 1b130e7..ab7e0f1 100644
  {
  	const auto output_type = obs_data_get_string(settings, "type");
 diff --git a/src/utils/widgets/output-widget.hpp b/src/utils/widgets/output-widget.hpp
-index f10e062..d7c4272 100644
+index f10e062..20970c0 100644
 --- a/src/utils/widgets/output-widget.hpp
 +++ b/src/utils/widgets/output-widget.hpp
-@@ -7,6 +7,11 @@
+@@ -7,6 +7,14 @@
  #include <QTimer>
  #include <QDateTime>
  
@@ -92357,11 +92482,14 @@ index f10e062..d7c4272 100644
 + * yellow = set, but this platform usually needs a fresh key (TikTok every live, YouTube often), green = ready.
 + * The tooltip says what to do. */
 +void floppa_set_key_status(QLabel *dot, const QString &name, const QString &server, const QString &key);
++bool floppa_instagram_view_is_middle();
++bool floppa_ensure_instagram_canvas();
++void floppa_set_instagram_view(bool middle);
 +
  class OutputWidget : public QFrame {
  	Q_OBJECT
  private:
-@@ -16,6 +21,8 @@ private:
+@@ -16,6 +24,8 @@ private:
  	QPushButton *outputButton = nullptr;
  	QPushButton *extraButton = nullptr;
  	QLabel *canvasLabel = nullptr;
@@ -92370,7 +92498,7 @@ index f10e062..d7c4272 100644
  	obs_output_t *output = nullptr;
  
  	std::function<void()> onStarted = nullptr;
-@@ -53,6 +60,8 @@ public:
+@@ -53,6 +63,8 @@ public:
  	bool StartOutput(std::function<void()> onStarted);
  	void StopOutput();
  	bool IsStream() const;

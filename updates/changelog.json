@@ -1,7 +1,7 @@
 [
   {
     "version": "0.5.3",
-    "notes": "The stream delay now always shows in the bottom bar when it is switched on (for example Delay (15 sec)), not only while live. It covers the main stream and every multistream output without its own delay.",
+    "notes": "The stream delay now always shows in the bottom bar when it is switched on (for example Delay (15 sec)), not only while live. It covers the main stream and every multistream output without its own delay. Instagram outputs now always use the 9:16 Instagram canvas with your whole game turned (no more middle crop by Instagram), and a View button switches between the whole game turned and the middle upright, also while live.",
     "date": "2026-12-16"
   },
   {
