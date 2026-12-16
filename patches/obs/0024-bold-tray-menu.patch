@@ -1,0 +1,19 @@
+diff --git a/frontend/widgets/OBSBasic_SysTray.cpp b/frontend/widgets/OBSBasic_SysTray.cpp
+index 7340dcd..08fcaa0 100644
+--- a/frontend/widgets/OBSBasic_SysTray.cpp
++++ b/frontend/widgets/OBSBasic_SysTray.cpp
+@@ -66,6 +66,14 @@ void OBSBasic::SystemTrayInit()
+ 	auto trayCheck = trayMenu->addAction(QTStr("Basic.MainMenu.Help.CheckForUpdates"));
+ 	connect(trayCheck, &QAction::triggered, this, [this] { FloppaTrayCheckForUpdates(this); });
+ 	trayMenu->addAction(exit);
++	/* Floppa Studio: bold text, easier to read in the small menu (same as Floppa StreamChat's tray menu) */
++	{
++		QFont bold = trayMenu->font();
++		bold.setBold(true);
++		for (QMenu *m : {trayMenu.data(), previewProjector.data(), studioProgramProjector.data()})
++			if (m)
++				m->setFont(bold);
++	}
+ 	trayIcon->setContextMenu(trayMenu);
+ 	trayIcon->show();
+ 

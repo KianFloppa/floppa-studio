@@ -1,7 +1,7 @@
 [
   {
     "version": "0.6.5",
-    "notes": "AMD encoder: no Max B-frames field any more (2 up to 1080p60, none above, set for you), and the AMF/FFmpeg Options text field is hidden unless Settings, Advanced, \"Show expert encoder options\" is on."
+    "notes": "AMD encoder: no Max B-frames field any more (2 up to 1080p60, none above, set for you), and the AMF/FFmpeg Options text field is hidden unless Settings, Advanced, \"Show expert encoder options\" is on. The tray menu text is bold."
   },
   {
     "version": "0.6.4",
