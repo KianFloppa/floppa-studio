@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.6.10",
+    "notes": "Instagram output, checked at every start: an empty Instagram canvas switches to \"Instagram (turned)\" (before: gray stream, View button did nothing), a 16:9 scaling that squashed the picture is turned off, and audio above Instagram's 256 kbps is set to 160 kbps."
+  },
+  {
     "version": "0.6.9",
     "notes": "Outputs: while live, the dot shows the real state: green when the server took the key and receives your video (with kbps), yellow while connecting or during the stream delay, red when reconnecting or nothing is sent. Tidier rows: space between icon and name, dot and canvas in one column on every row.",
     "date": "2026-12-16"
