@@ -267,9 +267,12 @@ if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
     if (-not $env:GITHUB_ACTIONS) { Write-Host 'Rust (cargo) not installed: no import tool in this local build.' }
     else { throw 'cargo (Rust) not found on the runner' }
 } else {
-cargo build --release --locked --manifest-path (Join-Path $Root 'import/Cargo.toml') --target-dir (Join-Path $Work 'import-target')
+# The cloud build keeps the Rust build folder between builds (FLOPPA_IMPORT_TARGET, cached by the workflow outside
+# $Work, which is emptied at the start): unchanged, the tool is ready in seconds instead of ~26 s.
+$ImportTarget = if ($env:FLOPPA_IMPORT_TARGET) { $env:FLOPPA_IMPORT_TARGET } else { Join-Path $Work 'import-target' }
+cargo build --release --locked --manifest-path (Join-Path $Root 'import/Cargo.toml') --target-dir $ImportTarget
 if ($LASTEXITCODE -ne 0) { throw 'Import tool build failed' }
-Copy-Item (Join-Path $Work 'import-target/release/floppa-import.exe') (Join-Path $Out 'bin/64bit/floppa-import.exe') -Force
+Copy-Item (Join-Path $ImportTarget 'release/floppa-import.exe') (Join-Path $Out 'bin/64bit/floppa-import.exe') -Force
 }
 EndStep
 

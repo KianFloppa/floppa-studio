@@ -44,6 +44,14 @@ jobs:
           key: sccache-${{ github.run_id }}
           restore-keys: sccache-
 
+      # Rust import tool (import/): its build folder is kept, keyed on its sources, so it is only built when it changed
+      - name: Restore import tool build
+        uses: actions/cache@v4
+        with:
+          path: C:\fs-import
+          key: import-${{ hashFiles('import/**') }}
+          restore-keys: import-
+
       - name: Ninja and sccache
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,6 +71,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FLOPPA_PORTABLE_MSVC: C:\fs-msvc
+          FLOPPA_IMPORT_TARGET: C:\fs-import
           SCCACHE_DIR: C:\fs-sccache
           SCCACHE_CACHE_SIZE: 4G
         run: ./build/build.ps1

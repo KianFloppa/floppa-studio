@@ -1,0 +1,20 @@
+diff --git a/frontend/CMakeLists.txt b/frontend/CMakeLists.txt
+index 822a8e3..7decf16 100644
+--- a/frontend/CMakeLists.txt
++++ b/frontend/CMakeLists.txt
+@@ -33,7 +33,14 @@ add_executable(OBS::studio ALIAS obs-studio)
+ 
+ # Floppa Studio version (set by the Floppa Studio build from floppa.json)
+ set(FLOPPA_STUDIO_VERSION "0.0.0" CACHE STRING "Floppa Studio version")
+-target_compile_definitions(obs-studio PRIVATE FLOPPA_STUDIO_VERSION="${FLOPPA_STUDIO_VERSION}")
++# Only the three files that show or compare it get the define: as a define for the whole program it changed the
++# compile command of all ~170 frontend files with every new version, so the compile cache had to read them all again
++# (about a minute and a half of every release build). A new file that uses FLOPPA_STUDIO_VERSION goes in this list.
++set_property(
++  SOURCE dialogs/OBSAbout.cpp widgets/OBSBasic.cpp widgets/OBSBasic_Updater.cpp
++  APPEND
++  PROPERTY COMPILE_DEFINITIONS FLOPPA_STUDIO_VERSION="${FLOPPA_STUDIO_VERSION}"
++)
+ 
+ target_link_libraries(
+   obs-studio

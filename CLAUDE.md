@@ -23,4 +23,7 @@ Read README.md first. Plans and findings: docs/NATIVE.md (Rust native sources), 
   `tools/csp_check.py` must pass. The zip is too big for Cloudflare Pages (25 MiB per file), so downloads come
   from GitHub releases.
 - No emoji or symbol glyphs in our UI texts and website. Outside text only as plain text.
+- Build speed: the compile cache (sccache) only stays fast while compile commands don't change between builds. Never
+  put something that changes per release (version, date) into a define for a whole target: FLOPPA_STUDIO_VERSION is
+  given only to the files that use it (patches/obs/0019; a new file that uses it goes in that list).
 - `git pull` right before `git push`.
