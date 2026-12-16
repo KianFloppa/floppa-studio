@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.7.4",
+    "notes": "StreamChat chat (native): platform icons instead of the TW / YT text tags (text as the option and fallback).",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.7.3",
     "notes": "New source StreamChat chat (native): the chat of every platform from Floppa StreamChat with tags, badges and emotes, ChatIS-like look (size, font, shadow, outline, fade), without a browser source.",
     "date": "2026-12-16"
