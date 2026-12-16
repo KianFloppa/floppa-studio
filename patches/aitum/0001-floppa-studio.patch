@@ -89243,7 +89243,7 @@ index 4a1c2d5..84a3277 100644
  
  MODULE_EXPORT const char *obs_module_description(void)
 diff --git a/src/dialogs/config-dialog.cpp b/src/dialogs/config-dialog.cpp
-index ad51efa..1f017b1 100644
+index ad51efa..74e636e 100644
 --- a/src/dialogs/config-dialog.cpp
 +++ b/src/dialogs/config-dialog.cpp
 @@ -24,6 +24,8 @@
@@ -89366,19 +89366,19 @@ index ad51efa..1f017b1 100644
  
  	// Button connects for general page, clean this up in the future when we abstract pages
 -	connect(generalCanvasButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(1); });
--
--	connect(generalOutputsButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(2); });
 +	connect(generalCanvasButton, &QPushButton::clicked, [this] { GoToRow(1); });
  
--	connect(generalHelpButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 2); });
+-	connect(generalOutputsButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(2); });
 +	connect(generalOutputsButton, &QPushButton::clicked, [this] { GoToRow(2); });
  
+-	connect(generalHelpButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 2); });
+-
 -	connect(generalSupportAitumButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 1); });
 +	connect(generalHelpButton, &QPushButton::clicked, [this] { GoToRow(listWidget->count() - 1); });
  }
  
  OBSBasicSettings::~OBSBasicSettings()
-@@ -528,6 +493,40 @@ QIcon OBSBasicSettings::GetVideoIcon() const
+@@ -528,6 +493,64 @@ QIcon OBSBasicSettings::GetVideoIcon() const
  	return QIcon();
  }
  
@@ -89406,6 +89406,30 @@ index ad51efa..1f017b1 100644
 +	return platform.isEmpty() || platform == QStringLiteral("youtube");
 +}
 +
++/* Floppa Studio: the platform's own bitrate numbers, shown under Bitrate. Checked 2026-12-16 on Twitch's broadcasting
++ * guidelines, Kick's help pages, YouTube's live encoder settings and Instagram's Live Producer page. Update the
++ * numbers when a platform changes them. */
++static QString floppa_bitrate_hint(const QString &platform, const char *codec)
++{
++	const bool efficient = codec && (astrcmpi(codec, "hevc") == 0 || astrcmpi(codec, "av1") == 0);
++	if (platform == QStringLiteral("twitch"))
++		return QStringLiteral(
++			"Twitch's limit: 6,000 Kbps for 1080p at 60 fps (Twitch's guidelines). Going a bit higher, up to about 8,000, can "
++			"look slightly sharper and Twitch usually takes it, but it is not supported: viewers on slower internet may "
++			"buffer, and Twitch can end a stream that goes far over. At 1440p the same bitrate has to cover 78% more "
++			"pixels, so 1080p (Rescale Output) often looks cleaner on Twitch.");
++	if (platform == QStringLiteral("kick"))
++		return QStringLiteral("Kick's limit: 8,000 Kbps. Kick may refuse a stream above it.");
++	if (platform == QStringLiteral("youtube"))
++		return efficient ? QStringLiteral("YouTube with AV1 or HEVC: 12,000 Kbps recommended for 1080p60, 24,000 for 1440p60. "
++						  "YouTube has no hard limit; more bitrate means a sharper stream.")
++				 : QStringLiteral("YouTube with H.264: 17,000 Kbps recommended for 1080p60, 34,000 for 1440p60. "
++						  "AV1 gives the same picture with much less upload.");
++	if (platform == QStringLiteral("instagram"))
++		return QStringLiteral("Instagram: 2,250 to 6,000 Kbps.");
++	return QString();
++}
++
 +/* Floppa Studio: the most efficient encoder each platform takes (AMD graphics card) */
 +static const char *floppa_recommended_encoder(const QString &platform)
 +{
@@ -89419,7 +89443,7 @@ index ad51efa..1f017b1 100644
  QIcon OBSBasicSettings::GetHotkeysIcon() const
  {
  	return QIcon();
-@@ -553,11 +552,6 @@ QIcon OBSBasicSettings::GetCanvasIcon() const
+@@ -553,11 +576,6 @@ QIcon OBSBasicSettings::GetCanvasIcon() const
  	return listWidget->item(1)->icon();
  }
  
@@ -89431,7 +89455,7 @@ index ad51efa..1f017b1 100644
  void OBSBasicSettings::SetGeneralIcon(const QIcon &icon)
  {
  	listWidget->item(0)->setIcon(icon);
-@@ -619,12 +613,6 @@ void OBSBasicSettings::SetCanvasIcon(const QIcon &icon)
+@@ -619,12 +637,6 @@ void OBSBasicSettings::SetCanvasIcon(const QIcon &icon)
  	generalCanvasButton->setIcon(icon);
  }
  
@@ -89444,7 +89468,7 @@ index ad51efa..1f017b1 100644
  void OBSBasicSettings::AddCanvas(QFormLayout *canvasesLayout, obs_data_t *settings, obs_data_array_t *canvas)
  {
  	auto canvasGroup = new QGroupBox;
-@@ -1338,15 +1326,6 @@ void OBSBasicSettings::RefreshProperties(obs_properties_t *properties, QFormLayo
+@@ -1338,15 +1350,6 @@ void OBSBasicSettings::RefreshProperties(obs_properties_t *properties, QFormLayo
  	}
  }
  
@@ -89460,7 +89484,7 @@ index ad51efa..1f017b1 100644
  void OBSBasicSettings::AddCanvas()
  {
  	QString newName = QString::fromUtf8(obs_module_text("AitumStreamSuiteCanvas"));
-@@ -1380,12 +1359,84 @@ void OBSBasicSettings::AddCanvas()
+@@ -1380,12 +1383,84 @@ void OBSBasicSettings::AddCanvas()
  	obs_data_release(s);
  
  	obs_data_array_release(canvases);
@@ -89547,7 +89571,7 @@ index ad51efa..1f017b1 100644
  }
  
  void OBSBasicSettings::SetCreateType(const char *create_type)
-@@ -1438,7 +1489,14 @@ void OBSBasicSettings::AddOutput(QFormLayout *outputsLayout, obs_data_t *setting
+@@ -1438,7 +1513,14 @@ void OBSBasicSettings::AddOutput(QFormLayout *outputsLayout, obs_data_t *setting
  	} else if (strcmp(output_type, "ffmpeg") == 0) {
  		iconLabel->setPixmap(QIcon(":/aitum/media/ffmpeg_off.svg").pixmap(36, 36));
  	} else {
@@ -89563,7 +89587,7 @@ index ad51efa..1f017b1 100644
  		iconLabel->setPixmap(platformIcon.pixmap(36, 36));
  	}
  	output_title_layout->addWidget(iconLabel, 0);
-@@ -1742,8 +1800,35 @@ void OBSBasicSettings::LoadOutputLayout(obs_data_t *settings, QFormLayout *outpu
+@@ -1742,8 +1824,35 @@ void OBSBasicSettings::LoadOutputLayout(obs_data_t *settings, QFormLayout *outpu
  	QWidget *hotkeyGroup = nullptr;
  
  	if (!isNew) {
@@ -89600,7 +89624,7 @@ index ad51efa..1f017b1 100644
  		auto hotkeyLayout = new QFormLayout;
  		hotkeyLayout->setContentsMargins(0, 0, 0, 0);
  		hotkeyGroup->setLayout(hotkeyLayout);
-@@ -2353,6 +2438,21 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2353,6 +2462,21 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  	auto outputVideoEncoder = new QComboBox;
  	outputVideoEncoder->addItem(QString::fromUtf8(obs_module_text("None")), QVariant(QString::fromUtf8("")));
  	videoPageLayout->addRow(QString::fromUtf8(obs_module_text("OutputVideoEncoder")), outputVideoEncoder);
@@ -89622,7 +89646,7 @@ index ad51efa..1f017b1 100644
  
  	// VIDEO ENCODER
  	auto videoEncoder = new QComboBox;
-@@ -2520,38 +2620,9 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2520,38 +2644,9 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  	auto scaleLayout = new QFormLayout();
  	scale->setLayout(scaleLayout);
  
@@ -89664,7 +89688,7 @@ index ad51efa..1f017b1 100644
  
  	auto resolution = new QComboBox;
  	resolution->setEditable(true);
-@@ -2601,8 +2672,16 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2601,8 +2696,16 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  			if (astrcmpi(codec, "h264") != 0 && astrcmpi(codec, "hevc") != 0 && astrcmpi(codec, "av1") != 0) {
  				continue;
  			}
@@ -89682,6 +89706,32 @@ index ad51efa..1f017b1 100644
  		if (strcmp(type, current_type) == 0) {
  			videoEncoder->setCurrentIndex(videoEncoder->count() - 1);
  		}
+@@ -2646,7 +2749,7 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+ 	connect(outputVideoEncoder, &QComboBox::currentTextChanged, ouputVideoEncoderChanged);
+ 	connect(videoEncoder, &QComboBox::currentIndexChanged,
+ 		[this, videoPageLayout, videoEncoder, videoEncoderIndex, videoEncoderGroup, videoEncoderGroupLayout, settings,
+-		 outputs, videoPage] {
++		 outputs, videoPage, is_stream] {
+ 			auto encoder_string = videoEncoder->currentData().toString().toUtf8();
+ 			auto encoder = encoder_string.constData();
+ 			const bool encoder_changed = strcmp(obs_data_get_string(settings, "video_encoder"), encoder) != 0;
+@@ -2708,6 +2811,16 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+ 				obs_property_t *property = obs_properties_first(stream_encoder_properties);
+ 				while (property) {
+ 					AddProperty(stream_encoder_properties, property, ves, videoEncoderGroupLayout);
++					/* Floppa Studio: the platform's bitrate numbers right under Bitrate */
++					if (is_stream && obs_property_visible(property) && strcmp(obs_property_name(property), "bitrate") == 0) {
++						const QString hint = floppa_bitrate_hint(floppa_platform(settings), obs_get_encoder_codec(encoder));
++						if (!hint.isEmpty()) {
++							auto note = new QLabel(hint);
++							note->setWordWrap(true);
++							note->setStyleSheet(QStringLiteral("color: #a0a0a0;"));
++							videoEncoderGroupLayout->addRow(QString(), note);
++						}
++					}
+ 					obs_property_next(&property);
+ 				}
+ 				obs_data_release(ves);
 diff --git a/src/dialogs/config-dialog.hpp b/src/dialogs/config-dialog.hpp
 index dbdf632..af7282a 100644
 --- a/src/dialogs/config-dialog.hpp

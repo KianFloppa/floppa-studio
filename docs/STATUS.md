@@ -25,11 +25,9 @@ GPU/RAM in the bottom bar, removed: scene switcher, captions, FreeType text, Lum
 WebSocket this-PC-only by default; StreamChat item (bottom bar, Tools, Help); beta channel.
 
 ## Open
-1. **Floppa StreamChat side of the link** (after its current release; see docs/STREAMCHAT.md): write
-   app-path.txt, call `streamchat_hello` every 5 s, read streamchat-link.json to connect by itself, own
-   "Open/Get Floppa Studio" menu. Both apps must keep working on their own.
-2. Kian: copy Floppa Studio's WebSocket password (Tools, WebSocket Server Settings) into StreamChat's Instagram
-   page until the automatic connection exists.
+1. Done 2026-12-16: StreamChat 0.5.5 connects by itself (docs/STREAMCHAT.md). Kian to confirm "StreamChat:
+   connected" in the bottom bar. Small follow-up: write `%APPDATA%\FloppaStudio\app-path.txt` at start.
+2. (was: copy the WebSocket password by hand; no longer needed)
 3. **Native "Game event popups" source** (FINALS DATA popups without a browser source) in a Rust plugin: first step
    is the Rust plugin base in the cloud build (docs/NATIVE.md). Name it neutrally, not after THE FINALS.
 4. Alerts replacing StreamElements need their own editor first: a separate project, not started.

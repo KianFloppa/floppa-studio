@@ -13,7 +13,7 @@ index 55aadb7..97e8662 100644
  
  	if (advanced) {
 diff --git a/plugins/obs-ffmpeg/texture-amf.cpp b/plugins/obs-ffmpeg/texture-amf.cpp
-index 58b19be..b2f2a68 100644
+index 58b19be..d6e33c2 100644
 --- a/plugins/obs-ffmpeg/texture-amf.cpp
 +++ b/plugins/obs-ffmpeg/texture-amf.cpp
 @@ -1223,7 +1223,7 @@ static void check_texture_encode_capability(obs_encoder_t *encoder, amf_codec_ty
@@ -36,7 +36,7 @@ index 58b19be..b2f2a68 100644
  	bool cqp = astrcmpi(rc, "CQP") == 0;
  	bool qvbr = astrcmpi(rc, "QVBR") == 0;
  
-@@ -1253,8 +1257,7 @@ static obs_properties_t *amf_properties_internal(amf_codec_type codec)
+@@ -1253,11 +1257,11 @@ static obs_properties_t *amf_properties_internal(amf_codec_type codec)
  				    OBS_COMBO_FORMAT_STRING);
  	obs_property_list_add_string(p, "CBR", "CBR");
  	obs_property_list_add_string(p, "CQP", "CQP");
@@ -45,8 +45,13 @@ index 58b19be..b2f2a68 100644
 +	/* Floppa Studio: VBR and VBR_LAT are gone (HQVBR does the same job better); old settings with them use HQVBR */
  	obs_property_list_add_string(p, "QVBR", "QVBR");
  	obs_property_list_add_string(p, "HQVBR", "HQVBR");
- 	obs_property_list_add_string(p, "HQCBR", "HQCBR");
-@@ -1354,9 +1357,9 @@ static inline int get_avc_rate_control(const char *rc_str)
+-	obs_property_list_add_string(p, "HQCBR", "HQCBR");
++	/* Floppa Studio: still a constant bitrate as the platforms ask for, with a sharper picture than plain CBR */
++	obs_property_list_add_string(p, "HQCBR (recommended)", "HQCBR");
+ 
+ 	obs_property_set_modified_callback(p, rate_control_modified);
+ 
+@@ -1354,9 +1358,9 @@ static inline int get_avc_rate_control(const char *rc_str)
  	} else if (astrcmpi(rc_str, "cbr") == 0) {
  		return AMF_VIDEO_ENCODER_RATE_CONTROL_METHOD_CBR;
  	} else if (astrcmpi(rc_str, "vbr") == 0) {
@@ -58,7 +63,7 @@ index 58b19be..b2f2a68 100644
  	} else if (astrcmpi(rc_str, "qvbr") == 0) {
  		return AMF_VIDEO_ENCODER_RATE_CONTROL_METHOD_QUALITY_VBR;
  	} else if (astrcmpi(rc_str, "hqvbr") == 0) {
-@@ -1852,9 +1855,9 @@ static inline int get_hevc_rate_control(const char *rc_str)
+@@ -1852,9 +1856,9 @@ static inline int get_hevc_rate_control(const char *rc_str)
  	if (astrcmpi(rc_str, "cqp") == 0) {
  		return AMF_VIDEO_ENCODER_HEVC_RATE_CONTROL_METHOD_CONSTANT_QP;
  	} else if (astrcmpi(rc_str, "vbr_lat") == 0) {
@@ -70,7 +75,7 @@ index 58b19be..b2f2a68 100644
  	} else if (astrcmpi(rc_str, "cbr") == 0) {
  		return AMF_VIDEO_ENCODER_HEVC_RATE_CONTROL_METHOD_CBR;
  	} else if (astrcmpi(rc_str, "qvbr") == 0) {
-@@ -2201,7 +2204,7 @@ try {
+@@ -2201,7 +2205,7 @@ try {
   * frame rate. */
  static void amf_hevc_defaults(obs_data_t *settings)
  {
@@ -79,7 +84,7 @@ index 58b19be..b2f2a68 100644
  	obs_data_set_default_int(settings, "bitrate", 6000);
  	obs_data_set_default_int(settings, "cqp", 20);
  	obs_data_set_default_string(settings, "preset", "quality");
-@@ -2267,9 +2270,9 @@ static inline int get_av1_rate_control(const char *rc_str)
+@@ -2267,9 +2271,9 @@ static inline int get_av1_rate_control(const char *rc_str)
  	if (astrcmpi(rc_str, "cqp") == 0) {
  		return AMF_VIDEO_ENCODER_AV1_RATE_CONTROL_METHOD_CONSTANT_QP;
  	} else if (astrcmpi(rc_str, "vbr_lat") == 0) {
@@ -91,7 +96,7 @@ index 58b19be..b2f2a68 100644
  	} else if (astrcmpi(rc_str, "cbr") == 0) {
  		return AMF_VIDEO_ENCODER_AV1_RATE_CONTROL_METHOD_CBR;
  	} else if (astrcmpi(rc_str, "qvbr") == 0) {
-@@ -2617,7 +2620,7 @@ static void amf_av1_defaults(obs_data_t *settings)
+@@ -2617,7 +2621,7 @@ static void amf_av1_defaults(obs_data_t *settings)
  {
  	obs_data_set_default_int(settings, "bitrate", 6000);
  	obs_data_set_default_int(settings, "cqp", 20);

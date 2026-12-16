@@ -25,12 +25,17 @@ Plain text before "Delay": "StreamChat: connected" (green dot), "not connected" 
 "Connected": StreamChat calls the vendor request `streamchat_hello` (vendor `aitum-stream-suite`) every 5 seconds;
 Floppa Studio shows "connected" for 15 seconds after the last one.
 
-## What Floppa StreamChat still needs (later, after its current release)
+## Floppa StreamChat's side (done in StreamChat 0.5.5, 2026-12-16)
 
-1. Write its own exe path to `%LOCALAPPDATA%\FloppaStreamChat\app-path.txt` at every start (so "Open" works).
-2. Call `streamchat_hello` every 5 seconds while connected.
-3. Read `%APPDATA%\FloppaStudio\streamchat-link.json` and connect by itself; keep the manual address and password as a
-   fallback. Show "Get Floppa Studio" / "Open Floppa Studio" in its own menu.
+1. Writes its own exe path to `%LOCALAPPDATA%\FloppaStreamChat\app-path.txt` at every start (so "Open" works).
+2. Reads `%APPDATA%\FloppaStudio\streamchat-link.json` and connects by itself (only `ws://127.0.0.1` / `localhost`
+   is taken); the typed address and password stay as the fallback. Setting: Instagram Live page, "Connect to Floppa
+   Studio on this PC by itself" (on by default).
+3. Calls `streamchat_hello` every 5 seconds on one open connection (src/studio.rs in floppa-streamchat).
+4. "Open Floppa Studio" / "Get Floppa Studio" on its Instagram Live page, About page and tray menu. It finds Floppa
+   Studio in `%LOCALAPPDATA%\Programs\FloppaStudio` (installer) or `Documents\FloppaStudio` (old script), and first
+   in `%APPDATA%\FloppaStudio\app-path.txt` if Floppa Studio ever writes one (not yet: a small later addition so a
+   copy in another folder is found too).
 
 ## Later
 
