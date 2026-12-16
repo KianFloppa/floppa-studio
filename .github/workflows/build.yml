@@ -46,6 +46,7 @@ jobs:
 
       # Rust import tool (import/): its build folder is kept, keyed on its sources, so it is only built when it changed
       - name: Restore import tool build
+        id: importcache
         uses: actions/cache@v4
         with:
           path: C:\fs-import
@@ -72,6 +73,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           FLOPPA_PORTABLE_MSVC: C:\fs-msvc
           FLOPPA_IMPORT_TARGET: C:\fs-import
+          # exact sources match: the cached floppa-import.exe is used as it is (cargo would rebuild it for new timestamps)
+          FLOPPA_IMPORT_CACHED: ${{ steps.importcache.outputs.cache-hit }}
           SCCACHE_DIR: C:\fs-sccache
           SCCACHE_CACHE_SIZE: 4G
         run: ./build/build.ps1

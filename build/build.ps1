@@ -270,8 +270,13 @@ if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
 # The cloud build keeps the Rust build folder between builds (FLOPPA_IMPORT_TARGET, cached by the workflow outside
 # $Work, which is emptied at the start): unchanged, the tool is ready in seconds instead of ~26 s.
 $ImportTarget = if ($env:FLOPPA_IMPORT_TARGET) { $env:FLOPPA_IMPORT_TARGET } else { Join-Path $Work 'import-target' }
-cargo build --release --locked --manifest-path (Join-Path $Root 'import/Cargo.toml') --target-dir $ImportTarget
-if ($LASTEXITCODE -ne 0) { throw 'Import tool build failed' }
+$ImportExe = Join-Path $ImportTarget 'release/floppa-import.exe'
+if ($env:FLOPPA_IMPORT_CACHED -eq 'true' -and (Test-Path $ImportExe)) {
+    Write-Host 'Import tool unchanged: using the cached build.'
+} else {
+    cargo build --release --locked --manifest-path (Join-Path $Root 'import/Cargo.toml') --target-dir $ImportTarget
+    if ($LASTEXITCODE -ne 0) { throw 'Import tool build failed' }
+}
 Copy-Item (Join-Path $ImportTarget 'release/floppa-import.exe') (Join-Path $Out 'bin/64bit/floppa-import.exe') -Force
 }
 EndStep
