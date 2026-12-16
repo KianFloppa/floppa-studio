@@ -92649,7 +92649,7 @@ index 7bf7010..df562cd 100644
 -	obs_websocket_vendor_unregister_request(vendor, "reset_browser_panel");
  }
 diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
-index 1b130e7..563608e 100644
+index 1b130e7..a73541f 100644
 --- a/src/utils/widgets/output-widget.cpp
 +++ b/src/utils/widgets/output-widget.cpp
 @@ -1,3 +1,6 @@
@@ -92718,22 +92718,52 @@ index 1b130e7..563608e 100644
  
  	if (strcmp(output_type, "record") == 0) {
  		outputButton->setIcon(create2StateIcon(":/aitum/media/recording.svg", ":/aitum/media/record.svg"));
-@@ -469,7 +517,43 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -469,7 +517,73 @@ bool OutputWidget::StartOutput(bool automated)
  		return false;
  	}
  
 +	/* Floppa Studio: an Instagram output on the main 16:9 canvas would be cropped to the middle by Instagram,
-+	 * so it uses the 9:16 "Instagram" canvas (made if needed) with the turned view */
++	 * so it uses the 9:16 "Instagram" canvas (made if needed) with the turned view.
++	 * The canvas and the scaling that count are those of each video encoder (video_encoders[]: GetVideoEncoder reads
++	 * them there); the output's own "canvas" is only used when it has no encoder list. Before 0.6.8 only that one was
++	 * changed, so an output set up on Main kept streaming 16:9 at 1920x1080 (Kian's live, 2026-12-16). A landscape
++	 * scaling (width >= height) is turned off: the Instagram canvas is already 1080x1920. */
 +	{
 +		const QString nm = QString::fromUtf8(obs_data_get_string(settings, "name"));
-+		const char *cv = obs_data_get_string(settings, "canvas");
-+		auto main_canvas = obs_get_main_canvas();
-+		const bool onMain = !cv || !*cv || strcmp(cv, obs_canvas_get_name(main_canvas)) == 0;
-+		obs_canvas_release(main_canvas);
-+		if (nm.contains(QStringLiteral("instagram"), Qt::CaseInsensitive) && onMain &&
-+		    floppa_ensure_instagram_canvas()) {
-+			obs_data_set_string(settings, "canvas", "Instagram");
-+			blog(LOG_INFO, "[Aitum Stream Suite] '%s' moved to the Instagram canvas", nm.toUtf8().constData());
++		if (nm.contains(QStringLiteral("instagram"), Qt::CaseInsensitive)) {
++			auto main_canvas = obs_get_main_canvas();
++			const std::string mainName = main_canvas ? obs_canvas_get_name(main_canvas) : "Main";
++			obs_canvas_release(main_canvas);
++			auto onMain = [&mainName](obs_data_t *d) {
++				const char *cv = obs_data_get_string(d, "canvas");
++				return !cv || !*cv || mainName == cv;
++			};
++			auto moveToInstagram = [](obs_data_t *d) {
++				obs_data_set_string(d, "canvas", "Instagram");
++				if (obs_data_get_bool(d, "scale") && obs_data_get_int(d, "width") >= obs_data_get_int(d, "height"))
++					obs_data_set_bool(d, "scale", false);
++			};
++			bool needs = onMain(settings);
++			auto encs = obs_data_get_array(settings, "video_encoders");
++			for (size_t i = 0; i < obs_data_array_count(encs); i++) {
++				auto item = obs_data_array_item(encs, i);
++				if (item && onMain(item))
++					needs = true;
++				obs_data_release(item);
++			}
++			if (needs && floppa_ensure_instagram_canvas()) {
++				if (onMain(settings))
++					moveToInstagram(settings);
++				for (size_t i = 0; i < obs_data_array_count(encs); i++) {
++					auto item = obs_data_array_item(encs, i);
++					if (item && onMain(item))
++						moveToInstagram(item);
++					obs_data_release(item);
++				}
++				blog(LOG_INFO, "[Aitum Stream Suite] '%s' moved to the Instagram canvas",
++				     nm.toUtf8().constData());
++			}
++			obs_data_array_release(encs);
 +		}
 +	}
 +
@@ -92762,7 +92792,7 @@ index 1b130e7..563608e 100644
  	if (!automated && (output_type[0] == '\0' || strcmp(output_type, "stream") == 0)) {
  
  		bool warnBeforeStreamStart =
-@@ -1041,6 +1125,101 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -1041,6 +1155,101 @@ bool OutputWidget::StartOutput(bool automated)
  	return true;
  }
  
@@ -92864,7 +92894,7 @@ index 1b130e7..563608e 100644
  obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced, bool is_record, const char *output_name,
  					     bool automated)
  {
-@@ -1088,6 +1267,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1088,6 +1297,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  			}
  		} else {
  			auto venc_name = obs_data_get_string(settings, "video_encoder");
@@ -92879,7 +92909,7 @@ index 1b130e7..563608e 100644
  			if (!venc_name || venc_name[0] == '\0') {
  				if (main) {
  					//use main encoder
-@@ -1110,17 +1297,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1110,17 +1327,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						main_output = obs_frontend_get_streaming_output();
  					}
  
@@ -92902,7 +92932,7 @@ index 1b130e7..563608e 100644
  					}
  					auto vei = (int)obs_data_get_int(settings, "video_encoder_index");
  					venc = obs_output_get_video_encoder2(main_output, vei);
-@@ -1167,8 +1350,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1167,8 +1380,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						&d);
  
  					if (!venc) {
@@ -92913,7 +92943,7 @@ index 1b130e7..563608e 100644
  						const char *vencid = "obs_x264";
  						for (auto &videoEncoderId : videoEncoderIds) {
  							if (EncoderAvailable(videoEncoderId)) {
-@@ -1185,6 +1368,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1185,6 +1398,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						auto video_settings = obs_data_create();
  						obs_data_set_string(video_settings, "rate_control", "CBR");
  						obs_data_set_int(video_settings, "bitrate", 6000);
@@ -92921,7 +92951,7 @@ index 1b130e7..563608e 100644
  						obs_encoder_update(venc, video_settings);
  						obs_data_release(video_settings);
  					} else {
-@@ -1215,8 +1399,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1215,8 +1429,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  				if (scale) {
  					obs_encoder_set_scaled_size(venc, (uint32_t)obs_data_get_int(settings, "width"),
  								    (uint32_t)obs_data_get_int(settings, "height"));
@@ -92931,7 +92961,7 @@ index 1b130e7..563608e 100644
  				}
  
  				enum video_format video_format = (enum video_format)obs_data_get_int(settings, "color_format");
-@@ -1388,6 +1571,69 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
+@@ -1388,6 +1601,69 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
  	settings = data;
  	obs_data_addref(settings);
  	UpdateCanvas();
@@ -93001,7 +93031,7 @@ index 1b130e7..563608e 100644
  }
  
  void OutputWidget::UpdateCanvas()
-@@ -1494,6 +1740,19 @@ void OutputWidget::StopOutput()
+@@ -1494,6 +1770,19 @@ void OutputWidget::StopOutput()
  	}
  }
  
