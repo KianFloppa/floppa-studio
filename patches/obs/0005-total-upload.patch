@@ -1,0 +1,143 @@
+diff --git a/frontend/widgets/OBSBasicStatusBar.cpp b/frontend/widgets/OBSBasicStatusBar.cpp
+index 010e05e..aedaea2 100644
+--- a/frontend/widgets/OBSBasicStatusBar.cpp
++++ b/frontend/widgets/OBSBasicStatusBar.cpp
+@@ -3,6 +3,11 @@
+ 
+ #include <widgets/OBSBasic.hpp>
+ 
++#include <algorithm>
++#include <map>
++#include <string>
++#include <vector>
++
+ #include "moc_OBSBasicStatusBar.cpp"
+ 
+ static constexpr int bitrateUpdateSeconds = 2;
+@@ -39,6 +44,14 @@ OBSBasicStatusBar::OBSBasicStatusBar(QWidget *parent)
+ 	addPermanentWidget(statusWidget, 1);
+ 	setMinimumHeight(statusWidget->height());
+ 
++	/* Floppa Studio: multistream outputs can be live while the main stream is off; keep the upload number going */
++	auto uploadTimer = new QTimer(this);
++	connect(uploadTimer, &QTimer::timeout, this, [this] {
++		if (!active)
++			UpdateBandwidth();
++	});
++	uploadTimer->start(1000);
++
+ 	UpdateIcons();
+ 	connect(App(), &OBSApp::StyleChanged, this, &OBSBasicStatusBar::UpdateIcons);
+ 
+@@ -161,50 +174,85 @@ void OBSBasicStatusBar::UpdateDelayMsg()
+ 	}
+ }
+ 
++/* Floppa Studio: the upload shown at the bottom is the sum of every stream that is live (main stream plus all
++ * multistream outputs), not only the main one. Hovering it lists each output with its own share. */
++struct FloppaBytes {
++	uint64_t bytes = 0;
++	uint64_t time = 0;
++};
++
+ void OBSBasicStatusBar::UpdateBandwidth()
+ {
+-	if (!streamOutput) {
+-		return;
+-	}
+-
+ 	if (++seconds < bitrateUpdateSeconds) {
+ 		return;
+ 	}
++	seconds = 0;
+ 
+-	OBSOutput output = OBSGetStrongRef(streamOutput);
+-	if (!output) {
++	static std::map<std::string, FloppaBytes> last;
++	struct Row {
++		std::string name;
++		double kbps;
++	};
++	std::vector<Row> rows;
++	std::map<std::string, FloppaBytes> now;
++	const uint64_t t = os_gettime_ns();
++
++	struct EnumData {
++		std::vector<obs_output_t *> outs;
++	} data;
++	obs_enum_outputs(
++		[](void *param, obs_output_t *out) {
++			if (obs_output_active(out) && (obs_output_get_flags(out) & OBS_OUTPUT_SERVICE))
++				static_cast<EnumData *>(param)->outs.push_back(out);
++			return true;
++		},
++		&data);
++
++	for (obs_output_t *out : data.outs) {
++		std::string name = obs_output_get_name(out);
++		const uint64_t bytes = obs_output_get_total_bytes(out);
++		now[name] = {bytes, t};
++		auto it = last.find(name);
++		double kbps = 0.0;
++		if (it != last.end() && bytes >= it->second.bytes && t > it->second.time)
++			kbps = double(bytes - it->second.bytes) * 8.0 / (double(t - it->second.time) / 1e9) / 1000.0;
++		if (name == "adv_stream" || name == "simple_stream")
++			name = "Main stream";
++		rows.push_back({name, kbps});
++	}
++	last.swap(now);
++
++	if (rows.empty()) {
++		if (!active && statusWidget->ui->kbps->isVisible())
++			statusWidget->ui->kbps->hide();
+ 		return;
+ 	}
+ 
+-	uint64_t bytesSent = obs_output_get_total_bytes(output);
+-	uint64_t bytesSentTime = os_gettime_ns();
+-
+-	if (bytesSent < lastBytesSent) {
+-		bytesSent = 0;
+-	}
+-	if (bytesSent == 0) {
+-		lastBytesSent = 0;
+-	}
+-
+-	uint64_t bitsBetween = (bytesSent - lastBytesSent) * 8;
++	double total = 0.0;
++	for (auto &r : rows)
++		total += r.kbps;
++	std::sort(rows.begin(), rows.end(), [](const Row &a, const Row &b) { return a.kbps > b.kbps; });
+ 
+-	double timePassed = double(bytesSentTime - lastBytesSentTime) / 1000000000.0;
++	auto fmt = [](double kbps) {
++		return kbps >= 10000.0 ? QString::number(kbps / 1000.0, 'f', 1) + QStringLiteral(" Mbps")
++				       : QString::number(kbps, 'f', 0) + QStringLiteral(" kbps");
++	};
+ 
+-	double kbitsPerSec = double(bitsBetween) / timePassed / 1000.0;
+-
+-	QString text;
+-	text += QString::number(kbitsPerSec, 'f', 0) + QString(" kbps");
++	QString text = fmt(total);
++	if (rows.size() > 1)
++		text += QStringLiteral(" (%1 streams)").arg(rows.size());
++	QString tip = QStringLiteral("Upload used by each stream:");
++	for (auto &r : rows)
++		tip += QStringLiteral("\n%1: %2").arg(QString::fromStdString(r.name), fmt(r.kbps));
++	tip += QStringLiteral("\nTotal: %1").arg(fmt(total));
+ 
+ 	statusWidget->ui->kbps->setText(text);
++	statusWidget->ui->kbps->setToolTip(tip);
+ 	statusWidget->ui->kbps->setMinimumWidth(statusWidget->ui->kbps->width());
+ 
+ 	if (!statusWidget->ui->kbps->isVisible()) {
+ 		statusWidget->ui->kbps->show();
+ 	}
+-
+-	lastBytesSent = bytesSent;
+-	lastBytesSentTime = bytesSentTime;
+-	seconds = 0;
+ }
+ 
+ void OBSBasicStatusBar::UpdateCPUUsage()
