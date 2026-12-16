@@ -40,14 +40,15 @@ GPU/RAM in the bottom bar, removed: scene switcher, captions, FreeType text, Lum
 WebSocket this-PC-only by default; StreamChat item (bottom bar, Tools, Help); beta channel.
 
 ## Open
-1. Done 2026-12-16: StreamChat 0.5.5 connects by itself (docs/STREAMCHAT.md). Kian to confirm "StreamChat:
-   connected" in the bottom bar. Small follow-up: write `%APPDATA%\FloppaStudio\app-path.txt` at start.
-2. (was: copy the WebSocket password by hand; no longer needed)
-3. **Native "Game event popups" source** (FINALS DATA popups without a browser source) in a Rust plugin: first step
-   is the Rust plugin base in the cloud build (docs/NATIVE.md). Name it neutrally, not after THE FINALS.
-4. Alerts replacing StreamElements need their own editor first: a separate project, not started.
-5. HQCBR vs CBR: Kian may record the same scene twice to compare; if HQCBR is as good or better, CBR can leave the
+1. Kian to confirm "StreamChat: connected" in the bottom bar (StreamChat 0.5.5+ connects by itself, docs/STREAMCHAT.md).
+2. Native sources are all in stable (0.7.0-0.7.5): FINALS DATA pop-ups, Stream alerts (Settings, Stream alerts page),
+   StreamChat chat. Kian swaps his browser sources himself: the FINALS DATA "Browser" source, the two StreamElements
+   alerts (keep one if tips come in through StreamElements: StreamChat doesn't get those), ChatIS. inStreamly stays a
+   browser source (an ad service's own page).
+3. HQCBR vs CBR: Kian may record the same scene twice to compare; if HQCBR is as good or better, CBR can leave the
    AMD list.
-6. Advanced Mask filter (on cam1, switched off) is not in Floppa Studio; add the plugin if Kian turns it on again.
-7. Browser shader compiler (24.5 MB in obs-browser): keep until tested.
-8. Search indexing of the .pages.dev sites: undecided (daily requests, links from the .com sites, or own domains).
+4. Advanced Mask filter (on cam1, switched off) is not in Floppa Studio; add the plugin if Kian turns it on again.
+5. Browser shader compiler (24.5 MB in obs-browser): keep until tested.
+6. Search indexing of the .pages.dev sites: undecided (daily requests, links from the .com sites, or own domains).
+7. Actions moved to their Node 24 versions on 2026-12-16 (checkout v7, upload-artifact v7, download-artifact v8,
+   cache v6): the first build after that (0.7.5) is the test.

@@ -10,7 +10,7 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run the script like on Kian's PC (no Visual Studio from this machine is used)
         shell: cmd
         env:

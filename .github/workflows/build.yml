@@ -25,20 +25,20 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Same toolchain as the local build script (tools/floppa_studio_build.bat): MSVC 14.44, ATL and the Windows SDK
       # unpacked from Microsoft's servers (build/portable_msvc.ps1), Ninja, and a compile cache. The folders are
       # kept between builds, so after the first build only changed files are compiled. (Before 0.4.2: the runner's
       # Visual Studio plus a 4-minute ATL install, MSBuild and a separate 32-bit build.)
       - name: Restore compiler
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: C:\fs-msvc
           key: msvc-${{ hashFiles('build/portable_msvc.ps1') }}
 
       - name: Restore compile cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: C:\fs-sccache
           key: sccache-${{ github.run_id }}
@@ -47,7 +47,7 @@ jobs:
       # Rust import tool (import/): its build folder is kept, keyed on its sources, so it is only built when it changed
       - name: Restore import tool build
         id: importcache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: C:\fs-import
           key: import-${{ hashFiles('import/**') }}
@@ -80,7 +80,7 @@ jobs:
         run: ./build/build.ps1
 
       - name: Upload build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: FloppaStudio-windows-x64
           path: |
@@ -93,7 +93,7 @@ jobs:
           compression-level: 0
 
       - name: Upload debug symbols
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: FloppaStudio-windows-x64-pdbs
           path: dist/FloppaStudio-windows-x64-pdbs.zip
@@ -108,8 +108,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: FloppaStudio-windows-x64
           path: dist
