@@ -1,7 +1,8 @@
 [
   {
     "version": "0.6.11",
-    "notes": "Instagram output uses Instagram's recommended 720 x 1280 (1080 x 1920 showed only gray on Instagram). Stream start buttons are yellow while the stream delay fills at the start and while it is ending, green only while the stream really goes out."
+    "notes": "Instagram output uses Instagram's recommended 720 x 1280 (1080 x 1920 showed only gray on Instagram). Stream start buttons are yellow while the stream delay fills at the start and while it is ending, green only while the stream really goes out.",
+    "date": "2026-12-16"
   },
   {
     "version": "0.6.10",
