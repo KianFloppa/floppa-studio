@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.6.0",
+    "notes": "Color Format lists keep only NV12 and P010 (the rest no platform takes; a setting already using one keeps it), P010 is greyed out for H.264 outputs, HQCBR is marked recommended, and multistream outputs show the platform's bitrate numbers under Bitrate. Works with Floppa StreamChat 0.5.5, which connects by itself.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.5.9",
     "notes": "New: beta versions. Help, Get beta versions gives you new things earlier; switch it off to go back to stable. About, the window title and the update notice say Stable or Beta.",
     "date": "2026-12-16"
