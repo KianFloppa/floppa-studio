@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.7.3",
+    "notes": "New source StreamChat chat (native): the chat of every platform from Floppa StreamChat with tags, badges and emotes, ChatIS-like look (size, font, shadow, outline, fade), without a browser source.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.7.2",
     "notes": "New page Settings, Stream alerts: everything for the alerts in one place (which alerts, sounds, seconds, font, volume, test buttons), with export and import as a .txt file. The alerts source itself keeps only size and position and shows an example while its settings are open.",
     "date": "2026-12-16"
