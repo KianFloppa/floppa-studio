@@ -188,6 +188,7 @@ DIFF = [
     ("CoreAudio AAC (a Mac encoder)", "yes", "taken out (FFmpeg AAC stays)"),
     ("VLC video source, VST audio plugins, WebRTC output", "yes", "taken out"),
     ("Lua and Python scripts", "yes", "taken out"),
+    ("Automatic Scene Switcher, Captions, FreeType text", "yes", "taken out (Output Timer and the normal Text source stay)"),
     ("Virtual camera", "yes", "taken out"),
     ("Updater, What's New window, crash and log uploads", "yes", "taken out; a short notice when a new version is out"),
     ("Service list and capture list downloads", "from the OBS servers", "come with each release"),
@@ -418,7 +419,8 @@ VS_GROUPS = [
       "Built-in stream, record, backtrack and virtual camera rows in Outputs (only the platforms are listed)",
       "Lua and Python scripts", "Virtual camera", "VLC video source", "VST audio plugins", "WebRTC/WHIP output",
       "Twitch and YouTube account login (stream keys work as usual)", "The input overlay's second-PC tool (Floppa Studio is a one-PC setup)",
-      "British English next to US English (one English)", "Template scenes other than Gaming, and their preview pictures", "The LUT filter's example files"]),
+      "British English next to US English (one English)", "Template scenes other than Gaming, and their preview pictures", "The LUT filter's example files",
+      "The Automatic Scene Switcher and Captions in the Tools menu (Output Timer stays)", "Text (FreeType 2), a second text source next to the normal Text"]),
 ]
 
 
