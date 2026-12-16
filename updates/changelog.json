@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.5.8",
+    "notes": "The Floppa StreamChat item in the bottom bar is now plain text with a status dot and a menu (status, open the app, the website, hide). Connected shows once StreamChat supports it.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.5.7",
     "notes": "Floppa StreamChat links in the Tools menu, Help menu and bottom bar. The WebSocket server only takes connections from this PC unless you allow other devices (a server that was already on keeps working as before), and it gets ready for StreamChat to connect by itself.",
     "date": "2026-12-16"
@@ -11,7 +16,7 @@
   },
   {
     "version": "0.5.5",
-    "notes": "The Luma Wipe transition and its wipe pictures are removed. Fade, Cut, Swipe, Slide, Stinger and Fade to Color stay.",
+    "notes": "The Luma Wipe transition and its wipe pictures are removed. Fade, Cut, Swipe, Slide, Stinger and Fade to Color stay. Dropped frames count every live stream with a per-platform split on hover, Studio-Mode-only hotkeys are gone from the list, the Instagram view has hotkeys, outputs on Automatic get encoder settings made for their platform (your own picks never change), and TikTok lists HEVC again.",
     "date": "2026-12-16"
   },
   {

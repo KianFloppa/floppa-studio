@@ -17,10 +17,19 @@ Two separate apps. Each one works fully without the other; when both are on the 
   `{"address": "ws://127.0.0.1:<port>", "password": "...", "app": "Floppa Studio"}`. It is removed when the server
   stops. It sits in the Windows user's own profile.
 
+## Bottom bar item (0.5.8)
+
+Plain text before "Delay": "StreamChat: connected" (green dot), "not connected" (yellow: on this PC), "not on this PC"
+(grey). A click opens a menu: the status, "Open Floppa StreamChat" (only when app-path.txt names an existing exe),
+"Floppa StreamChat website (opens your browser)" and "Show in the bottom bar". The same menu is in Tools and Help.
+"Connected": StreamChat calls the vendor request `streamchat_hello` (vendor `aitum-stream-suite`) every 5 seconds;
+Floppa Studio shows "connected" for 15 seconds after the last one.
+
 ## What Floppa StreamChat still needs (later, after its current release)
 
 1. Write its own exe path to `%LOCALAPPDATA%\FloppaStreamChat\app-path.txt` at every start (so "Open" works).
-2. Read `%APPDATA%\FloppaStudio\streamchat-link.json` and connect by itself; keep the manual address and password as a
+2. Call `streamchat_hello` every 5 seconds while connected.
+3. Read `%APPDATA%\FloppaStudio\streamchat-link.json` and connect by itself; keep the manual address and password as a
    fallback. Show "Get Floppa Studio" / "Open Floppa Studio" in its own menu.
 
 ## Later
