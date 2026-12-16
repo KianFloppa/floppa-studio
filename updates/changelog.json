@@ -1,7 +1,18 @@
 [
   {
+    "version": "0.6.16",
+    "notes": "Instagram output: 30 fps by default (Instagram's recommendation; at 60 fps the live could freeze or turn gray on phones). Only if you never chose its FPS; the FPS field shows 30 and you can change it.",
+    "date": "2026-12-16"
+  },
+  {
+    "version": "0.7.0-beta.4",
+    "notes": "Beta: everything in 0.6.15 plus the Rust source \"FINALS DATA pop-ups (native)\".",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.6.15",
-    "notes": "Settings, Output: the main stream encoder also only offers CBR and HQCBR (quality modes stay for recordings)."
+    "notes": "Settings, Output: the main stream encoder also only offers CBR and HQCBR (quality modes stay for recordings).",
+    "date": "2026-12-16"
   },
   {
     "version": "0.7.0-beta.3",

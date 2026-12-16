@@ -92749,7 +92749,7 @@ index 7bf7010..df562cd 100644
 -	obs_websocket_vendor_unregister_request(vendor, "reset_browser_panel");
  }
 diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
-index 1b130e7..ebebbd0 100644
+index 1b130e7..8b7ab3e 100644
 --- a/src/utils/widgets/output-widget.cpp
 +++ b/src/utils/widgets/output-widget.cpp
 @@ -1,3 +1,6 @@
@@ -92871,7 +92871,7 @@ index 1b130e7..ebebbd0 100644
  void OutputWidget::output_stop(void *data, calldata_t *calldata)
  {
  	UNUSED_PARAMETER(calldata);
-@@ -469,7 +539,99 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -469,7 +539,119 @@ bool OutputWidget::StartOutput(bool automated)
  		return false;
  	}
  
@@ -92933,6 +92933,26 @@ index 1b130e7..ebebbd0 100644
 +					obs_data_set_string(ves, "rate_control", "CBR");
 +				obs_data_release(ves);
 +			}
++			/* Instagram recommends 30 fps ("30 fps is recommended" for Live Producer, 60 only supported). Kian's live
++			 * at 60 fps froze or went gray on Android phones (2026-12-16). An Instagram output that never had its FPS
++			 * chosen gets 30 (half of a 50 fps or faster canvas); a chosen FPS is kept. It is saved, so the output's
++			 * FPS field shows it. */
++			{
++				auto igCanvas = obs_get_canvas_by_name("Instagram");
++				video_t *igVideo = igCanvas ? obs_canvas_get_video(igCanvas) : nullptr;
++				const struct video_output_info *vi = igVideo ? video_output_get_info(igVideo) : nullptr;
++				const bool fast = vi && vi->fps_den && vi->fps_num / vi->fps_den >= 50;
++				obs_canvas_release(igCanvas);
++				for (size_t i = 0; fast && i < obs_data_array_count(encs); i++) {
++					auto item = obs_data_array_item(encs, i);
++					if (item && !obs_data_has_user_value(item, "frame_rate_divisor")) {
++						obs_data_set_int(item, "frame_rate_divisor", 2);
++						blog(LOG_INFO, "[Aitum Stream Suite] '%s': 30 fps (Instagram's recommendation)",
++						     nm.toUtf8().constData());
++					}
++					obs_data_release(item);
++				}
++			}
 +			obs_data_array_release(encs);
 +			/* Instagram takes audio up to 256 kbps (Live Producer's specs); more can leave the stream silent */
 +			if (auto aes = obs_data_get_obj(settings, "audio_encoder_settings")) {
@@ -92971,7 +92991,7 @@ index 1b130e7..ebebbd0 100644
  	if (!automated && (output_type[0] == '\0' || strcmp(output_type, "stream") == 0)) {
  
  		bool warnBeforeStreamStart =
-@@ -514,8 +676,10 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -514,8 +696,10 @@ bool OutputWidget::StartOutput(bool automated)
  		signal_handler_t *signal = obs_output_get_signal_handler(vco);
  		signal_handler_disconnect(signal, "start", output_start, this);
  		signal_handler_disconnect(signal, "stop", output_stop, this);
@@ -92982,7 +93002,7 @@ index 1b130e7..ebebbd0 100644
  
  		obs_output_set_media(vco, obs_canvas_get_video(canvas), obs_get_audio());
  		if (!obs_output_start(vco)) {
-@@ -620,8 +784,10 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -620,8 +804,10 @@ bool OutputWidget::StartOutput(bool automated)
  		signal_handler_t *signal = obs_output_get_signal_handler(output);
  		signal_handler_disconnect(signal, "start", output_start, this);
  		signal_handler_disconnect(signal, "stop", output_stop, this);
@@ -92993,7 +93013,7 @@ index 1b130e7..ebebbd0 100644
  
  		if (!obs_output_start(output)) {
  			obs_output_release(output);
-@@ -1008,11 +1174,13 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -1008,11 +1194,13 @@ bool OutputWidget::StartOutput(bool automated)
  	signal_handler_t *signal = obs_output_get_signal_handler(output);
  	signal_handler_disconnect(signal, "start", output_start, this);
  	signal_handler_disconnect(signal, "stop", output_stop, this);
@@ -93007,7 +93027,7 @@ index 1b130e7..ebebbd0 100644
  	if (extraButton) {
  		signal_handler_connect(signal, "saved", replay_saved, this);
  	}
-@@ -1041,6 +1209,101 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -1041,6 +1229,101 @@ bool OutputWidget::StartOutput(bool automated)
  	return true;
  }
  
@@ -93109,7 +93129,7 @@ index 1b130e7..ebebbd0 100644
  obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced, bool is_record, const char *output_name,
  					     bool automated)
  {
-@@ -1088,6 +1351,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1088,6 +1371,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  			}
  		} else {
  			auto venc_name = obs_data_get_string(settings, "video_encoder");
@@ -93124,7 +93144,7 @@ index 1b130e7..ebebbd0 100644
  			if (!venc_name || venc_name[0] == '\0') {
  				if (main) {
  					//use main encoder
-@@ -1110,17 +1381,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1110,17 +1401,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						main_output = obs_frontend_get_streaming_output();
  					}
  
@@ -93147,7 +93167,7 @@ index 1b130e7..ebebbd0 100644
  					}
  					auto vei = (int)obs_data_get_int(settings, "video_encoder_index");
  					venc = obs_output_get_video_encoder2(main_output, vei);
-@@ -1167,8 +1434,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1167,8 +1454,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						&d);
  
  					if (!venc) {
@@ -93158,7 +93178,7 @@ index 1b130e7..ebebbd0 100644
  						const char *vencid = "obs_x264";
  						for (auto &videoEncoderId : videoEncoderIds) {
  							if (EncoderAvailable(videoEncoderId)) {
-@@ -1185,6 +1452,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1185,6 +1472,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						auto video_settings = obs_data_create();
  						obs_data_set_string(video_settings, "rate_control", "CBR");
  						obs_data_set_int(video_settings, "bitrate", 6000);
@@ -93166,7 +93186,7 @@ index 1b130e7..ebebbd0 100644
  						obs_encoder_update(venc, video_settings);
  						obs_data_release(video_settings);
  					} else {
-@@ -1215,8 +1483,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1215,8 +1503,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  				if (scale) {
  					obs_encoder_set_scaled_size(venc, (uint32_t)obs_data_get_int(settings, "width"),
  								    (uint32_t)obs_data_get_int(settings, "height"));
@@ -93176,7 +93196,7 @@ index 1b130e7..ebebbd0 100644
  				}
  
  				enum video_format video_format = (enum video_format)obs_data_get_int(settings, "color_format");
-@@ -1336,6 +1603,9 @@ void OutputWidget::CheckActive()
+@@ -1336,6 +1623,9 @@ void OutputWidget::CheckActive()
  			activeTimer.start(500);
  		} else {
  			activeTimer.stop();
@@ -93186,7 +93206,7 @@ index 1b130e7..ebebbd0 100644
  			if (extraButton) {
  				extraButton->setText("");
  			} else {
-@@ -1388,6 +1658,157 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
+@@ -1388,6 +1678,157 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
  	settings = data;
  	obs_data_addref(settings);
  	UpdateCanvas();
@@ -93344,7 +93364,7 @@ index 1b130e7..ebebbd0 100644
  }
  
  void OutputWidget::UpdateCanvas()
-@@ -1494,6 +1915,19 @@ void OutputWidget::StopOutput()
+@@ -1494,6 +1935,19 @@ void OutputWidget::StopOutput()
  	}
  }
  
