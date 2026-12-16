@@ -12,7 +12,9 @@ import datetime, json, pathlib, sys, zoneinfo
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 info = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8-sig"))
 spec = json.loads((ROOT / "floppa.json").read_text(encoding="utf-8"))
-assert info["version"] == spec["version"], f"build is {info['version']}, floppa.json says {spec['version']}"
+# a beta can be built from its own branch (native features are tried there first), so main's floppa.json may still
+# name the stable version
+assert info["version"] == spec["version"] or "-beta." in info["version"], f"build is {info['version']}, floppa.json says {spec['version']}"
 date = sys.argv[2] if len(sys.argv) > 2 else datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Berlin")).date().isoformat()
 rel = {"version": info["version"], "date": date, "sha256": info["sha256"], "sizeMB": info["sizeMB"],
        "obs": info["obs"], "aitum": info["aitum"],

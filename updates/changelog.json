@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.7.0-beta.1",
+    "notes": "Beta: new source \"FINALS DATA pop-ups (native)\", written in Rust. It shows the FINALS DATA app's rank pop-ups and the lobby ranks panel like the browser source, without a hidden browser. Everything in 0.6.12 too.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.6.12",
     "notes": "Instagram output: its size is no longer changed by Floppa Studio (0.6.11 forced 720 x 1280; the Instagram canvas scaled to 1920 x 1080 is what works on Instagram, and stays as you set it).",
     "date": "2026-12-16"
