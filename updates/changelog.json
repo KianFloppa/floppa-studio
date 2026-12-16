@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.5.3",
+    "notes": "The stream delay now always shows in the bottom bar when it is switched on (for example Delay (15 sec)), not only while live. It covers the main stream and every multistream output without its own delay.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.5.2",
     "notes": "Encoder lists per platform only show codecs that platform takes, with the most efficient one marked recommended (AMD AV1 for YouTube, AMD H.264 for Twitch, Kick, TikTok and Instagram). Instagram outputs use Instagram's own settings automatically, extra outputs start even when the main stream is off, hotkeys and encoder sharing are folded away, Instagram shows its own icon, the Multistream settings icons are visible in dark mode, the extra Multistream General page is gone,, scaling always uses Lanczos (the other filters are gone), and the patch notes link in the update window can be clicked.",
     "date": "2026-12-16"

@@ -1,0 +1,59 @@
+diff --git a/frontend/widgets/OBSBasicStatusBar.cpp b/frontend/widgets/OBSBasicStatusBar.cpp
+index aedaea2..2656c53 100644
+--- a/frontend/widgets/OBSBasicStatusBar.cpp
++++ b/frontend/widgets/OBSBasicStatusBar.cpp
+@@ -1,4 +1,6 @@
+ #include "OBSBasicStatusBar.hpp"
++
++#include <QTimer>
+ #include "ui_StatusBarWidget.h"
+ 
+ #include <widgets/OBSBasic.hpp>
+@@ -38,6 +40,11 @@ OBSBasicStatusBar::OBSBasicStatusBar(QWidget *parent)
+ 	statusWidget->ui->recordIcon->setPixmap(recordingInactivePixmap);
+ 	statusWidget->ui->recordTime->setDisabled(true);
+ 	statusWidget->ui->delayFrame->hide();
++
++	/* Floppa Studio: keep the delay note at the bottom in step with the settings */
++	auto floppaDelayTimer = new QTimer(this);
++	connect(floppaDelayTimer, &QTimer::timeout, this, &OBSBasicStatusBar::UpdateDelayMsg);
++	floppaDelayTimer->start(2000);
+ 	statusWidget->ui->issuesFrame->hide();
+ 	statusWidget->ui->kbps->hide();
+ 
+@@ -139,6 +146,7 @@ void OBSBasicStatusBar::Deactivate()
+ 		delaySecStopping = 0;
+ 		reconnectTimeout = 0;
+ 		active = false;
++		UpdateDelayMsg(); /* Floppa Studio: keep showing the delay setting */
+ 		overloadedNotify = true;
+ 
+ 		statusWidget->ui->statusIcon->setPixmap(inactivePixmap);
+@@ -149,6 +157,27 @@ void OBSBasicStatusBar::UpdateDelayMsg()
+ {
+ 	QString msg;
+ 
++	/* Floppa Studio: when the stream delay is switched on, show it at the bottom all the time, not only while live.
++	 * The same delay applies to every multistream output that has no custom delay of its own. */
++	if (!delaySecTotal) {
++		OBSBasic *main = qobject_cast<OBSBasic *>(parent());
++		const bool on = main && config_get_bool(main->Config(), "Output", "DelayEnable");
++		const int sec = on ? (int)config_get_int(main->Config(), "Output", "DelaySec") : 0;
++		if (sec > 0) {
++			statusWidget->ui->delayInfo->setText(QTStr("Basic.StatusBar.Delay").arg(QString::number(sec)));
++			statusWidget->ui->delayInfo->setToolTip(
++				QStringLiteral("Stream delay is on: viewers see everything %1 seconds later. It applies to the "
++					       "main stream and every multistream output without its own delay. Change it in "
++					       "Settings, Advanced, Stream Delay.")
++					.arg(sec));
++			statusWidget->ui->delayFrame->show();
++		} else {
++			statusWidget->ui->delayInfo->setText("");
++			statusWidget->ui->delayFrame->hide();
++		}
++		return;
++	}
++
+ 	if (delaySecTotal) {
+ 		if (delaySecStarting && !delaySecStopping) {
+ 			msg = QTStr("Basic.StatusBar.DelayStartingIn");
