@@ -1,6 +1,6 @@
 # Floppa Studio status (handoff, 2026-12-16)
 
-Newest release: **0.6.1 Stable** (2026-12-16; 0.6.0 the same morning). Kian uninstalled his old OBS on 2026-12-16
+Newest release: **0.6.2 Stable** (2026-12-16; 0.6.0 and 0.6.1 the same morning). Kian uninstalled his old OBS on 2026-12-16
 and streams with Floppa Studio only; game capture in THE FINALS works.
 
 ## How releases work now
@@ -22,6 +22,12 @@ use one keep it), P010 greyed out for H.264 outputs, HQCBR (recommended), platfo
 multistream outputs (Twitch 6,000 / Kick 8,000 / YouTube AV1 12,000-24,000 / Instagram 2,250-6,000, checked
 2026-12-16). 0.6.1: tray menu with Check For Updates, no Virtual Camera entry, Replay Buffer entry only while the
 replay buffer is on; faster cloud builds (version define only on 3 files, patches/obs/0019; Rust import tool cached).
+0.6.2: multistream output FPS list = canvas rate, 30 (and 60 where the canvas allows) and Custom (only whole divisors
+of the canvas rate are possible in libobs); Color Space cut to Rec. 709 (Kian approved cutting sRGB, 601, 2100 PQ/HLG)
+in Settings > Advanced and on outputs; "(recommended)" on NV12, Rec. 709 and Full (Kian chose Full over Limited
+after hearing Limited is the usual advice; defaults were not changed). Site: new /questions/ page (Stream Deck,
+remote control apps, OBS import, StreamChat), in the top menu; add new "does it work with X" answers there (QA in
+tools/build_site.py), not on the home page.
 Build time before: about 7.5 min with an unchanged frontend, 10 min when much changed; the first build after 0019
 still recompiles the frontend once.
 

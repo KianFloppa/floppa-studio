@@ -21,6 +21,7 @@ import html
 import io
 import json
 import pathlib
+import re
 import zoneinfo
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -95,7 +96,8 @@ def asset_v(name):
 
 # ---------------------------------------------------------------- page frame
 
-NAV = [("/features/", "Features"), ("/vs-obs/", "vs OBS"), ("/anti-cheat/", "Game capture"), ("/patch-notes/", "Patch notes")]
+NAV = [("/features/", "Features"), ("/vs-obs/", "vs OBS"), ("/anti-cheat/", "Game capture"), ("/questions/", "Questions"),
+       ("/patch-notes/", "Patch notes")]
 
 
 def header(path):
@@ -521,6 +523,58 @@ def anti_cheat():
          main, crumb="Game capture")
 
 
+# Questions and answers: one place for "does it work with X" questions, so the home page stays short. Each entry is
+# (question, answer as HTML); the plain-text answer for search engines is made from it.
+QA = [
+    ("Does Floppa Studio work with a Stream Deck?",
+     "<p>Yes. The OBS Studio actions in the Stream Deck app (switch scene, start and stop the stream or recording, mute a "
+     "source and so on) work through the WebSocket server, which Floppa Studio keeps complete.</p>"
+     "<ol><li>In Floppa Studio open <b>Tools &gt; WebSocket Server Settings</b>, make sure the server is on, press "
+     "<b>Show Connect Info</b> and copy the password.</li>"
+     "<li>In the Stream Deck app, put an <b>OBS Studio</b> action (for example <b>Scene</b>) on a button. When it asks for "
+     "the connection, enter <b>127.0.0.1</b>, port <b>4455</b> and that password.</li></ol>"
+     "<p>The Stream Deck app may not find the password by itself the way it does with OBS Studio, because Floppa Studio "
+     "keeps its settings in its own folder: type it in once. The server only takes connections from this PC by default, "
+     "which is right for a Stream Deck on the same PC. A plain <b>Hotkey</b> button with a shortcut from "
+     "<b>Settings &gt; Hotkeys</b> works too, without any connection. The separate multistream outputs (one per "
+     "platform) aren't part of the Stream Deck's OBS actions.</p>"),
+    ("Does it work with Streamer.bot, Touch Portal and other remote control apps?",
+     "<p>Yes, the same way as the Stream Deck: they connect to the WebSocket server (<b>127.0.0.1</b>, port <b>4455</b>, "
+     "the password from <b>Tools &gt; WebSocket Server Settings</b>). For an app on another device, such as a tablet, tick "
+     "<b>Allow other devices on my network</b> in the same window.</p>"),
+    ("Can I bring over my OBS setup?",
+     "<p>Yes. If you used OBS with Aitum Stream Suite, <b>Tools &gt; Import from OBS Studio</b> brings over your scenes, "
+     "profiles and every output with its stream key in one step. OBS itself isn't changed. Otherwise use <b>Profile &gt; "
+     "Export</b> and <b>Scene Collection &gt; Export</b> in OBS, then <b>Import</b> in Floppa Studio. An exported profile "
+     "contains your stream keys, so keep those files private.</p>"),
+    ("Does it work together with Floppa StreamChat?",
+     f"<p>Yes, when both are on the same PC: <a href=\"{STREAMCHAT}\" rel=\"noopener\">Floppa StreamChat</a> connects by "
+     "itself, the bottom bar shows <b>StreamChat: connected</b>, and its Instagram Live page can start your Instagram "
+     "output. Each app also works fully on its own.</p>"),
+]
+
+
+def plain(answer):
+    """The answer as plain text: inline tags go, paragraphs and list items become spaces."""
+    text = re.sub(r"</?(b|a)\b[^>]*>", "", answer)
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+
+
+def questions():
+    items = "".join(f"<details><summary>{e(q)}</summary>\n{a}\n</details>\n" for q, a in QA)
+    main = f"""<div class="wrap narrow prose">
+<h1>Questions</h1>
+<p class="lede">Short answers to what people ask most. Something missing? Ask on the <a href="/contact/">contact page</a>.</p>
+{items}</div>"""
+    faq = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+        {"@type": "Question", "name": q,
+         "acceptedAnswer": {"@type": "Answer", "text": plain(a)}}
+        for q, a in QA]}
+    page("/questions/", "Questions – Floppa Studio",
+         "Does Floppa Studio work with a Stream Deck, Streamer.bot or Touch Portal? Can you bring your OBS setup over? Short answers.",
+         main, crumb="Questions", ld=[faq])
+
+
 def patch_notes():
     def item(x, first):
         vid = "v" + x["version"].replace(".", "-")
@@ -705,7 +759,7 @@ def sitemap_and_more():
     write(GOOGLE_FILE, "google-site-verification: " + GOOGLE_FILE)
     write("llms.txt", f"# Floppa Studio\n\n> {SHORT}\n\nVersion {VER}, built from OBS Studio {OBS_VER} and Aitum Stream Suite {AITUM_VER}. Free, GPL-2.0, Windows 10 and 11. "
           f"Not made by or connected with the OBS Project or Aitum.\n\n"
-          f"- [Download]({HOST}/download/)\n- [Features and what is different from OBS Studio]({HOST}/features/)\n- [Game capture and anti-cheat]({HOST}/anti-cheat/)\n"
+          f"- [Download]({HOST}/download/)\n- [Features and what is different from OBS Studio]({HOST}/features/)\n- [Game capture and anti-cheat]({HOST}/anti-cheat/)\n- [Questions (Stream Deck, remote control apps, OBS import)]({HOST}/questions/)\n"
           f"- [Patch notes]({HOST}/patch-notes/)\n- [Privacy policy]({HOST}/privacy/)\n- [Source code]({GITHUB})\n")
     write(".well-known/security.txt", f"Contact: {CONTACT}\nExpires: {(TODAY + datetime.timedelta(days=365)).isoformat()}T00:00:00.000Z\nPreferred-Languages: en, de\nCanonical: {HOST}/.well-known/security.txt\n")
     write("_headers", HEADERS)
@@ -720,7 +774,7 @@ def main():
         write("assets/" + f, (SRC / f).read_text(encoding="utf-8"))
     icons()
     og_image()
-    home(); download(); features(); vs_obs(); anti_cheat(); patch_notes(); privacy(); legal(); contact(); not_found()
+    home(); download(); features(); vs_obs(); anti_cheat(); questions(); patch_notes(); privacy(); legal(); contact(); not_found()
     for path, htm in PAGES.items():
         write("404.html" if path == "/404/" else (path.strip("/") + "/index.html" if path != "/" else "index.html"), htm)
     sitemap_and_more()
