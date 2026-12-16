@@ -92711,7 +92711,7 @@ index 7bf7010..df562cd 100644
 -	obs_websocket_vendor_unregister_request(vendor, "reset_browser_panel");
  }
 diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
-index 1b130e7..7d50728 100644
+index 1b130e7..2db4c97 100644
 --- a/src/utils/widgets/output-widget.cpp
 +++ b/src/utils/widgets/output-widget.cpp
 @@ -1,3 +1,6 @@
@@ -92833,7 +92833,7 @@ index 1b130e7..7d50728 100644
  void OutputWidget::output_stop(void *data, calldata_t *calldata)
  {
  	UNUSED_PARAMETER(calldata);
-@@ -469,7 +539,88 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -469,7 +539,78 @@ bool OutputWidget::StartOutput(bool automated)
  		return false;
  	}
  
@@ -92853,17 +92853,10 @@ index 1b130e7..7d50728 100644
 +				const char *cv = obs_data_get_string(d, "canvas");
 +				return !cv || !*cv || mainName == cv;
 +			};
-+			/* Instagram's guide for streaming software: 720 x 1280 (Live Producer). A full 1080 x 1920 stream connected
-+			 * and was sent, but Instagram only showed gray (Kian's live, 2026-12-16); 16:9 sizes squash the picture. */
-+			auto moveToInstagram = [](obs_data_t *d) {
-+				obs_data_set_string(d, "canvas", "Instagram");
-+				const int64_t w = obs_data_get_int(d, "width"), h = obs_data_get_int(d, "height");
-+				if (!obs_data_get_bool(d, "scale") || w >= h || w > 720) {
-+					obs_data_set_bool(d, "scale", true);
-+					obs_data_set_int(d, "width", 720);
-+					obs_data_set_int(d, "height", 1280);
-+				}
-+			};
++			/* Only the canvas is changed; the output's size stays as the user set it. On Kian's PC Instagram showed only
++			 * gray for an unscaled 1080 x 1920 stream and works with the Instagram canvas scaled to 1920 x 1080
++			 * (2026-12-16), so Floppa Studio doesn't pick a size for Instagram. */
++			auto moveToInstagram = [](obs_data_t *d) { obs_data_set_string(d, "canvas", "Instagram"); };
 +			auto encs = obs_data_get_array(settings, "video_encoders");
 +			/* every start: the canvas exists and shows the turned scene if it showed nothing */
 +			if (floppa_ensure_instagram_canvas()) {
@@ -92876,9 +92869,6 @@ index 1b130e7..7d50728 100644
 +							moveToInstagram(item);
 +							blog(LOG_INFO, "[Aitum Stream Suite] '%s' moved to the Instagram canvas",
 +							     nm.toUtf8().constData());
-+						} else if (strcmp(obs_data_get_string(item, "canvas"), "Instagram") == 0) {
-+							/* already on the Instagram canvas: Instagram's size (720 x 1280) */
-+							moveToInstagram(item);
 +						}
 +					}
 +					obs_data_release(item);
@@ -92922,7 +92912,7 @@ index 1b130e7..7d50728 100644
  	if (!automated && (output_type[0] == '\0' || strcmp(output_type, "stream") == 0)) {
  
  		bool warnBeforeStreamStart =
-@@ -514,8 +665,10 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -514,8 +655,10 @@ bool OutputWidget::StartOutput(bool automated)
  		signal_handler_t *signal = obs_output_get_signal_handler(vco);
  		signal_handler_disconnect(signal, "start", output_start, this);
  		signal_handler_disconnect(signal, "stop", output_stop, this);
@@ -92933,7 +92923,7 @@ index 1b130e7..7d50728 100644
  
  		obs_output_set_media(vco, obs_canvas_get_video(canvas), obs_get_audio());
  		if (!obs_output_start(vco)) {
-@@ -620,8 +773,10 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -620,8 +763,10 @@ bool OutputWidget::StartOutput(bool automated)
  		signal_handler_t *signal = obs_output_get_signal_handler(output);
  		signal_handler_disconnect(signal, "start", output_start, this);
  		signal_handler_disconnect(signal, "stop", output_stop, this);
@@ -92944,7 +92934,7 @@ index 1b130e7..7d50728 100644
  
  		if (!obs_output_start(output)) {
  			obs_output_release(output);
-@@ -1008,11 +1163,13 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -1008,11 +1153,13 @@ bool OutputWidget::StartOutput(bool automated)
  	signal_handler_t *signal = obs_output_get_signal_handler(output);
  	signal_handler_disconnect(signal, "start", output_start, this);
  	signal_handler_disconnect(signal, "stop", output_stop, this);
@@ -92958,7 +92948,7 @@ index 1b130e7..7d50728 100644
  	if (extraButton) {
  		signal_handler_connect(signal, "saved", replay_saved, this);
  	}
-@@ -1041,6 +1198,101 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -1041,6 +1188,101 @@ bool OutputWidget::StartOutput(bool automated)
  	return true;
  }
  
@@ -93060,7 +93050,7 @@ index 1b130e7..7d50728 100644
  obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced, bool is_record, const char *output_name,
  					     bool automated)
  {
-@@ -1088,6 +1340,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1088,6 +1330,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  			}
  		} else {
  			auto venc_name = obs_data_get_string(settings, "video_encoder");
@@ -93075,7 +93065,7 @@ index 1b130e7..7d50728 100644
  			if (!venc_name || venc_name[0] == '\0') {
  				if (main) {
  					//use main encoder
-@@ -1110,17 +1370,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1110,17 +1360,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						main_output = obs_frontend_get_streaming_output();
  					}
  
@@ -93098,7 +93088,7 @@ index 1b130e7..7d50728 100644
  					}
  					auto vei = (int)obs_data_get_int(settings, "video_encoder_index");
  					venc = obs_output_get_video_encoder2(main_output, vei);
-@@ -1167,8 +1423,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1167,8 +1413,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						&d);
  
  					if (!venc) {
@@ -93109,7 +93099,7 @@ index 1b130e7..7d50728 100644
  						const char *vencid = "obs_x264";
  						for (auto &videoEncoderId : videoEncoderIds) {
  							if (EncoderAvailable(videoEncoderId)) {
-@@ -1185,6 +1441,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1185,6 +1431,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						auto video_settings = obs_data_create();
  						obs_data_set_string(video_settings, "rate_control", "CBR");
  						obs_data_set_int(video_settings, "bitrate", 6000);
@@ -93117,7 +93107,7 @@ index 1b130e7..7d50728 100644
  						obs_encoder_update(venc, video_settings);
  						obs_data_release(video_settings);
  					} else {
-@@ -1215,8 +1472,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1215,8 +1462,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  				if (scale) {
  					obs_encoder_set_scaled_size(venc, (uint32_t)obs_data_get_int(settings, "width"),
  								    (uint32_t)obs_data_get_int(settings, "height"));
@@ -93127,7 +93117,7 @@ index 1b130e7..7d50728 100644
  				}
  
  				enum video_format video_format = (enum video_format)obs_data_get_int(settings, "color_format");
-@@ -1336,6 +1592,9 @@ void OutputWidget::CheckActive()
+@@ -1336,6 +1582,9 @@ void OutputWidget::CheckActive()
  			activeTimer.start(500);
  		} else {
  			activeTimer.stop();
@@ -93137,7 +93127,7 @@ index 1b130e7..7d50728 100644
  			if (extraButton) {
  				extraButton->setText("");
  			} else {
-@@ -1388,6 +1647,157 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
+@@ -1388,6 +1637,157 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
  	settings = data;
  	obs_data_addref(settings);
  	UpdateCanvas();
@@ -93295,7 +93285,7 @@ index 1b130e7..7d50728 100644
  }
  
  void OutputWidget::UpdateCanvas()
-@@ -1494,6 +1904,19 @@ void OutputWidget::StopOutput()
+@@ -1494,6 +1894,19 @@ void OutputWidget::StopOutput()
  	}
  }
  
