@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.6.1",
+    "notes": "Tray menu: Check For Updates added, the always-greyed Start Virtual Camera removed, and Start Replay Buffer only shows while the replay buffer is switched on.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.6.0",
     "notes": "Color Format lists keep only NV12 and P010 (the rest no platform takes; a setting already using one keeps it), P010 is greyed out for H.264 outputs, HQCBR is marked recommended, and multistream outputs show the platform's bitrate numbers under Bitrate. Works with Floppa StreamChat 0.5.5, which connects by itself.",
     "date": "2026-12-16"
