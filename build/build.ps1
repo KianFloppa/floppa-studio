@@ -62,6 +62,10 @@ foreach ($p in Get-ChildItem "$Root/patches/obs/*.patch" | Sort-Object Name) {
     Write-Host "OBS: $($p.Name)"
     git -C $Obs apply --verbose $p.FullName
 }
+foreach ($p in Get-ChildItem "$Root/patches/obs-websocket/*.patch" | Sort-Object Name) {
+    Write-Host "obs-websocket: $($p.Name)"
+    git -C (Join-Path $Obs 'plugins/obs-websocket') apply --verbose $p.FullName
+}
 foreach ($p in Get-ChildItem "$Root/patches/aitum/*.patch" | Sort-Object Name) {
     Write-Host "Aitum: $($p.Name)"
     git -C (Join-Path $Obs 'plugins/aitum-stream-suite') apply --verbose $p.FullName

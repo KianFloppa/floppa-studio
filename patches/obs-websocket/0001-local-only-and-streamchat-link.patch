@@ -1,0 +1,255 @@
+diff --git a/src/Config.cpp b/src/Config.cpp
+index 34b3a18..ae68d58 100644
+--- a/src/Config.cpp
++++ b/src/Config.cpp
+@@ -25,6 +25,7 @@ with this program. If not, see <https://www.gnu.org/licenses/>
+ #include "utils/Crypto.h"
+ #include "utils/Platform.h"
+ #include "utils/Obs.h"
++#include "utils/Floppa.h"
+ 
+ #define CONFIG_SECTION_NAME "OBSWebSocket"
+ #define CONFIG_PARAM_FIRSTLOAD "FirstLoad"
+@@ -41,6 +42,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
+ #define PARAM_ALERTS "alerts_enabled"
+ #define PARAM_AUTHREQUIRED "auth_required"
+ #define PARAM_PASSWORD "server_password"
++#define PARAM_LOCALONLY "floppa_local_only"
++#define PARAM_FLOPPALINK "floppa_link_done"
+ 
+ #define CMDLINE_WEBSOCKET_PORT "websocket_port"
+ #define CMDLINE_WEBSOCKET_IPV4_ONLY "websocket_ipv4_only"
+@@ -72,6 +75,13 @@ void Config::Load(json config)
+ 		AuthRequired = config[PARAM_AUTHREQUIRED];
+ 	if (config.contains(PARAM_PASSWORD) && config[PARAM_PASSWORD].is_string())
+ 		ServerPassword = config[PARAM_PASSWORD];
++	if (config.contains(PARAM_LOCALONLY) && config[PARAM_LOCALONLY].is_boolean())
++		LocalOnly = config[PARAM_LOCALONLY];
++	else if (ServerEnabled)
++		LocalOnly = false; /* Floppa Studio: a server that was already on (for example copied over from OBS) keeps
++				      taking other devices, so nothing that already works breaks */
++	if (config.contains(PARAM_FLOPPALINK) && config[PARAM_FLOPPALINK].is_boolean())
++		FloppaLinkDone = config[PARAM_FLOPPALINK];
+ 
+ 	// Set server password and save it to the config before processing overrides,
+ 	// so that there is always a true configured password regardless of if
+@@ -87,6 +97,21 @@ void Config::Load(json config)
+ 		Save();
+ 	}
+ 
++	// Floppa Studio: when Floppa StreamChat is on this PC, switch the server on once so the two apps can work
++	// together without copying a password: this PC only, password required. If it is switched off later, it stays off.
++	if (!FloppaLinkDone && Utils::Floppa::StreamChatInstalled()) {
++		blog(LOG_INFO, "[Config::Load] Floppa StreamChat found: the server is on (this PC only if it was off before).");
++		FloppaLinkDone = true;
++		if (!ServerEnabled) { /* a server that is already on keeps its settings */
++			ServerEnabled = true;
++			AuthRequired = true;
++			LocalOnly = true;
++		}
++		if (ServerPassword.empty())
++			ServerPassword = Utils::Crypto::GeneratePassword();
++		Save();
++	}
++
+ 	// If there are migrated settings, write them to disk before processing arguments.
+ 	if (!config.empty())
+ 		Save();
+@@ -140,6 +165,8 @@ void Config::Save()
+ 	if (!PortOverridden)
+ 		config[PARAM_PORT] = ServerPort.load();
+ 	config[PARAM_ALERTS] = AlertsEnabled.load();
++	config[PARAM_LOCALONLY] = LocalOnly.load();
++	config[PARAM_FLOPPALINK] = FloppaLinkDone.load();
+ 	if (!PasswordOverridden) {
+ 		config[PARAM_AUTHREQUIRED] = AuthRequired.load();
+ 		config[PARAM_PASSWORD] = ServerPassword;
+diff --git a/src/Config.h b/src/Config.h
+index f0b52bd..80fc61a 100644
+--- a/src/Config.h
++++ b/src/Config.h
+@@ -40,6 +40,8 @@ struct Config {
+ 	std::atomic<bool> DebugEnabled = false;
+ 	std::atomic<bool> AlertsEnabled = false;
+ 	std::atomic<bool> AuthRequired = true;
++	std::atomic<bool> LocalOnly = true;      // Floppa Studio: only programs on this PC can connect
++	std::atomic<bool> FloppaLinkDone = false; // Floppa Studio: switched on once for Floppa StreamChat
+ 	std::string ServerPassword;
+ };
+ 
+diff --git a/src/forms/SettingsDialog.cpp b/src/forms/SettingsDialog.cpp
+index 9514bd1..c963f15 100644
+--- a/src/forms/SettingsDialog.cpp
++++ b/src/forms/SettingsDialog.cpp
+@@ -18,6 +18,8 @@ with this program. If not, see <https://www.gnu.org/licenses/>
+ */
+ 
+ #include <QMessageBox>
++#include <QFormLayout>
++#include <QCheckBox>
+ #include <QDateTime>
+ #include <QTime>
+ #include <obs-module.h>
+@@ -66,6 +68,13 @@ SettingsDialog::SettingsDialog(QWidget *parent)
+ 	// Set the appropriate tooltip icon for the theme
+ 	ui->enableDebugLoggingToolTipLabel->setText(GetToolTipIconHtml());
+ 
++	/* Floppa Studio: by default only programs on this PC can connect */
++	otherDevicesCheckBox = new QCheckBox(QStringLiteral("Allow other devices on my network (off: only this PC)"), this);
++	if (auto form = qobject_cast<QFormLayout *>(ui->enableAuthenticationCheckBox->parentWidget()->layout()))
++		form->addRow(otherDevicesCheckBox);
++	else if (auto lay = ui->enableAuthenticationCheckBox->parentWidget()->layout())
++		lay->addWidget(otherDevicesCheckBox);
++
+ 	connect(sessionTableTimer, &QTimer::timeout, this, &SettingsDialog::FillSessionTable);
+ 	connect(ui->buttonBox, &QDialogButtonBox::clicked, this, &SettingsDialog::DialogButtonClicked);
+ 	connect(ui->enableAuthenticationCheckBox, &QCheckBox::checkStateChanged, this,
+@@ -139,6 +148,7 @@ void SettingsDialog::RefreshData()
+ 	ui->enableDebugLoggingCheckBox->setChecked(conf->DebugEnabled);
+ 	ui->serverPortSpinBox->setValue(conf->ServerPort);
+ 	ui->enableAuthenticationCheckBox->setChecked(conf->AuthRequired);
++	otherDevicesCheckBox->setChecked(!conf->LocalOnly);
+ 	ui->serverPasswordLineEdit->setText(QString::fromStdString(conf->ServerPassword));
+ 
+ 	ui->serverPasswordLineEdit->setEnabled(conf->AuthRequired);
+@@ -195,7 +205,8 @@ void SettingsDialog::SaveFormData()
+ 
+ 	ClearServerOffBySafeMode();
+ 
+-	bool needsRestart = (conf->ServerEnabled != ui->enableWebSocketServerCheckBox->isChecked()) ||
++	bool needsRestart = (conf->LocalOnly == otherDevicesCheckBox->isChecked()) ||
++			    (conf->ServerEnabled != ui->enableWebSocketServerCheckBox->isChecked()) ||
+ 			    (conf->ServerPort != ui->serverPortSpinBox->value()) ||
+ 			    (ui->enableAuthenticationCheckBox->isChecked() &&
+ 			     conf->ServerPassword != ui->serverPasswordLineEdit->text().toStdString());
+@@ -206,6 +217,7 @@ void SettingsDialog::SaveFormData()
+ 	conf->ServerPort = ui->serverPortSpinBox->value();
+ 	conf->AuthRequired = ui->enableAuthenticationCheckBox->isChecked();
+ 	conf->ServerPassword = ui->serverPasswordLineEdit->text().toStdString();
++	conf->LocalOnly = !otherDevicesCheckBox->isChecked();
+ 
+ 	conf->Save();
+ 
+diff --git a/src/forms/SettingsDialog.h b/src/forms/SettingsDialog.h
+index 64f90c9..999284b 100644
+--- a/src/forms/SettingsDialog.h
++++ b/src/forms/SettingsDialog.h
+@@ -52,4 +52,5 @@ private:
+ 	ConnectInfo *connectInfo;
+ 	QTimer *sessionTableTimer;
+ 	bool passwordManuallyEdited;
++	class QCheckBox *otherDevicesCheckBox = nullptr; // Floppa Studio
+ };
+diff --git a/src/utils/Floppa.h b/src/utils/Floppa.h
+new file mode 100644
+index 0000000..455a65e
+--- /dev/null
++++ b/src/utils/Floppa.h
+@@ -0,0 +1,63 @@
++/* Floppa Studio: helpers for working together with Floppa StreamChat (a separate app; each works without the other).
++ *
++ * StreamChat keeps its settings in %LOCALAPPDATA%\FloppaStreamChat, so that folder means it is on this PC.
++ * While the server runs with a password, %APPDATA%\FloppaStudio\streamchat-link.json holds the address and password
++ * for StreamChat to connect by itself. It is a normal file in your user profile, so only your Windows user can read
++ * it, and the server only takes connections from this PC unless "other devices" is allowed in its settings. */
++#pragma once
++
++#include <string>
++#include <QByteArray>
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QJsonDocument>
++#include <QJsonObject>
++
++namespace Utils {
++namespace Floppa {
++
++inline QString LocalAppData()
++{
++	return QString::fromLocal8Bit(qgetenv("LOCALAPPDATA"));
++}
++
++inline QString RoamingAppData()
++{
++	return QString::fromLocal8Bit(qgetenv("APPDATA"));
++}
++
++inline bool StreamChatInstalled()
++{
++	const QString base = LocalAppData();
++	return !base.isEmpty() && QDir(base + "/FloppaStreamChat").exists();
++}
++
++inline QString LinkFilePath()
++{
++	const QString base = RoamingAppData();
++	return base.isEmpty() ? QString() : base + "/FloppaStudio/streamchat-link.json";
++}
++
++/* Written when the server starts with a password, removed when it stops or has no password. */
++inline void WriteLinkFile(bool running, bool auth, uint16_t port, const std::string &password)
++{
++	const QString path = LinkFilePath();
++	if (path.isEmpty())
++		return;
++	if (!running || !auth || password.empty()) {
++		QFile::remove(path);
++		return;
++	}
++	QDir().mkpath(QFileInfo(path).absolutePath());
++	QJsonObject o;
++	o["address"] = QString("ws://127.0.0.1:%1").arg(port);
++	o["password"] = QString::fromStdString(password);
++	o["app"] = "Floppa Studio";
++	QFile f(path);
++	if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
++		f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
++}
++
++} // namespace Floppa
++} // namespace Utils
+diff --git a/src/websocketserver/WebSocketServer.cpp b/src/websocketserver/WebSocketServer.cpp
+index 42a0b28..2595789 100644
+--- a/src/websocketserver/WebSocketServer.cpp
++++ b/src/websocketserver/WebSocketServer.cpp
+@@ -17,6 +17,7 @@ You should have received a copy of the GNU General Public License along
+ with this program. If not, see <https://www.gnu.org/licenses/>
+ */
+ 
++#include "../utils/Floppa.h"
+ #include <chrono>
+ #include <thread>
+ #include <QDateTime>
+@@ -100,7 +101,13 @@ void WebSocketServer::Start()
+ 	_server.reset();
+ 
+ 	websocketpp::lib::error_code errorCode;
+-	if (conf->Ipv4Only) {
++	if (conf->LocalOnly) {
++		/* Floppa Studio: only programs on this PC can connect */
++		blog(LOG_INFO, "[WebSocketServer::Start] Locked to this PC (127.0.0.1)");
++		_server.listen(websocketpp::lib::asio::ip::tcp::endpoint(websocketpp::lib::asio::ip::address_v4::loopback(),
++									 conf->ServerPort),
++			       errorCode);
++	} else if (conf->Ipv4Only) {
+ 		blog(LOG_INFO, "[WebSocketServer::Start] Locked to IPv4 bindings");
+ 		_server.listen(websocketpp::lib::asio::ip::tcp::v4(), conf->ServerPort, errorCode);
+ 	} else {
+@@ -122,6 +129,8 @@ void WebSocketServer::Start()
+ 
+ 	_serverThread = std::thread(&WebSocketServer::ServerRunner, this);
+ 
++	Utils::Floppa::WriteLinkFile(true, conf->AuthRequired, conf->ServerPort, conf->ServerPassword);
++
+ 	blog(LOG_INFO, "[WebSocketServer::Start] Server started successfully on port %d. Possible connect address: %s",
+ 	     conf->ServerPort.load(), Utils::Platform::GetLocalAddress().c_str());
+ }
+@@ -134,6 +143,7 @@ void WebSocketServer::Stop()
+ 	}
+ 
+ 	_server.stop_listening();
++	Utils::Floppa::WriteLinkFile(false, false, 0, std::string());
+ 
+ 	std::unique_lock<std::mutex> lock(_sessionMutex);
+ 	for (auto const &[hdl, session] : _sessions) {
