@@ -37,7 +37,33 @@ aren't built.
 4. Measure before and after on Kian's PC: Task Manager rows for "Floppa Studio" (Chromium subprocesses go away),
    RAM, and OBS's own "render" times in the log.
 
-## Order
+## Order (checked again 2026-12-16: safest and most useful first)
 
-1. FINALS DATA popups.
-2. Alerts, once StreamChat has every event type the alerts use.
+1. **FINALS DATA popups** as a native source. Safest start: one source, data from one local app, the browser source
+   stays usable until it is swapped, so going back is one click. It also proves the whole path (Rust module in the
+   cloud build, textures, packaging) on something small.
+2. **Alerts** (the two StreamElements overlays at 2560x1440, the heaviest browser sources), once StreamChat has every
+   event type the alerts use. Biggest saving, but more work: alert images or animations, sound, queueing.
+3. **inStreamly** stays a browser source: it is a third-party ad service whose page decides what it shows.
+
+Not planned, with reasons:
+
+- libobs, the scene compositing, the encoders: already about 0.7 ms per frame; the video encode runs on the AMD
+  encoder chip. Rust would change nothing you could see or measure.
+- Game capture: never touched (CLAUDE.md: only the official signed hook).
+- Chat in Floppa Studio: stays in Floppa StreamChat (Kian, 2026-12-14).
+
+## Safety rules for the Rust module
+
+- A new source type next to the old ones: nothing existing changes, every scene keeps working without it.
+- Every call from OBS into Rust is wrapped in `catch_unwind`: a bug ends that source's drawing, never Floppa Studio.
+- No work per frame while nothing changes (texture updated only on a new event), no network: data only from apps on
+  the same PC.
+- Measured on Kian's PC before it replaces a browser source in his scenes (RAM, Chromium processes in Task Manager,
+  render time in the log).
+
+## Bigger win that needs no code: the encodes
+
+Kian's setup runs 4 encodes at once (Twitch H.264 1440p, YouTube AV1 1440p, TikTok HEVC, Kick H.264 720p,
+docs/PERFORMANCE.md). That is the biggest load in the setup, more than all browser sources. Outputs with the same codec,
+resolution and bitrate can share one encoder in Aitum's multistream settings.
