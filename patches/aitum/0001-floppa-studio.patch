@@ -89023,7 +89023,7 @@ index 4a1c2d5..ae57cf7 100644
  
  MODULE_EXPORT const char *obs_module_description(void)
 diff --git a/src/dialogs/config-dialog.cpp b/src/dialogs/config-dialog.cpp
-index ad51efa..592fd80 100644
+index ad51efa..4a5e913 100644
 --- a/src/dialogs/config-dialog.cpp
 +++ b/src/dialogs/config-dialog.cpp
 @@ -24,6 +24,8 @@
@@ -89146,13 +89146,13 @@ index ad51efa..592fd80 100644
  
  	// Button connects for general page, clean this up in the future when we abstract pages
 -	connect(generalCanvasButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(1); });
+-
+-	connect(generalOutputsButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(2); });
 +	connect(generalCanvasButton, &QPushButton::clicked, [this] { GoToRow(1); });
  
--	connect(generalOutputsButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(2); });
+-	connect(generalHelpButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 2); });
 +	connect(generalOutputsButton, &QPushButton::clicked, [this] { GoToRow(2); });
  
--	connect(generalHelpButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 2); });
--
 -	connect(generalSupportAitumButton, &QPushButton::clicked, [this] { listWidget->setCurrentRow(listWidget->count() - 1); });
 +	connect(generalHelpButton, &QPushButton::clicked, [this] { GoToRow(listWidget->count() - 1); });
  }
@@ -89396,7 +89396,49 @@ index ad51efa..592fd80 100644
  
  	// VIDEO ENCODER
  	auto videoEncoder = new QComboBox;
-@@ -2601,8 +2695,15 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2520,38 +2614,9 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+ 	auto scaleLayout = new QFormLayout();
+ 	scale->setLayout(scaleLayout);
+ 
+-	auto downscale = new QComboBox;
+-
+-	auto downscale_type = obs_data_get_int(settings, "scale_type");
+-	if (downscale_type == OBS_SCALE_DISABLE) {
+-		downscale_type = OBS_SCALE_BILINEAR;
+-		obs_data_set_int(settings, "scale_type", downscale_type);
+-	}
+-	downscale->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Video.DownscaleFilter.Bilinear")),
+-			   OBS_SCALE_BILINEAR);
+-	if (downscale_type == OBS_SCALE_BILINEAR) {
+-		downscale->setCurrentIndex(0);
+-	}
+-	downscale->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Video.DownscaleFilter.Area")),
+-			   OBS_SCALE_AREA);
+-	if (downscale_type == OBS_SCALE_AREA) {
+-		downscale->setCurrentIndex(1);
+-	}
+-	downscale->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Video.DownscaleFilter.Bicubic")),
+-			   OBS_SCALE_BICUBIC);
+-	if (downscale_type == OBS_SCALE_BICUBIC) {
+-		downscale->setCurrentIndex(2);
+-	}
+-	downscale->addItem(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Video.DownscaleFilter.Lanczos")),
+-			   OBS_SCALE_LANCZOS);
+-	if (downscale_type == OBS_SCALE_LANCZOS) {
+-		downscale->setCurrentIndex(3);
+-	}
+-
+-	connect(downscale, &QComboBox::currentIndexChanged,
+-		[downscale, settings] { obs_data_set_int(settings, "scale_type", downscale->currentData().toInt()); });
+-
+-	scaleLayout->addRow(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Video.DownscaleFilter")), downscale);
++	/* Floppa Studio: scaling always uses Lanczos, the sharpest filter; the cost on the graphics card is tiny,
++	 * so there is no filter to pick */
++	obs_data_set_int(settings, "scale_type", OBS_SCALE_LANCZOS);
+ 
+ 	auto resolution = new QComboBox;
+ 	resolution->setEditable(true);
+@@ -2601,8 +2666,15 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  			if (astrcmpi(codec, "h264") != 0 && astrcmpi(codec, "hevc") != 0 && astrcmpi(codec, "av1") != 0) {
  				continue;
  			}
@@ -92049,7 +92091,7 @@ index 7bf7010..9b318a9 100644
 -	obs_websocket_vendor_unregister_request(vendor, "reset_browser_panel");
  }
 diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
-index 1b130e7..73a3ade 100644
+index 1b130e7..ab7e0f1 100644
 --- a/src/utils/widgets/output-widget.cpp
 +++ b/src/utils/widgets/output-widget.cpp
 @@ -37,6 +37,10 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
@@ -92203,7 +92245,17 @@ index 1b130e7..73a3ade 100644
  						obs_encoder_update(venc, video_settings);
  						obs_data_release(video_settings);
  					} else {
-@@ -1388,6 +1459,69 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
+@@ -1215,8 +1286,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+ 				if (scale) {
+ 					obs_encoder_set_scaled_size(venc, (uint32_t)obs_data_get_int(settings, "width"),
+ 								    (uint32_t)obs_data_get_int(settings, "height"));
+-					obs_encoder_set_gpu_scale_type(venc,
+-								       (obs_scale_type)obs_data_get_int(settings, "scale_type"));
++					obs_encoder_set_gpu_scale_type(venc, OBS_SCALE_LANCZOS); /* Floppa Studio: always the sharpest */
+ 				}
+ 
+ 				enum video_format video_format = (enum video_format)obs_data_get_int(settings, "color_format");
+@@ -1388,6 +1458,69 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
  	settings = data;
  	obs_data_addref(settings);
  	UpdateCanvas();
@@ -92273,7 +92325,7 @@ index 1b130e7..73a3ade 100644
  }
  
  void OutputWidget::UpdateCanvas()
-@@ -1494,6 +1628,19 @@ void OutputWidget::StopOutput()
+@@ -1494,6 +1627,19 @@ void OutputWidget::StopOutput()
  	}
  }
  

@@ -1,0 +1,81 @@
+diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
+index ab34e96..37f23f5 100644
+--- a/frontend/settings/OBSBasicSettings.cpp
++++ b/frontend/settings/OBSBasicSettings.cpp
+@@ -810,7 +810,6 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+ 	};
+ 
+ 	addScaleFilter("Basic.Settings.Output.Adv.Rescale.Disabled", OBS_SCALE_DISABLE);
+-	addScaleFilter("Basic.Settings.Video.DownscaleFilter.Bicubic", OBS_SCALE_BICUBIC);
+ 	addScaleFilter("Basic.Settings.Video.DownscaleFilter.Lanczos", OBS_SCALE_LANCZOS);
+ 
+ 	auto connectScaleFilter = [&](QComboBox *filter, QComboBox *res) -> void {
+@@ -1529,10 +1528,9 @@ void OBSBasicSettings::LoadDownscaleFilters()
+ 					     downscaleFilter);
+ 	} else {
+ 		ui->downscaleFilter->setEnabled(true);
+-		/* Floppa Studio: Lanczos (sharpest, default) and Bicubic; Bilinear and Area were for weak PCs */
++		/* Floppa Studio: Lanczos only, the sharpest; the other filters save almost nothing on a graphics card */
+ 		ui->downscaleFilter->addItem(QTStr("Basic.Settings.Video.DownscaleFilter.Lanczos"), QT_UTF8("lanczos"));
+-		ui->downscaleFilter->addItem(QTStr("Basic.Settings.Video.DownscaleFilter.Bicubic"), QT_UTF8("bicubic"));
+-		ui->downscaleFilter->setCurrentIndex(downscaleFilter == "bicubic" ? 1 : 0);
++		ui->downscaleFilter->setCurrentIndex(0);
+ 	}
+ }
+ 
+@@ -1795,7 +1793,7 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
+ {
+ 	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RescaleRes");
+ 	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RescaleFilter");
+-	if (rescaleFilter == OBS_SCALE_BILINEAR || rescaleFilter == OBS_SCALE_AREA)
++	if (rescaleFilter == OBS_SCALE_BILINEAR || rescaleFilter == OBS_SCALE_AREA || rescaleFilter == OBS_SCALE_BICUBIC)
+ 		rescaleFilter = OBS_SCALE_LANCZOS; /* Floppa Studio: weak-PC filters removed */
+ 	int trackIndex = config_get_int(main->Config(), "AdvOut", "TrackIndex");
+ 	int audioMixes = config_get_int(main->Config(), "AdvOut", "StreamMultiTrackAudioMixes");
+@@ -1914,7 +1912,7 @@ void OBSBasicSettings::LoadAdvOutputRecordingSettings()
+ 	bool noSpace = config_get_bool(main->Config(), "AdvOut", "RecFileNameWithoutSpace");
+ 	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RecRescaleRes");
+ 	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RecRescaleFilter");
+-	if (rescaleFilter == OBS_SCALE_BILINEAR || rescaleFilter == OBS_SCALE_AREA)
++	if (rescaleFilter == OBS_SCALE_BILINEAR || rescaleFilter == OBS_SCALE_AREA || rescaleFilter == OBS_SCALE_BICUBIC)
+ 		rescaleFilter = OBS_SCALE_LANCZOS; /* Floppa Studio: weak-PC filters removed */
+ 	const char *muxCustom = config_get_string(main->Config(), "AdvOut", "RecMuxerCustom");
+ 	int tracks = config_get_int(main->Config(), "AdvOut", "RecTracks");
+diff --git a/frontend/utility/AdvancedOutput.cpp b/frontend/utility/AdvancedOutput.cpp
+index 18b89c1..80c7c14 100644
+--- a/frontend/utility/AdvancedOutput.cpp
++++ b/frontend/utility/AdvancedOutput.cpp
+@@ -288,7 +288,7 @@ inline void AdvancedOutput::SetupStreaming()
+ {
+ 	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RescaleRes");
+ 	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RescaleFilter");
+-	if (rescaleFilter == OBS_SCALE_BILINEAR || rescaleFilter == OBS_SCALE_AREA)
++	if (rescaleFilter == OBS_SCALE_BILINEAR || rescaleFilter == OBS_SCALE_AREA || rescaleFilter == OBS_SCALE_BICUBIC)
+ 		rescaleFilter = OBS_SCALE_LANCZOS; /* Floppa Studio: weak-PC filters removed */
+ 	int multiTrackAudioMixes = config_get_int(main->Config(), "AdvOut", "StreamMultiTrackAudioMixes");
+ 	unsigned int cx = 0;
+@@ -331,7 +331,7 @@ inline void AdvancedOutput::SetupRecording()
+ 	const char *mux = config_get_string(main->Config(), "AdvOut", "RecMuxerCustom");
+ 	const char *rescaleRes = config_get_string(main->Config(), "AdvOut", "RecRescaleRes");
+ 	int rescaleFilter = config_get_int(main->Config(), "AdvOut", "RecRescaleFilter");
+-	if (rescaleFilter == OBS_SCALE_BILINEAR || rescaleFilter == OBS_SCALE_AREA)
++	if (rescaleFilter == OBS_SCALE_BILINEAR || rescaleFilter == OBS_SCALE_AREA || rescaleFilter == OBS_SCALE_BICUBIC)
+ 		rescaleFilter = OBS_SCALE_LANCZOS; /* Floppa Studio: weak-PC filters removed */
+ 	int tracks;
+ 
+diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
+index b1a2035..01498c6 100644
+--- a/frontend/widgets/OBSBasic.cpp
++++ b/frontend/widgets/OBSBasic.cpp
+@@ -1376,8 +1376,9 @@ static inline enum obs_scale_type GetScaleType(ConfigFile &activeConfiguration)
+ {
+ 	const char *scaleTypeStr = config_get_string(activeConfiguration, "Video", "ScaleType");
+ 
+-	/* Floppa Studio: Bicubic if chosen, else Lanczos (old Bilinear/Area settings become Lanczos) */
+-	return astrcmpi(scaleTypeStr, "bicubic") == 0 ? OBS_SCALE_BICUBIC : OBS_SCALE_LANCZOS;
++	/* Floppa Studio: every older filter setting becomes Lanczos */
++	UNUSED_PARAMETER(scaleTypeStr);
++	return OBS_SCALE_LANCZOS; /* Floppa Studio: always the sharpest */
+ }
+ 
+ static inline enum video_format GetVideoFormatFromName(const char *name)
