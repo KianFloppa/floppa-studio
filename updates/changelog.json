@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.6.6",
+    "notes": "AMD encoder: Keyframe Interval (now always 2 s, as the platforms ask), Preset (always the best one, steps down by itself if the card can't keep up), Profile (H.264 High) and Pre-Analysis (off, it costs game FPS) are set for you and their fields are gone. Settings, Advanced, \"Show expert encoder options\" brings them back."
+  },
+  {
     "version": "0.6.5",
     "notes": "AMD encoder: no Max B-frames field any more (2 up to 1080p60, none above, set for you), and the AMF/FFmpeg Options text field is hidden unless Settings, Advanced, \"Show expert encoder options\" is on. The tray menu text is bold.",
     "date": "2026-12-16"

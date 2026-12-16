@@ -11,9 +11,9 @@ index 5e0f7c1..3ed95b2 100644
 +	if (auto form = qobject_cast<QFormLayout *>(ui->colorFormat->parentWidget()->layout())) {
 +		auto expert = new QCheckBox(QStringLiteral("Show expert encoder options"));
 +		expert->setObjectName(QStringLiteral("floppaExpertEncoder"));
-+		expert->setToolTip(QStringLiteral("Shows the AMF/FFmpeg Options text field in the encoder settings, for typing "
-+						  "encoder commands by hand. Most people never need it. Open Settings again after "
-+						  "switching it."));
++		expert->setToolTip(QStringLiteral("Shows the AMD encoder's Keyframe Interval, Preset, Profile, Pre-Analysis and "
++						  "AMF/FFmpeg Options fields. Off, the best values are used. Most people never need "
++						  "it. Open Settings again after switching it."));
 +		expert->setChecked(config_get_bool(App()->GetAppConfig(), "FloppaStudio", "ExpertEncoderOptions"));
 +		form->addRow(expert);
 +		HookWidget(expert, CHECK_CHANGED, ADV_CHANGED);

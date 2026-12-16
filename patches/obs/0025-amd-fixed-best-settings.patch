@@ -1,0 +1,253 @@
+diff --git a/plugins/obs-ffmpeg/texture-amf.cpp b/plugins/obs-ffmpeg/texture-amf.cpp
+index 1833913..13010dc 100644
+--- a/plugins/obs-ffmpeg/texture-amf.cpp
++++ b/plugins/obs-ffmpeg/texture-amf.cpp
+@@ -1226,6 +1226,7 @@ static void amf_avc_defaults(obs_data_t *settings)
+ 	obs_data_set_default_string(settings, "rate_control", "HQCBR"); /* Floppa Studio: sharper at the same bitrate */
+ 	obs_data_set_default_int(settings, "bitrate", 6000);
+ 	obs_data_set_default_int(settings, "cqp", 20);
++	obs_data_set_default_int(settings, "keyint_sec", 2); /* Floppa Studio */
+ 	obs_data_set_default_string(settings, "preset", "quality");
+ 	obs_data_set_default_string(settings, "profile", "high");
+ 	obs_data_set_default_int(settings, "bf", 2);
+@@ -1248,8 +1249,47 @@ static bool rate_control_modified(obs_properties_t *ppts, obs_property_t *p, obs
+ 	return true;
+ }
+ 
++/* Floppa Studio: keyframe interval, preset, profile and Pre-Analysis have fixed best values; the fields only show with
++ * Settings > Advanced > "Show expert encoder options" (private data "floppa_expert_encoder"), and only then are the
++ * saved values used, as in OBS.
++ * - Keyframes every 2 s: Twitch, YouTube and Kick ask for 2 s; OBS's "0 = auto" meant 250 frames (4.2 s at 60 fps).
++ * - The best preset (High Quality for AV1, Quality for H.264/HEVC): the encoder chip has its own time budget and
++ *   check_preset_compatibility steps down by itself when the card can't keep up (several outputs, 4K).
++ * - H.264 profile High: every platform plays it and it compresses better than Main or Baseline.
++ * - Pre-Analysis off: it runs on the graphics cores the game uses (costs game FPS) for about one VMAF point. */
++static bool floppa_expert_encoder(void)
++{
++	obs_data_t *priv = obs_get_private_data();
++	const bool on = obs_data_get_bool(priv, "floppa_expert_encoder");
++	obs_data_release(priv);
++	return on;
++}
++
++static const char *floppa_preset(obs_data_t *settings, amf_codec_type codec)
++{
++	if (floppa_expert_encoder())
++		return obs_data_get_string(settings, "preset");
++	return codec == amf_codec_type::AV1 ? "highQuality" : "quality";
++}
++
++static int floppa_keyint_sec(obs_data_t *settings)
++{
++	return floppa_expert_encoder() ? (int)obs_data_get_int(settings, "keyint_sec") : 2;
++}
++
++static bool floppa_pre_analysis(obs_data_t *settings)
++{
++	return floppa_expert_encoder() && obs_data_get_bool(settings, "pre_analysis");
++}
++
++static const char *floppa_avc_profile(obs_data_t *settings)
++{
++	return floppa_expert_encoder() ? obs_data_get_string(settings, "profile") : "high";
++}
++
+ static obs_properties_t *amf_properties_internal(amf_codec_type codec)
+ {
++	const bool floppa_expert = floppa_expert_encoder();
+ 	obs_properties_t *props = obs_properties_create();
+ 	obs_property_t *p;
+ 
+@@ -1271,45 +1311,42 @@ static obs_properties_t *amf_properties_internal(amf_codec_type codec)
+ 	obs_properties_add_int(props, "cqp", obs_module_text("NVENC.CQLevel"), 0,
+ 			       codec == amf_codec_type::AV1 ? 63 : 51, 1);
+ 
+-	p = obs_properties_add_int(props, "keyint_sec", obs_module_text("KeyframeIntervalSec"), 0, 10, 1);
+-	obs_property_int_set_suffix(p, " s");
+-
+-	p = obs_properties_add_list(props, "preset", obs_module_text("Preset"), OBS_COMBO_TYPE_LIST,
+-				    OBS_COMBO_FORMAT_STRING);
+-
+-#define add_preset(val) obs_property_list_add_string(p, obs_module_text("AMF.Preset." val), val)
+-	if (amf_codec_type::AV1 == codec) {
+-		add_preset("highQuality");
+-	}
+-	add_preset("quality");
+-	add_preset("balanced");
+-	add_preset("speed");
+-#undef add_preset
++	if (floppa_expert) {
++		p = obs_properties_add_int(props, "keyint_sec", "Keyframe Interval (2 s recommended)", 0, 10, 1);
++		obs_property_int_set_suffix(p, " s");
++		obs_property_set_long_description(
++			p, "Twitch, YouTube and Kick ask for 2 seconds. 0 means 250 frames (4.2 s at 60 fps).");
+ 
+-	if (amf_codec_type::AVC == codec || amf_codec_type::AV1 == codec) {
+-		p = obs_properties_add_list(props, "profile", obs_module_text("Profile"), OBS_COMBO_TYPE_LIST,
++		p = obs_properties_add_list(props, "preset", obs_module_text("Preset"), OBS_COMBO_TYPE_LIST,
+ 					    OBS_COMBO_FORMAT_STRING);
+-
+-#define add_profile(val) obs_property_list_add_string(p, val, val)
+-		if (amf_codec_type::AVC == codec) {
+-			add_profile("high");
++		const char *best = amf_codec_type::AV1 == codec ? "highQuality" : "quality";
++		const char *presets[] = {"highQuality", "quality", "balanced", "speed"};
++		for (const char *val : presets) {
++			if (amf_codec_type::AV1 != codec && strcmp(val, "highQuality") == 0)
++				continue;
++			std::string label = obs_module_text((std::string("AMF.Preset.") + val).c_str());
++			if (strcmp(val, best) == 0)
++				label += " (recommended)";
++			obs_property_list_add_string(p, label.c_str(), val);
+ 		}
+-		add_profile("main");
++
++		/* AV1 has only "main", so its list is gone */
+ 		if (amf_codec_type::AVC == codec) {
+-			add_profile("baseline");
++			p = obs_properties_add_list(props, "profile", obs_module_text("Profile"), OBS_COMBO_TYPE_LIST,
++						    OBS_COMBO_FORMAT_STRING);
++			obs_property_list_add_string(p, "high (recommended)", "high");
++			obs_property_list_add_string(p, "main", "main");
++			obs_property_list_add_string(p, "baseline", "baseline");
+ 		}
+-#undef add_profile
+-	}
+ 
+-	p = obs_properties_add_bool(props, "pre_analysis", obs_module_text("AMF.PreAnalysis"));
+-	obs_property_set_long_description(p, obs_module_text("AMF.PreAnalysis.ToolTip"));
++		p = obs_properties_add_bool(props, "pre_analysis", obs_module_text("AMF.PreAnalysis"));
++		obs_property_set_long_description(
++			p, "Off recommended: it runs on the graphics cores the game uses and costs game FPS for a small gain.");
++	}
+ 
+ 	/* Floppa Studio: no Max B-frames field (floppa_bframes decides). The free-text expert field only shows with
+ 	 * Settings > Advanced > "Show expert encoder options" (shared by the app as private data "floppa_expert_encoder");
+ 	 * text already saved in a profile keeps working either way. */
+-	obs_data_t *floppa_private = obs_get_private_data();
+-	const bool floppa_expert = obs_data_get_bool(floppa_private, "floppa_expert_encoder");
+-	obs_data_release(floppa_private);
+ 	if (floppa_expert) {
+ 		p = obs_properties_add_text(props, "ffmpeg_opts", obs_module_text("AMFOpts"), OBS_TEXT_DEFAULT);
+ 		obs_property_set_long_description(p, obs_module_text("AMFOpts.ToolTip"));
+@@ -1378,7 +1415,7 @@ static inline int get_avc_rate_control(const char *rc_str)
+ 
+ static inline int get_avc_profile(obs_data_t *settings)
+ {
+-	const char *profile = obs_data_get_string(settings, "profile");
++	const char *profile = floppa_avc_profile(settings);
+ 
+ 	if (astrcmpi(profile, "baseline") == 0) {
+ 		return AMF_VIDEO_ENCODER_PROFILE_BASELINE;
+@@ -1582,11 +1619,11 @@ static bool amf_avc_init(void *data, obs_data_t *settings)
+ 
+ 	int64_t bitrate = obs_data_get_int(settings, "bitrate");
+ 	int64_t qp = obs_data_get_int(settings, "cqp");
+-	const char *preset = obs_data_get_string(settings, "preset");
+-	const char *profile = obs_data_get_string(settings, "profile");
++	const char *preset = floppa_preset(settings, amf_codec_type::AVC);
++	const char *profile = floppa_avc_profile(settings);
+ 	const char *rc_str = obs_data_get_string(settings, "rate_control");
+ 	int64_t bf = floppa_bframes(enc, false);
+-	const bool pa_enabled = obs_data_get_bool(settings, "pre_analysis");
++	const bool pa_enabled = floppa_pre_analysis(settings);
+ 
+ 	if (pa_enabled) {
+ 		set_avc_property(enc, PRE_ANALYSIS_ENABLE, pa_enabled);
+@@ -1625,7 +1662,7 @@ static bool amf_avc_init(void *data, obs_data_t *settings)
+ 	set_avc_property(enc, ENFORCE_HRD, true);
+ 	set_avc_property(enc, HIGH_MOTION_QUALITY_BOOST_ENABLE, false);
+ 
+-	int keyint_sec = (int)obs_data_get_int(settings, "keyint_sec");
++	int keyint_sec = floppa_keyint_sec(settings);
+ 	int gop_size = (keyint_sec) ? keyint_sec * enc->fps_num / enc->fps_den : 250;
+ 
+ 	set_avc_property(enc, IDR_PERIOD, gop_size);
+@@ -1705,7 +1742,7 @@ static void amf_avc_create_internal(amf_base *enc, obs_data_t *settings)
+ 		caps->GetProperty(AMF_VIDEO_ENCODER_CAP_ROI, &enc->roi_supported);
+ 	}
+ 
+-	const char *preset = obs_data_get_string(settings, "preset");
++	const char *preset = floppa_preset(settings, amf_codec_type::AVC);
+ 
+ 	set_avc_property(enc, FRAMESIZE, AMFConstructSize(enc->cx, enc->cy));
+ 	set_avc_property(enc, USAGE, AMF_VIDEO_ENCODER_USAGE_TRANSCODING);
+@@ -1980,11 +2017,11 @@ static bool amf_hevc_init(void *data, obs_data_t *settings)
+ 
+ 	int64_t bitrate = obs_data_get_int(settings, "bitrate");
+ 	int64_t qp = obs_data_get_int(settings, "cqp");
+-	const char *preset = obs_data_get_string(settings, "preset");
++	const char *preset = floppa_preset(settings, amf_codec_type::HEVC);
+ 	const char *profile = obs_data_get_string(settings, "profile");
+ 	const char *rc_str = obs_data_get_string(settings, "rate_control");
+ 	int rc = get_hevc_rate_control(rc_str);
+-	const bool pa_enabled = obs_data_get_bool(settings, "pre_analysis");
++	const bool pa_enabled = floppa_pre_analysis(settings);
+ 
+ 	if (pa_enabled) {
+ 		set_hevc_property(enc, PRE_ANALYSIS_ENABLE, pa_enabled);
+@@ -2002,7 +2039,7 @@ static bool amf_hevc_init(void *data, obs_data_t *settings)
+ 	set_hevc_property(enc, ENFORCE_HRD, true);
+ 	set_hevc_property(enc, HIGH_MOTION_QUALITY_BOOST_ENABLE, false);
+ 
+-	int keyint_sec = (int)obs_data_get_int(settings, "keyint_sec");
++	int keyint_sec = floppa_keyint_sec(settings);
+ 	int gop_size = (keyint_sec) ? keyint_sec * enc->fps_num / enc->fps_den : 250;
+ 
+ 	set_hevc_property(enc, GOP_SIZE, gop_size);
+@@ -2099,7 +2136,7 @@ static void amf_hevc_create_internal(amf_base *enc, obs_data_t *settings)
+ 	const bool pq = is_pq(enc);
+ 	const bool hlg = is_hlg(enc);
+ 	const bool is_hdr = pq || hlg;
+-	const char *preset = obs_data_get_string(settings, "preset");
++	const char *preset = floppa_preset(settings, amf_codec_type::HEVC);
+ 	obs_data_set_string(settings, "profile", is10bit ? "main10" : "main");
+ 
+ 	set_hevc_property(enc, FRAMESIZE, AMFConstructSize(enc->cx, enc->cy));
+@@ -2221,6 +2258,7 @@ static void amf_hevc_defaults(obs_data_t *settings)
+ 	obs_data_set_default_string(settings, "rate_control", "HQCBR"); /* Floppa Studio: sharper at the same bitrate */
+ 	obs_data_set_default_int(settings, "bitrate", 6000);
+ 	obs_data_set_default_int(settings, "cqp", 20);
++	obs_data_set_default_int(settings, "keyint_sec", 2); /* Floppa Studio */
+ 	obs_data_set_default_string(settings, "preset", "quality");
+ }
+ 
+@@ -2410,10 +2448,10 @@ static bool amf_av1_init(void *data, obs_data_t *settings)
+ 
+ 	int64_t bitrate = obs_data_get_int(settings, "bitrate");
+ 	int64_t qp = obs_data_get_int(settings, "cqp");
+-	const char *preset = obs_data_get_string(settings, "preset");
++	const char *preset = floppa_preset(settings, amf_codec_type::AV1);
+ 	const char *profile = obs_data_get_string(settings, "profile");
+ 	const char *rc_str = obs_data_get_string(settings, "rate_control");
+-	const bool pa_enabled = obs_data_get_bool(settings, "pre_analysis");
++	const bool pa_enabled = floppa_pre_analysis(settings);
+ 	const bool screen_content_tools_enabled = obs_data_get_bool(settings, "screen_content_tools");
+ 	const bool palette_mode_enabled = obs_data_get_bool(settings, "palette_mode");
+ 	int64_t bf = floppa_bframes(enc, enc->amf_format == AMF_SURFACE_P010);
+@@ -2454,7 +2492,7 @@ static bool amf_av1_init(void *data, obs_data_t *settings)
+ 	// Determine and set the appropriate AV1 level
+ 	amf_set_codec_level(enc);
+ 
+-	int keyint_sec = (int)obs_data_get_int(settings, "keyint_sec");
++	int keyint_sec = floppa_keyint_sec(settings);
+ 	int gop_size = (keyint_sec) ? keyint_sec * enc->fps_num / enc->fps_den : 250;
+ 	set_av1_property(enc, GOP_SIZE, gop_size);
+ 
+@@ -2525,7 +2563,7 @@ static void amf_av1_create_internal(amf_base *enc, obs_data_t *settings)
+ 	}
+ 
+ 	const bool is10bit = enc->amf_format == AMF_SURFACE_P010;
+-	const char *preset = obs_data_get_string(settings, "preset");
++	const char *preset = floppa_preset(settings, amf_codec_type::AV1);
+ 	const bool enable_screen_content_tools = true;
+ 	const bool enable_palette_mode = true;
+ 	obs_data_set_string(settings, "profile", "main");
+@@ -2636,6 +2674,7 @@ static void amf_av1_defaults(obs_data_t *settings)
+ 	obs_data_set_default_int(settings, "cqp", 20);
+ 	obs_data_set_default_string(settings, "rate_control", "HQCBR"); /* Floppa Studio: sharper at the same bitrate */
+ 	obs_data_set_default_string(settings, "preset", "highQuality");
++	obs_data_set_default_int(settings, "keyint_sec", 2); /* Floppa Studio */
+ 	obs_data_set_default_int(settings, "bf", 2);
+ }
+ 
