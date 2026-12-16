@@ -281,6 +281,23 @@ Copy-Item (Join-Path $ImportTarget 'release/floppa-import.exe') (Join-Path $Out 
 }
 EndStep
 
+# Floppa Native (native/floppa-native, Rust): Floppa Studio's own sources that replace browser sources, first the
+# FINALS DATA pop-ups (docs/NATIVE.md). It looks up libobs's functions at runtime in the already loaded obs.dll, so it
+# needs nothing from the OBS build. Its build folder sits next to the import tool's (same cache).
+Step 'Floppa Native (Rust)'
+if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+    if (-not $env:GITHUB_ACTIONS) { Write-Host 'Rust (cargo) not installed: no Floppa Native in this local build.' }
+    else { throw 'cargo (Rust) not found on the runner' }
+} else {
+$NativeTarget = if ($env:FLOPPA_IMPORT_TARGET) { Join-Path $env:FLOPPA_IMPORT_TARGET 'native' } else { Join-Path $Work 'native-target' }
+cargo build --release --locked --lib --manifest-path (Join-Path $Root 'native/floppa-native/Cargo.toml') --target-dir $NativeTarget
+if ($LASTEXITCODE -ne 0) { throw 'Floppa Native build failed' }
+$NativeDir = Join-Path $Out 'obs-plugins/64bit'
+New-Item -ItemType Directory -Path $NativeDir -Force | Out-Null
+Copy-Item (Join-Path $NativeTarget 'release/floppa_native.dll') (Join-Path $NativeDir 'floppa-native.dll') -Force
+}
+EndStep
+
 # Portable: settings stay in this folder (the build already defaults to it; the file makes it obvious).
 Set-Content -Path (Join-Path $Out 'portable_mode.txt') -Value 'Floppa Studio keeps its settings in the config folder next to it.'
 Copy-Item "$Root/LICENSE" (Join-Path $Out 'LICENSE.txt')

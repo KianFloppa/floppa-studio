@@ -67,3 +67,19 @@ Not planned, with reasons:
 Kian's setup runs 4 encodes at once (Twitch H.264 1440p, YouTube AV1 1440p, TikTok HEVC, Kick H.264 720p,
 docs/PERFORMANCE.md). That is the biggest load in the setup, more than all browser sources. Outputs with the same codec,
 resolution and bitrate can share one encoder in Aitum's multistream settings.
+
+## Status (2026-12-16)
+
+`native/floppa-native` (Rust, built by build/build.ps1 into `obs-plugins/64bit/floppa-native.dll`):
+
+- Source **"FINALS DATA pop-ups (native)"** (`floppa_finals_popups`): listens to the FINALS DATA app's
+  `127.0.0.1:47392/events` like the /popups page, and draws the toasts (up to 3, every corner, slide in and out, shine,
+  icon pop, rank count-up) and the lobby ranks panel (full, compact, minimal; nine positions) with tiny-skia and
+  fontdue, in the page's sizes and fonts (fonts/, OFL). Each pop-up is one small texture, drawn again only while it
+  animates.
+- libobs functions are looked up at load time in obs.dll (src/obs.rs, layouts from OBS 33.0.3's headers), so nothing
+  is linked. Every call from OBS goes through catch_unwind.
+- Checked: `cargo run --release --example preview` draws the demo pop-ups and panels into preview.png; compared with
+  the /popups page in Chrome (sizes within 1 to 2 px; the big number uses tabular digits like the page). The Windows
+  DLL links and exports the seven module functions (cross-built with zig).
+- Not tested yet inside Floppa Studio. It goes out as a beta first (risky: a new native module).
