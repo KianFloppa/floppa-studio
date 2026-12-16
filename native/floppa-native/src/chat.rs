@@ -241,6 +241,11 @@ fn image(url: &str) -> Option<Arc<Img>> {
     }
 }
 
+/// StreamChat couldn't give this picture (then a platform icon falls back to its text tag)
+fn image_failed(url: &str) -> bool {
+    images().map.lock().is_ok_and(|m| matches!(m.get(url), Some(ImgState::Failed)))
+}
+
 fn escape(u: &str) -> String {
     let mut out = String::new();
     for b in u.bytes() {
@@ -464,6 +469,8 @@ pub fn layout(m: &Value, look: &Look) -> Row {
     if !name.is_empty() {
         let tag_st = Style { face: f, px: z.font * 0.42, color: hex(m["tagFg"].as_str().unwrap_or(""), white), spacing: z.font * 0.42 * 0.03 };
         let tag = m["tag"].as_str().unwrap_or("");
+        // StreamChat's "Platform icons" setting (on by default) sends the platform's icon; its text tag otherwise
+        let tag_icon = m["tagIcon"].as_str().filter(|u| u.starts_with("https://") && !image_failed(u));
         let pill = |t: &str, st: Style| {
             let tw = text::width(t, st);
             (tw + 2.0 * 0.38 * st.px, st.px + 2.0 * 0.32 * st.px)
@@ -473,7 +480,9 @@ pub fn layout(m: &Value, look: &Look) -> Row {
         let me = m["me"].as_bool().unwrap_or(false);
         let colon = if has_body && !me { ":" } else { "" };
         let mut group = 0.0;
-        if look.tags && !tag.is_empty() {
+        if look.tags && tag_icon.is_some() {
+            group += z.badge + z.tag_mr;
+        } else if look.tags && !tag.is_empty() {
             group += pill(tag, tag_st).0 + z.tag_mr;
         }
         let badges = if look.badges { m["badges"].as_array().cloned().unwrap_or_default() } else { Vec::new() };
@@ -487,7 +496,13 @@ pub fn layout(m: &Value, look: &Look) -> Row {
         }
         group += text::width(&name_t, name_st) + text::width(colon, name_st) + if has_body { z.colon_mr } else { 0.0 };
         c.fit(group);
-        if look.tags && !tag.is_empty() {
+        if let (true, Some(u)) = (look.tags, tag_icon) {
+            if image(u).is_none() {
+                waiting = true; // laid out again when it arrives (or as text if it can't)
+            }
+            places.push(Place { url: u.to_string(), x: c.x, y: mid_of(c.line) - z.badge / 2.0 - z.tag_mr / 2.0, w: z.badge, h: z.badge });
+            c.x += z.badge + z.tag_mr;
+        } else if look.tags && !tag.is_empty() {
             let (w, h) = pill(tag, tag_st);
             let y = mid_of(c.line) - h / 2.0 - z.tag_mr / 2.0;
             let (ta, td) = text::ascent_descent(f, tag_st.px);
@@ -923,7 +938,7 @@ unsafe extern "C" fn c_properties(data: *mut c_void) -> *mut c_void {
         list(c"outline", c"Outline", &[(c"None", 0), (c"Thin", 1), (c"Medium", 2), (c"Thick", 3), (c"Very thick", 4)]);
         (api.obs_properties_add_int)(p, c"fade".as_ptr(), c"Fade out after (seconds, 0 = never)".as_ptr(), 0, 3600, 1);
         (api.obs_properties_add_int)(p, c"max".as_ptr(), c"Most messages kept".as_ptr(), 5, 200, 1);
-        (api.obs_properties_add_bool)(p, c"tags".as_ptr(), c"Platform tags (TW, YT, KK, TT, IG)".as_ptr());
+        (api.obs_properties_add_bool)(p, c"tags".as_ptr(), c"Platform icons (or TW, YT text tags: StreamChat, Settings, Appearance)".as_ptr());
         (api.obs_properties_add_bool)(p, c"badges".as_ptr(), c"Badges".as_ptr());
         (api.obs_properties_add_bool)(p, c"hide_bots".as_ptr(), c"Hide bots (Nightbot, StreamElements, ...)".as_ptr());
         (api.obs_properties_add_bool)(p, c"hide_commands".as_ptr(), c"Hide !commands".as_ptr());
