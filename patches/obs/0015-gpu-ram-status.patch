@@ -1,0 +1,162 @@
+diff --git a/frontend/widgets/OBSBasicStatusBar.cpp b/frontend/widgets/OBSBasicStatusBar.cpp
+index 9c3a34d..1115f8e 100644
+--- a/frontend/widgets/OBSBasicStatusBar.cpp
++++ b/frontend/widgets/OBSBasicStatusBar.cpp
+@@ -329,6 +329,146 @@ void OBSBasicStatusBar::UpdateBandwidth()
+ 	}
+ }
+ 
++
++/* Floppa Studio: graphics card load and memory for the bottom bar.
++ * GPU: the whole graphics card, worked out like Task Manager does (the busiest engine type, summed over all
++ * programs), so the game is included; Floppa Studio's own share is in the tooltip.
++ * RAM: Floppa Studio's own memory (browser sources run as their own processes and are not counted), and the
++ * whole PC's memory use in the tooltip.
++ * The graphics card counters are read on a background thread once a second, so the window never waits on them. */
++#ifdef _WIN32
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#include <pdh.h>
++#include <pdhmsg.h>
++#include <psapi.h>
++#include <atomic>
++#include <thread>
++#include <chrono>
++#pragma comment(lib, "pdh.lib")
++
++namespace {
++std::atomic<int> floppaGpuTotal{-1};
++std::atomic<int> floppaGpuOwn{-1};
++std::atomic<bool> floppaGpuRun{false};
++
++void floppa_gpu_loop()
++{
++	const std::wstring own = L"pid_" + std::to_wstring(GetCurrentProcessId()) + L"_";
++	PDH_HQUERY query = nullptr;
++	PDH_HCOUNTER counter = nullptr;
++	int age = 0;
++	std::vector<BYTE> buf;
++	while (floppaGpuRun) {
++		if (!query || ++age > 30) { /* new programs get new counters, so the list is made again now and then */
++			if (query)
++				PdhCloseQuery(query);
++			query = nullptr;
++			age = 0;
++			if (PdhOpenQueryW(nullptr, 0, &query) != ERROR_SUCCESS ||
++			    PdhAddEnglishCounterW(query, L"\\GPU Engine(*)\\Utilization Percentage", 0, &counter) !=
++				    ERROR_SUCCESS) {
++				if (query)
++					PdhCloseQuery(query);
++				query = nullptr;
++				floppaGpuTotal = -1;
++				std::this_thread::sleep_for(std::chrono::seconds(10));
++				continue;
++			}
++			PdhCollectQueryData(query);
++		}
++		std::this_thread::sleep_for(std::chrono::seconds(1));
++		if (PdhCollectQueryData(query) != ERROR_SUCCESS)
++			continue;
++		DWORD size = 0, count = 0;
++		if (PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &size, &count, nullptr) != PDH_MORE_DATA)
++			continue;
++		buf.resize(size);
++		auto items = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM_W *>(buf.data());
++		if (PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &size, &count, items) != ERROR_SUCCESS)
++			continue;
++		std::map<std::wstring, double> all, mine;
++		for (DWORD i = 0; i < count; i++) {
++			if (items[i].FmtValue.CStatus != ERROR_SUCCESS)
++				continue;
++			const std::wstring name = items[i].szName;
++			const size_t at = name.find(L"engtype_");
++			if (at == std::wstring::npos)
++				continue;
++			const std::wstring type = name.substr(at + 8);
++			all[type] += items[i].FmtValue.doubleValue;
++			if (name.rfind(own, 0) == 0)
++				mine[type] += items[i].FmtValue.doubleValue;
++		}
++		double total = 0.0, self = 0.0;
++		for (auto &kv : all)
++			total = (std::max)(total, kv.second);
++		for (auto &kv : mine)
++			self = (std::max)(self, kv.second);
++		floppaGpuTotal = (int)(std::min)(100.0, total + 0.5);
++		floppaGpuOwn = (int)(std::min)(100.0, self + 0.5);
++	}
++	if (query)
++		PdhCloseQuery(query);
++}
++
++struct FloppaGpuThread {
++	std::thread t;
++	FloppaGpuThread()
++	{
++		floppaGpuRun = true;
++		t = std::thread(floppa_gpu_loop);
++	}
++	~FloppaGpuThread()
++	{
++		floppaGpuRun = false;
++		if (t.joinable())
++			t.join();
++	}
++};
++} // namespace
++
++static QString FloppaSystemStats(QString &tip)
++{
++	static FloppaGpuThread gpuThread;
++	QString text;
++	const int gpu = floppaGpuTotal;
++	if (gpu >= 0)
++		text += QStringLiteral("   GPU: %1%").arg(gpu);
++
++	PROCESS_MEMORY_COUNTERS_EX pmc = {};
++	pmc.cb = sizeof(pmc);
++	double ownGb = -1.0;
++	if (GetProcessMemoryInfo(GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&pmc), sizeof(pmc)))
++		ownGb = double(pmc.PrivateUsage) / (1024.0 * 1024.0 * 1024.0);
++	MEMORYSTATUSEX ms = {};
++	ms.dwLength = sizeof(ms);
++	const bool haveSys = GlobalMemoryStatusEx(&ms) != 0;
++	if (ownGb >= 0.0)
++		text += QStringLiteral("   RAM: %1 GB").arg(QString::number(ownGb, 'f', 1));
++
++	tip = QStringLiteral("CPU: what Floppa Studio itself uses.");
++	if (gpu >= 0)
++		tip += QStringLiteral("\nGPU: the whole graphics card, games included (Floppa Studio itself: %1%).")
++			       .arg((std::max)(0, (int)floppaGpuOwn));
++	if (ownGb >= 0.0)
++		tip += QStringLiteral("\nRAM: what Floppa Studio itself uses, without browser sources.");
++	if (haveSys)
++		tip += QStringLiteral("\nWhole PC memory in use: %1% of %2 GB.")
++			       .arg(ms.dwMemoryLoad)
++			       .arg(QString::number(double(ms.ullTotalPhys) / (1024.0 * 1024.0 * 1024.0), 'f', 0));
++	return text;
++}
++#else
++static QString FloppaSystemStats(QString &tip)
++{
++	tip.clear();
++	return QString();
++}
++#endif
++
+ void OBSBasicStatusBar::UpdateCPUUsage()
+ {
+ 	OBSBasic *main = qobject_cast<OBSBasic *>(parent());
+@@ -338,6 +478,10 @@ void OBSBasicStatusBar::UpdateCPUUsage()
+ 
+ 	QString text;
+ 	text += QString("CPU: ") + QString::number(main->GetCPUUsage(), 'f', 1) + QString("%");
++	/* Floppa Studio: graphics card and memory next to the CPU */
++	QString tip;
++	text += FloppaSystemStats(tip);
++	statusWidget->ui->cpuUsage->setToolTip(tip);
+ 
+ 	statusWidget->ui->cpuUsage->setText(text);
+ 	statusWidget->ui->cpuUsage->setMinimumWidth(statusWidget->ui->cpuUsage->width());

@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.5.6",
+    "notes": "The bottom bar shows GPU (the whole graphics card, like Task Manager) and RAM (Floppa Studio's own) next to the CPU. Hover it for Floppa Studio's own graphics card share and the whole PC's memory use.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.5.5",
     "notes": "The Luma Wipe transition and its wipe pictures are removed. Fade, Cut, Swipe, Slide, Stinger and Fade to Color stay.",
     "date": "2026-12-16"
