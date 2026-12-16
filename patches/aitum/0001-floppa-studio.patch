@@ -87736,7 +87736,7 @@ index fd2107b..ba9358e 100644
      <file>media/twitter.png</file>
      <file>media/unknown.png</file>
 diff --git a/src/aitum-stream-suite.cpp b/src/aitum-stream-suite.cpp
-index 4a1c2d5..1fb8f32 100644
+index 4a1c2d5..84a3277 100644
 --- a/src/aitum-stream-suite.cpp
 +++ b/src/aitum-stream-suite.cpp
 @@ -1,7 +1,11 @@
@@ -88555,7 +88555,7 @@ index 4a1c2d5..1fb8f32 100644
  	} else if (event == OBS_FRONTEND_EVENT_STUDIO_MODE_ENABLED) {
  		if (studioModeAction && !studioModeAction->isChecked()) {
  			studioModeAction->setChecked(true);
-@@ -1965,114 +1686,436 @@ bool obs_data_array_equal(obs_data_array_t *a, obs_data_array_t *b)
+@@ -1965,114 +1686,459 @@ bool obs_data_array_equal(obs_data_array_t *a, obs_data_array_t *b)
  	return true;
  }
  
@@ -88568,15 +88568,24 @@ index 4a1c2d5..1fb8f32 100644
 -	if (!configDialog) {
 -		configDialog = new OBSBasicSettings((QMainWindow *)obs_frontend_get_main_window());
 -		QObject::connect(configDialog, &OBSBasicSettings::accepted, [] {
+-
+-		});
+-	}
+-	auto settings = obs_data_create();
 +	bool canvas_changed = false;
 +	bool outputs_changed = false;
 +	bool check_new_canvas = false;
-+	if (current_profile_config) {
+ 	if (current_profile_config) {
+-		const char *geom = obs_data_get_string(current_profile_config, "config_geometry");
+-		if (geom && strlen(geom)) {
+-			QByteArray ba = QByteArray::fromBase64(QByteArray(geom));
+-			configDialog->restoreGeometry(ba);
 +		auto show = obs_data_get_bool(settings, "main_stream_output_show");
 +		if (show != obs_data_get_bool(current_profile_config, "main_stream_output_show")) {
 +			obs_data_set_bool(current_profile_config, "main_stream_output_show", show);
 +			outputs_changed = true;
-+		}
+ 		}
+-		obs_data_apply(settings, current_profile_config);
 +		show = obs_data_get_bool(settings, "main_record_output_show");
 +		if (show != obs_data_get_bool(current_profile_config, "main_record_output_show")) {
 +			obs_data_set_bool(current_profile_config, "main_record_output_show", show);
@@ -88614,10 +88623,13 @@ index 4a1c2d5..1fb8f32 100644
 +		outputs_changed = true;
 +		current_profile_config = obs_data_create();
 +		obs_data_apply(current_profile_config, settings);
-+	}
+ 	}
 +	dlg->SaveHotkeys();
  
--		});
+-	configDialog->LoadSettings(settings);
+-	configDialog->SetNewerVersion(newer_version_available);
+-	if (tab > 0) {
+-		configDialog->ShowTab(tab);
 +	save_current_profile_config(true);
 +	if (canvas_changed) {
 +		load_canvas(check_new_canvas);
@@ -88625,99 +88637,8 @@ index 4a1c2d5..1fb8f32 100644
 +			obs_websocket_vendor_emit_event(vendor, "canvas_changed", nullptr);
 +		}
  	}
--	auto settings = obs_data_create();
--	if (current_profile_config) {
--		const char *geom = obs_data_get_string(current_profile_config, "config_geometry");
--		if (geom && strlen(geom)) {
--			QByteArray ba = QByteArray::fromBase64(QByteArray(geom));
--			configDialog->restoreGeometry(ba);
-+
-+	if (outputs_changed) {
-+		load_outputs();
-+		if (vendor) {
-+			obs_websocket_vendor_emit_event(vendor, "outputs_changed", nullptr);
- 		}
-+	}
-+}
-+
-+static int pending_tab = -1;
-+static std::string pending_create_type;
-+
-+static void embed_into_settings_window(QDialog *host)
-+{
-+	auto list = host->findChild<QListWidget *>(QStringLiteral("listWidget"));
-+	auto pages = host->findChild<QStackedWidget *>(QStringLiteral("settingsPages"));
-+	auto buttons = host->findChild<QDialogButtonBox *>(QStringLiteral("buttonBox"));
-+	if (!list || !pages || !buttons || host->property("floppaMultistream").toBool())
-+		return;
-+	host->setProperty("floppaMultistream", true);
-+
-+	auto dlg = new OBSBasicSettings((QMainWindow *)obs_frontend_get_main_window());
-+	dlg->setObjectName(QStringLiteral("AitumSettings"));
-+	auto settings = obs_data_create();
-+	if (current_profile_config)
- 		obs_data_apply(settings, current_profile_config);
-+	dlg->LoadSettings(settings);
-+	dlg->EmbedInto(list, pages);
-+	if (host->minimumWidth() < 983)
-+		host->setMinimumWidth(983);
-+
-+	QObject::connect(buttons, &QDialogButtonBox::clicked, dlg, [buttons, dlg, settings](QAbstractButton *b) {
-+		auto role = buttons->buttonRole(b);
-+		if (role == QDialogButtonBox::ApplyRole || role == QDialogButtonBox::AcceptRole)
-+			apply_config_settings(settings, dlg);
-+	});
-+	QObject::connect(host, &QObject::destroyed, [dlg, settings] {
-+		obs_data_release(settings);
-+		dlg->deleteLater();
-+	});
-+
-+	if (pending_tab >= 0) {
-+		int tab = pending_tab;
-+		std::string type = pending_create_type;
-+		pending_tab = -1;
-+		pending_create_type.clear();
-+		QTimer::singleShot(0, dlg, [dlg, tab, type] {
-+			dlg->ShowTab(tab);
-+			if (!type.empty())
-+				dlg->SetCreateType(type.c_str());
-+		});
-+	}
-+}
-+
-+class SettingsWindowWatcher : public QObject {
-+public:
-+	using QObject::QObject;
-+
-+protected:
-+	bool eventFilter(QObject *obj, QEvent *event) override
-+	{
-+		if (event->type() == QEvent::Show && obj->isWidgetType()) {
-+			auto w = static_cast<QWidget *>(obj);
-+			if (w->isWindow() && w->objectName() == QStringLiteral("OBSBasicSettings") &&
-+			    strcmp(w->metaObject()->className(), "OBSBasicSettings") == 0) {
-+				if (auto d = qobject_cast<QDialog *>(w))
-+					embed_into_settings_window(d);
-+			}
-+		}
-+		return QObject::eventFilter(obj, event);
- 	}
-+};
- 
--	configDialog->LoadSettings(settings);
--	configDialog->SetNewerVersion(newer_version_available);
--	if (tab > 0) {
--		configDialog->ShowTab(tab);
-+static void install_settings_window_watcher()
-+{
-+	static SettingsWindowWatcher *watcher = nullptr;
-+	if (!watcher) {
-+		watcher = new SettingsWindowWatcher(qApp);
-+		qApp->installEventFilter(watcher);
- 	}
 -	configDialog->show();
 -	configDialog->SetCreateType(create_type);
-+}
  
 -	if (configDialog->exec() == QDialog::Accepted) {
 -		bool canvas_changed = false;
@@ -88762,6 +88683,102 @@ index 4a1c2d5..1fb8f32 100644
 -			obs_data_array_release(a);
 -			obs_data_array_release(b);
 -			obs_data_release(settings);
+-		} else {
+-			canvas_changed = true;
+-			outputs_changed = true;
+-			current_profile_config = settings;
++	if (outputs_changed) {
++		load_outputs();
++		if (vendor) {
++			obs_websocket_vendor_emit_event(vendor, "outputs_changed", nullptr);
+ 		}
+-		obs_data_set_string(current_profile_config, "config_geometry", configDialog->saveGeometry().toBase64().constData());
+-		configDialog->SaveHotkeys();
++	}
++}
+ 
+-		save_current_profile_config(true);
+-		if (canvas_changed) {
+-			load_canvas(check_new_canvas);
+-			if (vendor) {
+-				obs_websocket_vendor_emit_event(vendor, "canvas_changed", nullptr);
++static int pending_tab = -1;
++static std::string pending_create_type;
++
++static void embed_into_settings_window(QDialog *host)
++{
++	auto list = host->findChild<QListWidget *>(QStringLiteral("listWidget"));
++	auto pages = host->findChild<QStackedWidget *>(QStringLiteral("settingsPages"));
++	auto buttons = host->findChild<QDialogButtonBox *>(QStringLiteral("buttonBox"));
++	if (!list || !pages || !buttons || host->property("floppaMultistream").toBool())
++		return;
++	host->setProperty("floppaMultistream", true);
++
++	auto dlg = new OBSBasicSettings((QMainWindow *)obs_frontend_get_main_window());
++	dlg->setObjectName(QStringLiteral("AitumSettings"));
++	auto settings = obs_data_create();
++	if (current_profile_config)
++		obs_data_apply(settings, current_profile_config);
++	dlg->LoadSettings(settings);
++	dlg->EmbedInto(list, pages);
++	if (host->minimumWidth() < 983)
++		host->setMinimumWidth(983);
++
++	QObject::connect(buttons, &QDialogButtonBox::clicked, dlg, [buttons, dlg, settings](QAbstractButton *b) {
++		auto role = buttons->buttonRole(b);
++		if (role == QDialogButtonBox::ApplyRole || role == QDialogButtonBox::AcceptRole)
++			apply_config_settings(settings, dlg);
++	});
++	QObject::connect(host, &QObject::destroyed, [dlg, settings] {
++		obs_data_release(settings);
++		dlg->deleteLater();
++	});
++
++	if (pending_tab >= 0) {
++		int tab = pending_tab;
++		std::string type = pending_create_type;
++		pending_tab = -1;
++		pending_create_type.clear();
++		QTimer::singleShot(0, dlg, [dlg, tab, type] {
++			dlg->ShowTab(tab);
++			if (!type.empty())
++				dlg->SetCreateType(type.c_str());
++		});
++	}
++}
++
++class SettingsWindowWatcher : public QObject {
++public:
++	using QObject::QObject;
++
++protected:
++	bool eventFilter(QObject *obj, QEvent *event) override
++	{
++		if (event->type() == QEvent::Show && obj->isWidgetType()) {
++			auto w = static_cast<QWidget *>(obj);
++			if (w->isWindow() && w->objectName() == QStringLiteral("OBSBasicSettings") &&
++			    strcmp(w->metaObject()->className(), "OBSBasicSettings") == 0) {
++				if (auto d = qobject_cast<QDialog *>(w))
++					embed_into_settings_window(d);
+ 			}
+ 		}
++		return QObject::eventFilter(obj, event);
++	}
++};
+ 
+-		if (outputs_changed) {
+-			load_outputs();
+-			if (vendor) {
+-				obs_websocket_vendor_emit_event(vendor, "outputs_changed", nullptr);
++static void install_settings_window_watcher()
++{
++	static SettingsWindowWatcher *watcher = nullptr;
++	if (!watcher) {
++		watcher = new SettingsWindowWatcher(qApp);
++		qApp->installEventFilter(watcher);
++	}
++}
++
 +/* Floppa Studio: Tools, "Set up Instagram gaming stream". Makes a 9:16 canvas "Instagram" whose scene shows the main
 + * picture turned 90 degrees (source floppa_rotated_main_view), so the game fills the whole phone screen when viewers
 + * turn their phone sideways. Nothing else has to be set up; running it again only repairs what is missing. */
@@ -88839,6 +88856,32 @@ index 4a1c2d5..1fb8f32 100644
 +		addMenu(help);
 +	}
 +
++	/* Floppa Studio: beta channel. Off: only stable versions. On: betas too, as soon as they are out. Switching it
++	 * off brings you back to the newest stable version with the next update check. */
++	if (auto help = main_window->findChild<QMenu *>("menuBasic_MainMenu_Help")) {
++		auto beta = help->addAction(QStringLiteral("Get beta versions"));
++		beta->setCheckable(true);
++		beta->setChecked(config_get_bool(obs_frontend_get_app_config(), "FloppaStudio", "BetaChannel"));
++		QObject::connect(beta, &QAction::toggled, main_window, [main_window](bool on) {
++			config_set_bool(obs_frontend_get_app_config(), "FloppaStudio", "BetaChannel", on);
++			config_save_safe(obs_frontend_get_app_config(), "tmp", nullptr);
++			const auto answer = QMessageBox::question(
++				main_window, QStringLiteral("Floppa Studio updates"),
++				on ? QStringLiteral("You now get beta versions too: new things a bit earlier, but they can have bugs. "
++						    "Switch this off any time to go back to the stable version.\n\nCheck for "
++						    "updates now?")
++				   : QStringLiteral("You now get stable versions only. If you are on a beta, the next update brings "
++						    "you back to the newest stable version.\n\nCheck for updates now?"));
++			if (answer == QMessageBox::Yes) {
++				if (auto check = main_window->findChild<QAction *>("actionCheckForUpdates"))
++					check->trigger();
+ 			}
+-		}
+-	} else {
+-		obs_data_release(settings);
++		});
++	}
++
 +	/* Bottom bar: plain text like Delay, CPU and GPU, with a small status dot, placed before Delay */
 +	auto delay = main_window->findChild<QWidget *>("delayFrame");
 +	auto row = delay && delay->parentWidget() ? qobject_cast<QHBoxLayout *>(delay->parentWidget()->layout()) : nullptr;
@@ -88865,13 +88908,7 @@ index 4a1c2d5..1fb8f32 100644
 +		} else if (floppa_streamchat_installed()) {
 +			c = QColor(0xf1, 0xc4, 0x0f);
 +			text = QStringLiteral("StreamChat: not connected");
- 		} else {
--			canvas_changed = true;
--			outputs_changed = true;
--			current_profile_config = settings;
--		}
--		obs_data_set_string(current_profile_config, "config_geometry", configDialog->saveGeometry().toBase64().constData());
--		configDialog->SaveHotkeys();
++		} else {
 +			c = QColor(0x80, 0x80, 0x80);
 +			text = QStringLiteral("StreamChat: not on this PC");
 +		}
@@ -88895,7 +88932,7 @@ index 4a1c2d5..1fb8f32 100644
 +	row->insertWidget(row->indexOf(delay), item);
 +	item->setVisible(!config_get_bool(obs_frontend_get_app_config(), "FloppaStudio", "HideStreamChatItem"));
 +}
- 
++
 +/* Floppa Studio: makes the 1080x1920 "Instagram" canvas with the turned main view, if it is not there yet.
 + * Returns false when it could not be made. */
 +bool floppa_ensure_instagram_canvas()
@@ -88928,24 +88965,10 @@ index 4a1c2d5..1fb8f32 100644
 +	}
 +	obs_data_array_release(canvases);
 +	if (!found) {
- 		save_current_profile_config(true);
--		if (canvas_changed) {
--			load_canvas(check_new_canvas);
--			if (vendor) {
--				obs_websocket_vendor_emit_event(vendor, "canvas_changed", nullptr);
--			}
--		}
++		save_current_profile_config(true);
 +		load_canvas(false);
 +	}
- 
--		if (outputs_changed) {
--			load_outputs();
--			if (vendor) {
--				obs_websocket_vendor_emit_event(vendor, "outputs_changed", nullptr);
--			}
--		}
--	} else {
--		obs_data_release(settings);
++
 +	obs_canvas_t *canvas = obs_get_canvas_by_name(canvasName);
 +	if (!canvas)
 +		return false;
@@ -89004,7 +89027,7 @@ index 4a1c2d5..1fb8f32 100644
 +			       "Instagram decides which accounts can go live from streaming apps. When you are done, end the "
 +			       "live in Live Producer first, then stop the output here."));
 +	open_config_dialog(2, "stream");
- }
++}
 +
 +// Every way into the multistream settings (menu, docks, "add canvas") opens the main Settings window on that page
 +void open_config_dialog(int tab, const char *create_type)
@@ -89013,7 +89036,7 @@ index 4a1c2d5..1fb8f32 100644
 +	pending_create_type = create_type ? create_type : "";
 +	QMetaObject::invokeMethod((QObject *)obs_frontend_get_main_window(), "on_action_Settings_triggered",
 +				  Qt::QueuedConnection);
-+}
+ }
 +static obs_hotkey_pair_id floppa_view_hotkeys = OBS_INVALID_HOTKEY_PAIR_ID;
  extern "C" const struct obs_source_info component_info;
 +extern "C" const struct obs_source_info floppa_rotated_view_info;
@@ -89072,7 +89095,7 @@ index 4a1c2d5..1fb8f32 100644
  	obs_frontend_add_tools_menu_item(
  		obs_module_text("SceneCollectionWizard"),
  		[](void *) {
-@@ -2112,7 +2155,9 @@ bool obs_module_load(void)
+@@ -2112,7 +2178,9 @@ bool obs_module_load(void)
  
  	toolbar = new TabToolBar(modesTabBar);
  	toolbar->setObjectName(QStringLiteral("AitumToolbar"));
@@ -89083,7 +89106,7 @@ index 4a1c2d5..1fb8f32 100644
  	toolbar->setFloatable(false);
  	//tb->setMovable(false);
  	//tb->setAllowedAreas(Qt::ToolBarArea::TopToolBarArea);
-@@ -2120,7 +2165,7 @@ bool obs_module_load(void)
+@@ -2120,7 +2188,7 @@ bool obs_module_load(void)
  	for (auto it : fixed_tabs) {
  		auto index = modesTabBar->addTab(QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
  		modesTabBar->setTabData(index, QString::fromUtf8(std::get<0>(it).c_str()));
@@ -89092,7 +89115,7 @@ index 4a1c2d5..1fb8f32 100644
  		modesTabBar->setTabVisible(index, !std::get<3>(it) || QString::fromUtf8("Overlays") == modesTabBar->tabData(index));
  		modesTabBar->setTabToolTip(index, QString::fromUtf8(obs_module_text(std::get<0>(it).c_str())));
  	}
-@@ -2200,7 +2245,9 @@ bool obs_module_load(void)
+@@ -2200,7 +2268,9 @@ bool obs_module_load(void)
  		if (tab >= 0) {
  			auto d = modesTabBar->tabData(tab);
  			if (!d.isNull() && d.isValid() && !d.toString().isEmpty()) {
@@ -89103,7 +89126,7 @@ index 4a1c2d5..1fb8f32 100644
  				auto a = sm->addAction(QString::fromUtf8(obs_module_text("IconOnly")), [tab, d] {
  					for (auto it : fixed_tabs) {
  						if (std::get<0>(it) == d.toString().toUtf8().constData()) {
-@@ -2331,7 +2378,7 @@ bool obs_module_load(void)
+@@ -2331,7 +2401,7 @@ bool obs_module_load(void)
  			if (NameDialog::AskForName(main_window, QString::fromUtf8(obs_module_text("EmptyDockName")), name)) {
  				//break;
  				auto empty_dock = new QFrame;
@@ -89112,7 +89135,7 @@ index 4a1c2d5..1fb8f32 100644
  				title += name;
  				if (obs_frontend_add_dock_by_id(name.c_str(), title.c_str(), empty_dock)) {
  					empty_dock->parentWidget()->show();
-@@ -2388,26 +2435,7 @@ bool obs_module_load(void)
+@@ -2388,26 +2458,7 @@ bool obs_module_load(void)
  	aitumSettingsWidget->setObjectName("AitumStreamSuiteSettingsButton");
  	QObject::connect(aitumSettingsAction, &QAction::triggered, [] { open_config_dialog(0, nullptr); });
  
@@ -89140,7 +89163,7 @@ index 4a1c2d5..1fb8f32 100644
  	auto addCanvas = toolbar->addAction(QString::fromUtf8(obs_module_text("AddCanvas")));
  	QAction::connect(addCanvas, &QAction::triggered, [] { open_config_dialog(1, nullptr); });
  
-@@ -2427,6 +2455,7 @@ bool obs_module_load(void)
+@@ -2427,6 +2478,7 @@ bool obs_module_load(void)
  	controlsToolBar->widgetForAction(studioModeAction)->setStyleSheet("QAbstractButton:checked{background: rgb(158,0,89);}");
  	((QToolButton *)controlsToolBar->widgetForAction(studioModeAction))->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
  	QObject::connect(studioModeAction, SIGNAL(triggered()), main_window, SLOT(TogglePreviewProgramMode()));
@@ -89148,7 +89171,7 @@ index 4a1c2d5..1fb8f32 100644
  
  	//https://coolors.co/00d299-ff0000-1a57ff-c08000-9e0059
  
-@@ -2438,6 +2467,18 @@ bool obs_module_load(void)
+@@ -2438,6 +2490,18 @@ bool obs_module_load(void)
  	((QToolButton *)controlsToolBar->widgetForAction(settingsButton))->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
  	QObject::connect(settingsButton, SIGNAL(triggered()), main_window, SLOT(on_action_Settings_triggered()));
  
@@ -89167,7 +89190,7 @@ index 4a1c2d5..1fb8f32 100644
  	//auto action = controlsToolBar->addAction("");
  	//action->setCheckable(true);
  	//action->setIcon(QIcon::fromTheme(QIcon::ThemeIcon::InsertLink));
-@@ -2456,6 +2497,7 @@ bool obs_module_load(void)
+@@ -2456,6 +2520,7 @@ bool obs_module_load(void)
  	}
  
  	output_dock = new OutputDock(main_window);
@@ -89175,7 +89198,7 @@ index 4a1c2d5..1fb8f32 100644
  	obs_frontend_add_dock_by_id("AitumStreamSuiteOutput", obs_module_text("AitumStreamSuiteOutput"), output_dock);
  	//component_dock = new CanvasDock("Components", main_window);
  	//obs_frontend_add_dock_by_id("AitumStreamSuiteComponent", obs_module_text("AitumStreamSuiteComponent"), component_dock);
-@@ -2479,15 +2521,7 @@ bool obs_module_load(void)
+@@ -2479,15 +2544,7 @@ bool obs_module_load(void)
  	obs_frontend_add_dock_by_id("AitumStreamSuiteTransitions", obs_module_text("AitumStreamSuiteTransitions"),
  				    transitions_dock);
  
@@ -89192,7 +89215,7 @@ index 4a1c2d5..1fb8f32 100644
  	return true;
  }
  
-@@ -2613,13 +2647,10 @@ void unload_obs_websocket();
+@@ -2613,13 +2670,10 @@ void unload_obs_websocket();
  
  void obs_module_unload()
  {
@@ -89207,7 +89230,7 @@ index 4a1c2d5..1fb8f32 100644
  	if (current_profile_config) {
  		obs_data_release(current_profile_config);
  		current_profile_config = nullptr;
-@@ -2651,11 +2682,6 @@ void obs_module_unload()
+@@ -2651,11 +2705,6 @@ void obs_module_unload()
  	}
  	empty_docks.clear();
  

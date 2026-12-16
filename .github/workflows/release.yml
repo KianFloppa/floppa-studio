@@ -60,6 +60,11 @@ jobs:
             # release exists already (for example from Build with "release" ticked): add or replace its files
             gh release upload "v$VERSION" $FILES --clobber
           else
+            # a beta (0.6.0-beta.2) is a pre-release: the download page and the stable update check never pick it
+            case "$VERSION" in
+              *-beta.*) KIND="--prerelease"; TITLE="Floppa Studio ${VERSION%-beta.*} Beta ${VERSION##*-beta.}" ;;
+              *) KIND="--latest"; TITLE="Floppa Studio $VERSION" ;;
+            esac
             gh release create "v$VERSION" $FILES \
-              --target "$GITHUB_SHA" --title "Floppa Studio $VERSION" --notes-file notes.tmp.md --latest
+              --target "$GITHUB_SHA" --title "$TITLE" --notes-file notes.tmp.md $KIND
           fi

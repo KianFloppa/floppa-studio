@@ -512,7 +512,9 @@ def anti_cheat():
 def patch_notes():
     def item(x, first):
         vid = "v" + x["version"].replace(".", "-")
-        return (f'<li id="{vid}"{" class=\"newest\"" if first else ""}><div class="ver">Version {e(x["version"])}'
+        v = x["version"]
+        shown = (v.split("-beta.")[0] + " Beta " + v.split("-beta.")[1]) if "-beta." in v else v + " Stable"
+        return (f'<li id="{vid}"{" class=\"newest\"" if first else ""}><div class="ver">Version {e(shown)}'
                 f'<small>{nice_date(x["date"]) if x.get("date") else "in testing"}</small></div><p>{e(x["notes"])}</p></li>')
     main = f"""<div class="wrap narrow">
 <h1>Patch notes</h1>

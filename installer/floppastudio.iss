@@ -5,6 +5,10 @@
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
+; numbers only (a beta like 0.6.0-beta.2 gives 0.6.0.2) for the Windows file version
+#ifndef AppNumVersion
+  #define AppNumVersion "0.0.0"
+#endif
 #ifndef SourceDir
   #define SourceDir "..\out"
 #endif
@@ -40,7 +44,7 @@ LZMANumBlockThreads=4
 WizardStyle=modern
 CloseApplications=yes
 RestartApplications=no
-VersionInfoVersion={#AppVersion}
+VersionInfoVersion={#AppNumVersion}
 VersionInfoProductName=Floppa Studio
 VersionInfoDescription=Floppa Studio setup
 

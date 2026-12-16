@@ -367,7 +367,8 @@ if (-not (Test-Path $Iscc) -and (Get-Command choco -ErrorAction SilentlyContinue
     choco install innosetup -y --no-progress | Out-Null
 }
 if (Test-Path $Iscc) {
-    & $Iscc /Q "/DAppVersion=$Version" "/DSourceDir=$Out" "/DOutDir=$Dist" (Join-Path $Root 'installer/floppastudio.iss')
+    $NumVersion = ($Version -replace '-beta\.(\d+)$', '.$1')   # 0.6.0-beta.2 -> 0.6.0.2 (Windows file version)
+    & $Iscc /Q "/DAppVersion=$Version" "/DAppNumVersion=$NumVersion" "/DSourceDir=$Out" "/DOutDir=$Dist" (Join-Path $Root 'installer/floppastudio.iss')
     if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
     $SetupExe = Join-Path $Dist 'FloppaStudio-Setup.exe'
     $SetupHash = (Get-FileHash $SetupExe -Algorithm SHA256).Hash.ToLower()

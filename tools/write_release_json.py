@@ -5,6 +5,8 @@
     python3 tools/build_site.py
 
 release.json is what the download page, the setup script floppa_studio.bat and the app's update notice read.
+A beta (version like 0.6.0-beta.2) writes updates/beta.json instead: only apps with "Get beta versions" on read it,
+the download page and release.json stay on the stable version.
 """
 import datetime, json, pathlib, sys, zoneinfo
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -16,10 +18,11 @@ rel = {"version": info["version"], "date": date, "sha256": info["sha256"], "size
        "obs": info["obs"], "aitum": info["aitum"],
        **({"base": info["base"], "updateSha256": info["updateSha256"], "updateSizeMB": info["updateSizeMB"]} if info.get("base") else {}),
        **({"setupSha256": info["setupSha256"], "setupSizeMB": info["setupSizeMB"]} if info.get("setupSha256") else {})}
-(ROOT / "updates" / "release.json").write_text(json.dumps(rel, indent=1) + "\n", encoding="utf-8")
+name = "beta.json" if "-beta." in info["version"] else "release.json"
+(ROOT / "updates" / name).write_text(json.dumps(rel, indent=1) + "\n", encoding="utf-8")
 log = json.loads((ROOT / "updates" / "changelog.json").read_text(encoding="utf-8"))
 for x in log:
     if x["version"] == info["version"] and not x.get("date"):
         x["date"] = date
 (ROOT / "updates" / "changelog.json").write_text(json.dumps(log, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-print("updates/release.json:", rel)
+print(f"updates/{name}:", rel)

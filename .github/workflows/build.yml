@@ -109,6 +109,11 @@ jobs:
           NOTES_FILE=notes/$VERSION.md
           [ -f "$NOTES_FILE" ] || { echo "notes/$VERSION.md is missing"; exit 1; }
           # all four files: the website download is the installer, the in-app update uses the small update zip
+          # a beta (0.6.0-beta.2) is a pre-release: the download page and the stable update check never pick it
+          case "$VERSION" in
+            *-beta.*) KIND="--prerelease"; TITLE="Floppa Studio ${VERSION%-beta.*} Beta ${VERSION##*-beta.}" ;;
+            *) KIND="--latest"; TITLE="Floppa Studio $VERSION" ;;
+          esac
           gh release create "v$VERSION" dist/FloppaStudio-windows-x64.zip dist/FloppaStudio-windows-x64.zip.sha256 \
             dist/FloppaStudio-windows-x64-update.zip dist/FloppaStudio-Setup.exe \
-            --title "Floppa Studio $VERSION" --notes-file "$NOTES_FILE" --latest
+            --title "$TITLE" --notes-file "$NOTES_FILE" $KIND

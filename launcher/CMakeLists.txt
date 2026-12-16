@@ -1,7 +1,12 @@
 cmake_minimum_required(VERSION 3.20)
 project(floppa_studio_launcher C RC)
 set(FS_VERSION "0.0.0" CACHE STRING "Floppa Studio version")
-string(REPLACE "." "," FS_VER_COMMA "${FS_VERSION},0")
+# a beta like 0.6.0-beta.2 becomes 0,6,0,2 for the Windows file version; a stable 0.5.9 becomes 0,5,9,0
+if(FS_VERSION MATCHES "^([0-9.]+)-beta\\.([0-9]+)$")
+  string(REPLACE "." "," FS_VER_COMMA "${CMAKE_MATCH_1},${CMAKE_MATCH_2}")
+else()
+  string(REPLACE "." "," FS_VER_COMMA "${FS_VERSION},0")
+endif()
 add_executable(FloppaStudioLauncher WIN32 main.c launcher.rc)
 set_target_properties(FloppaStudioLauncher PROPERTIES OUTPUT_NAME FloppaStudio MSVC_RUNTIME_LIBRARY "MultiThreaded")
 target_compile_definitions(FloppaStudioLauncher PRIVATE UNICODE _UNICODE)

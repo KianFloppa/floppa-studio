@@ -1,0 +1,187 @@
+diff --git a/frontend/dialogs/OBSAbout.cpp b/frontend/dialogs/OBSAbout.cpp
+index 9a6e8dc..53058a2 100644
+--- a/frontend/dialogs/OBSAbout.cpp
++++ b/frontend/dialogs/OBSAbout.cpp
+@@ -27,10 +27,12 @@ OBSAbout::OBSAbout(QWidget *parent) : QDialog(parent), ui(new Ui::OBSAbout)
+ 		bitness = " (64 bit)";
+ 	}
+ 
+-	/* Floppa Studio: our name and version first, the OBS Studio version it is built from only in small */
++	QString FloppaVersionLabel(const std::string &v); /* OBSBasic_Updater.cpp */
++
++/* Floppa Studio: our name and version first, the OBS Studio version it is built from only in small */
+ 	ui->name->setText(QStringLiteral("Floppa Studio"));
+ 	ui->version->setTextFormat(Qt::RichText);
+-	ui->version->setText(QStringLiteral(FLOPPA_STUDIO_VERSION) + bitness +
++	ui->version->setText(FloppaVersionLabel(FLOPPA_STUDIO_VERSION) + bitness +
+ 			     QStringLiteral("<br><span style=\"font-size:9pt;\">Built from OBS Studio %1</span>")
+ 				     .arg(QString::fromUtf8(obs_get_version_string())));
+ 
+diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
+index 01498c6..399c793 100644
+--- a/frontend/widgets/OBSBasic.cpp
++++ b/frontend/widgets/OBSBasic.cpp
+@@ -1902,6 +1902,8 @@ void OBSBasic::UpdateEditMenu()
+ 	ui->actionHorizontalCenter->setEnabled(canTransformMultiple);
+ }
+ 
++QString FloppaVersionLabel(const std::string &v); /* OBSBasic_Updater.cpp */
++
+ void OBSBasic::UpdateTitleBar()
+ {
+ 	stringstream name;
+@@ -1909,7 +1911,7 @@ void OBSBasic::UpdateTitleBar()
+ 	const char *profile = config_get_string(App()->GetUserConfig(), "Basic", "Profile");
+ 	const char *sceneCollection = config_get_string(App()->GetUserConfig(), "Basic", "SceneCollection");
+ 
+-	name << "Floppa Studio " FLOPPA_STUDIO_VERSION;
++	name << "Floppa Studio " << FloppaVersionLabel(FLOPPA_STUDIO_VERSION).toStdString();
+ 	if (previewProgramMode) {
+ 		name << " (Studio Mode)";
+ 	}
+diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
+index 24e30ca..528f862 100644
+--- a/frontend/widgets/OBSBasic_Updater.cpp
++++ b/frontend/widgets/OBSBasic_Updater.cpp
+@@ -43,19 +43,38 @@
+ /* Floppa Studio: OBS's updater, update channels and What's New are removed. Updates come only from
+  * floppastudio.pages.dev/release.json and the GitHub releases of KianFloppa/floppa-studio. */
+ 
+-/* Floppa Studio: version numbers compared part by part ("0.10.0" is newer than "0.9.0"). */
++/* Floppa Studio: version numbers compared part by part ("0.10.0" is newer than "0.9.0"). A beta looks like
++ * "0.6.0-beta.2": it is newer than 0.5.x and older than the finished 0.6.0. */
+ static std::vector<int> FloppaVersionParts(const std::string &v)
+ {
+ 	std::vector<int> parts;
+-	std::stringstream ss(v);
++	const size_t dash = v.find("-beta.");
++	std::stringstream ss(v.substr(0, dash));
+ 	std::string item;
+ 	while (std::getline(ss, item, '.'))
+ 		parts.push_back(atoi(item.c_str()));
+ 	while (parts.size() < 3)
+ 		parts.push_back(0);
++	parts.resize(3);
++	parts.push_back(dash == std::string::npos ? 1000000 : atoi(v.c_str() + dash + 6));
+ 	return parts;
+ }
+ 
++static bool FloppaIsBeta(const std::string &v)
++{
++	return v.find("-beta.") != std::string::npos;
++}
++
++/* "0.5.9" -> "0.5.9 Stable", "0.6.0-beta.2" -> "0.6.0 Beta 2" */
++QString FloppaVersionLabel(const std::string &v)
++{
++	const size_t dash = v.find("-beta.");
++	if (dash == std::string::npos)
++		return QString::fromStdString(v) + QStringLiteral(" Stable");
++	return QString::fromStdString(v.substr(0, dash)) + QStringLiteral(" Beta ") +
++	       QString::fromStdString(v.substr(dash + 6));
++}
++
+ /* Floppa Studio update: writes a small PowerShell script that waits for Floppa Studio to close, downloads the
+  * release zip from GitHub, checks its SHA-256 from release.json, unzips it over the install folder (settings in
+  * config\ stay, the zip has none) and starts Floppa Studio again. */
+@@ -95,17 +114,14 @@ static bool FloppaStartUpdate(const std::string &version, const std::string &sha
+ #endif
+ }
+ 
+-/* Asks floppastudio.pages.dev/release.json once per start (nothing is sent) and waits up to 4 seconds for the
+- * answer, so a new version is offered before Floppa Studio is used. "Check for updates on startup" in Settings,
+- * General switches it off; "Skip version" stops asking for that version. */
+-static void FloppaCheckForUpdate(QWidget *parent, bool manual)
++/* Reads one of the site's version files (nothing is sent) and waits up to 5 seconds. */
++static bool FloppaFetchRelease(const char *url, std::string &version, std::string &sha, std::string &base,
++			       std::string &upSha)
+ {
+-	if (!manual && !config_get_bool(App()->GetAppConfig(), "General", "EnableAutoUpdates"))
+-		return;
+ 	std::string text, error;
+ 	{
+ 		QEventLoop loop;
+-		auto *thread = new RemoteTextThread("https://floppastudio.pages.dev/release.json", "application/json", "", 4);
++		auto *thread = new RemoteTextThread(url, "application/json", "", 4);
+ 		QObject::connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+ 		QObject::connect(
+ 			thread, &RemoteTextThread::Result, &loop,
+@@ -119,27 +135,55 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+ 		thread->start();
+ 		loop.exec();
+ 	}
+-	if (!error.empty() || text.empty()) {
+-		if (manual)
+-			QMessageBox::warning(parent, QStringLiteral("Floppa Studio update"),
+-					     QStringLiteral("Could not reach floppastudio.pages.dev. Try again later."));
+-		return;
+-	}
+-	std::string latest, sha, base, upSha;
++	if (!error.empty() || text.empty())
++		return false;
+ 	try {
+ 		auto j = nlohmann::json::parse(text);
+-		latest = j.value("version", "");
++		version = j.value("version", "");
+ 		sha = j.value("sha256", "");
+ 		base = j.value("base", "");
+ 		upSha = j.value("updateSha256", "");
+ 	} catch (...) {
++		return false;
++	}
++	return !version.empty();
++}
++
++/* Asks floppastudio.pages.dev/release.json once per start (nothing is sent) and waits up to 4 seconds for the
++ * answer, so a new version is offered before Floppa Studio is used. "Check for updates on startup" in Settings,
++ * General switches it off; "Skip version" stops asking for that version. */
++static void FloppaCheckForUpdate(QWidget *parent, bool manual)
++{
++	if (!manual && !config_get_bool(App()->GetAppConfig(), "General", "EnableAutoUpdates"))
+ 		return;
++	/* Beta channel (Help, Get beta versions): beta.json is read too, only when it is switched on */
++	const bool betaChannel = config_get_bool(App()->GetAppConfig(), "FloppaStudio", "BetaChannel");
++	std::string latest, sha, base, upSha;
++	if (!FloppaFetchRelease("https://floppastudio.pages.dev/release.json", latest, sha, base, upSha)) {
++		if (manual)
++			QMessageBox::warning(parent, QStringLiteral("Floppa Studio update"),
++					     QStringLiteral("Could not reach floppastudio.pages.dev. Try again later."));
++		return;
++	}
++	if (betaChannel) {
++		std::string bv, bs, bb, bu;
++		if (FloppaFetchRelease("https://floppastudio.pages.dev/beta.json", bv, bs, bb, bu) &&
++		    FloppaVersionParts(bv) > FloppaVersionParts(latest)) {
++			latest = bv;
++			sha = bs;
++			base = bb;
++			upSha = bu;
++		}
+ 	}
+-	if (latest.empty() || FloppaVersionParts(latest) <= FloppaVersionParts(FLOPPA_STUDIO_VERSION)) {
++	const std::string current = FLOPPA_STUDIO_VERSION;
++	/* Left the beta channel while on a beta: offer the stable version to go back, even if its number is lower */
++	const bool backToStable = !betaChannel && FloppaIsBeta(current) && !FloppaIsBeta(latest) &&
++				  FloppaVersionParts(latest) != FloppaVersionParts(current);
++	if (!backToStable && FloppaVersionParts(latest) <= FloppaVersionParts(current)) {
+ 		if (manual)
+ 			QMessageBox::information(parent, QStringLiteral("Floppa Studio update"),
+ 						 QStringLiteral("You have the newest version (%1).")
+-							 .arg(QStringLiteral(FLOPPA_STUDIO_VERSION)));
++							 .arg(FloppaVersionLabel(current)));
+ 		return;
+ 	}
+ 	const char *skipped = config_get_string(App()->GetAppConfig(), "FloppaStudio", "SkipVersion");
+@@ -148,8 +192,10 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+ 
+ 	QMessageBox box(parent);
+ 	box.setWindowTitle(QStringLiteral("Floppa Studio update"));
+-	box.setText(QStringLiteral("Floppa Studio %1 is out. You have %2.")
+-			    .arg(QString::fromStdString(latest), QStringLiteral(FLOPPA_STUDIO_VERSION)));
++	box.setText(backToStable ? QStringLiteral("Back to stable: Floppa Studio %1. You have %2.")
++					   .arg(FloppaVersionLabel(latest), FloppaVersionLabel(current))
++				 : QStringLiteral("Floppa Studio %1 is out. You have %2.")
++					   .arg(FloppaVersionLabel(latest), FloppaVersionLabel(current)));
+ 	/* the patch notes link can be clicked (opens in the browser) */
+ 	box.setInformativeText(QStringLiteral(
+ 		"Update now closes Floppa Studio, downloads the new version, checks it and starts it again. Your settings, "
