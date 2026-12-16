@@ -1,0 +1,14 @@
+/home/claude/floppa-studio/native/floppa-native/target/debug/deps/floppa_native-c0666542864decfd.d: src/lib.rs src/draw.rs src/events.rs src/obs.rs src/text.rs src/../fonts/BarlowCondensed-800.ttf src/../fonts/Inter-600.ttf src/../fonts/Inter-400.ttf
+
+/home/claude/floppa-studio/native/floppa-native/target/debug/deps/libfloppa_native-c0666542864decfd.rmeta: src/lib.rs src/draw.rs src/events.rs src/obs.rs src/text.rs src/../fonts/BarlowCondensed-800.ttf src/../fonts/Inter-600.ttf src/../fonts/Inter-400.ttf
+
+src/lib.rs:
+src/draw.rs:
+src/events.rs:
+src/obs.rs:
+src/text.rs:
+src/../fonts/BarlowCondensed-800.ttf:
+src/../fonts/Inter-600.ttf:
+src/../fonts/Inter-400.ttf:
+
+# env-dep:CARGO_PKG_VERSION=0.1.0
