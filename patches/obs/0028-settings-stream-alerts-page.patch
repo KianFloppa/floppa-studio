@@ -1,0 +1,558 @@
+diff --git a/frontend/cmake/ui-settings.cmake b/frontend/cmake/ui-settings.cmake
+index cea9e5d..2334b4b 100644
+--- a/frontend/cmake/ui-settings.cmake
++++ b/frontend/cmake/ui-settings.cmake
+@@ -1,6 +1,8 @@
+ target_sources(
+   obs-studio
+   PRIVATE
++    settings/FloppaAlertsPage.cpp
++    settings/FloppaAlertsPage.hpp
+     settings/OBSBasicSettings_A11y.cpp
+     settings/OBSBasicSettings_Appearance.cpp
+     settings/OBSBasicSettings_Stream.cpp
+diff --git a/frontend/settings/FloppaAlertsPage.cpp b/frontend/settings/FloppaAlertsPage.cpp
+new file mode 100644
+index 0000000..ec8b03a
+--- /dev/null
++++ b/frontend/settings/FloppaAlertsPage.cpp
+@@ -0,0 +1,377 @@
++/* Floppa Studio: Settings, Stream alerts (FloppaAlertsPage.hpp) */
++#include "FloppaAlertsPage.hpp"
++
++#include <obs.h>
++#include <callback/calldata.h>
++#include <callback/proc.h>
++
++#include <algorithm>
++
++#include <QCheckBox>
++#include <QComboBox>
++#include <QFile>
++#include <QFileDialog>
++#include <QFormLayout>
++#include <QGridLayout>
++#include <QGroupBox>
++#include <QHBoxLayout>
++#include <QJsonArray>
++#include <QJsonDocument>
++#include <QLabel>
++#include <QLineEdit>
++#include <QMessageBox>
++#include <QPushButton>
++#include <QScrollArea>
++#include <QSlider>
++#include <QSpinBox>
++#include <QStandardPaths>
++#include <QVBoxLayout>
++
++/* first line of an exported file (floppa-native: alert_setup.rs EXPORT_HEADER) */
++static const char *kHeader = "Floppa Studio stream alerts";
++
++/* Calls one of floppa-native's procs; false when the module isn't loaded */
++static bool AlertsCall(const char *proc, const char *argName, const QString &arg, QString *json = nullptr)
++{
++	calldata_t cd;
++	calldata_init(&cd);
++	QByteArray a = arg.toUtf8();
++	if (argName)
++		calldata_set_string(&cd, argName, a.constData());
++	const bool ok = proc_handler_call(obs_get_proc_handler(), proc, &cd);
++	const char *out = nullptr;
++	if (ok && json && calldata_get_string(&cd, "json", &out) && out)
++		*json = QString::fromUtf8(out);
++	calldata_free(&cd);
++	return ok;
++}
++
++static QJsonObject AlertsGet(bool *ok)
++{
++	QString json;
++	*ok = AlertsCall("floppa_alerts_get", nullptr, QString(), &json) && !json.isEmpty();
++	return *ok ? QJsonDocument::fromJson(json.toUtf8()).object() : QJsonObject();
++}
++
++/* ---------------------------------------------------------------------------------------------------------------- */
++
++FloppaSoundPicker::FloppaSoundPicker(const QJsonArray &builtin, bool same, QWidget *parent) : QWidget(parent)
++{
++	auto row = new QHBoxLayout(this);
++	row->setContentsMargins(0, 0, 0, 0);
++	combo = new QComboBox;
++	if (same)
++		combo->addItem(QStringLiteral("Same as every alert"), QStringLiteral("same"));
++	combo->addItem(QStringLiteral("No sound"), QStringLiteral("none"));
++	for (const auto &b : builtin) {
++		const QJsonArray pair = b.toArray();
++		combo->addItem(pair.at(1).toString(), pair.at(0).toString());
++	}
++	combo->addItem(QStringLiteral("Own file..."), QStringLiteral("file"));
++	path = new QLineEdit;
++	path->setPlaceholderText(QStringLiteral("MP3, WAV, OGG or FLAC"));
++	browse = new QPushButton(QStringLiteral("Browse..."));
++	row->addWidget(combo, 0);
++	row->addWidget(path, 1);
++	row->addWidget(browse, 0);
++	ShowFile();
++	connect(combo, &QComboBox::currentIndexChanged, this, [this] {
++		ShowFile();
++		if (combo->currentData().toString() == QStringLiteral("file") && path->text().isEmpty())
++			browse->click();
++		emit Changed();
++	});
++	connect(path, &QLineEdit::textEdited, this, [this] { emit Changed(); });
++	connect(browse, &QPushButton::clicked, this, [this] {
++		const QString start = path->text().isEmpty()
++					      ? QStandardPaths::writableLocation(QStandardPaths::MusicLocation)
++					      : path->text();
++		const QString f = QFileDialog::getOpenFileName(
++			this, QStringLiteral("Sound for alerts"), start,
++			QStringLiteral("Sound files (*.mp3 *.wav *.ogg *.flac);;All files (*.*)"));
++		if (!f.isEmpty()) {
++			path->setText(f);
++			emit Changed();
++		}
++	});
++}
++
++void FloppaSoundPicker::ShowFile()
++{
++	const bool file = combo->currentData().toString() == QStringLiteral("file");
++	path->setVisible(file);
++	browse->setVisible(file);
++}
++
++QString FloppaSoundPicker::Value() const
++{
++	const QString v = combo->currentData().toString();
++	if (v != QStringLiteral("file"))
++		return v;
++	return path->text().trimmed().isEmpty() ? QStringLiteral("none") : QStringLiteral("file:") + path->text().trimmed();
++}
++
++void FloppaSoundPicker::SetValue(const QString &v)
++{
++	QSignalBlocker block(combo);
++	if (v.startsWith(QStringLiteral("file:"))) {
++		path->setText(v.mid(5));
++		combo->setCurrentIndex(combo->findData(QStringLiteral("file")));
++	} else {
++		const int i = combo->findData(v);
++		combo->setCurrentIndex(i >= 0 ? i : 0);
++	}
++	ShowFile();
++}
++
++/* ---------------------------------------------------------------------------------------------------------------- */
++
++FloppaAlertsPage::FloppaAlertsPage(QWidget *parent) : QWidget(parent)
++{
++	auto outer = new QVBoxLayout(this);
++	outer->setContentsMargins(0, 0, 0, 0);
++	auto scroll = new QScrollArea;
++	scroll->setWidgetResizable(true);
++	scroll->setFrameShape(QFrame::NoFrame);
++	outer->addWidget(scroll);
++	auto body = new QWidget;
++	scroll->setWidget(body);
++	auto v = new QVBoxLayout(body);
++
++	bool ok = false;
++	const QJsonObject info = AlertsGet(&ok);
++	available = ok;
++	auto intro = new QLabel(
++		QStringLiteral("For the source <b>Stream alerts (native)</b>: subs, gift subs, raids, bits, follows, Super Chats "
++			       "and TikTok gifts of your own channels, from Floppa StreamChat on this PC (0.5.18 or newer). "
++			       "Every alerts source in every scene uses this setup; each source keeps only its size and "
++			       "position."));
++	intro->setWordWrap(true);
++	v->addWidget(intro);
++	if (!available) {
++		auto missing = new QLabel(QStringLiteral(
++			"Floppa Native isn't loaded (obs-plugins/64bit/floppa-native.dll), so there are no stream alerts."));
++		missing->setWordWrap(true);
++		v->addWidget(missing);
++		v->addStretch(1);
++		return;
++	}
++
++	auto statusRow = new QHBoxLayout;
++	status = new QLabel;
++	status->setWordWrap(true);
++	auto check = new QPushButton(QStringLiteral("Check again"));
++	statusRow->addWidget(status, 1);
++	statusRow->addWidget(check, 0);
++	v->addLayout(statusRow);
++	connect(check, &QPushButton::clicked, this, &FloppaAlertsPage::UpdateStatus);
++
++	const QJsonArray builtin = info.value(QStringLiteral("builtin")).toArray();
++
++	auto general = new QGroupBox(QStringLiteral("Every alert"));
++	auto form = new QFormLayout(general);
++	seconds = new QSpinBox;
++	seconds->setRange(2, 30);
++	seconds->setSuffix(QStringLiteral(" s"));
++	form->addRow(QStringLiteral("Seconds on screen"), seconds);
++	font = new QComboBox;
++	for (const auto &f : info.value(QStringLiteral("fonts")).toArray())
++		font->addItem(f.toString());
++	form->addRow(QStringLiteral("Font of the name"), font);
++	auto volRow = new QHBoxLayout;
++	volume = new QSlider(Qt::Horizontal);
++	volume->setRange(0, 100);
++	volumeLabel = new QLabel;
++	volumeLabel->setMinimumWidth(40);
++	volRow->addWidget(volume, 1);
++	volRow->addWidget(volumeLabel, 0);
++	form->addRow(QStringLiteral("Sound volume"), volRow);
++	sound = new FloppaSoundPicker(builtin, false);
++	form->addRow(QStringLiteral("Sound"), sound);
++	v->addWidget(general);
++
++	auto perType = new QGroupBox(QStringLiteral("Which alerts and their sounds"));
++	auto grid = new QGridLayout(perType);
++	grid->setColumnStretch(1, 1);
++	int r = 0;
++	for (const auto &t : info.value(QStringLiteral("types")).toArray()) {
++		const QJsonArray pair = t.toArray();
++		Type ty{pair.at(0).toString(), new QCheckBox(pair.at(1).toString()), new FloppaSoundPicker(builtin, true)};
++		auto test = new QPushButton(QStringLiteral("Test"));
++		test->setToolTip(QStringLiteral("Shows an example in your alerts sources, with its sound (also on stream "
++						"if you are live)"));
++		grid->addWidget(ty.on, r, 0);
++		grid->addWidget(ty.sound, r, 1);
++		grid->addWidget(test, r, 2);
++		const QString key = ty.key;
++		connect(test, &QPushButton::clicked, this, [this, key] { Test(key); });
++		connect(ty.on, &QCheckBox::toggled, this, [this, s = ty.sound](bool on) {
++			s->setEnabled(on);
++			MarkChanged();
++		});
++		connect(ty.sound, &FloppaSoundPicker::Changed, this, &FloppaAlertsPage::MarkChanged);
++		types.push_back(ty);
++		r++;
++	}
++	v->addWidget(perType);
++
++	auto files = new QHBoxLayout;
++	auto exportBtn = new QPushButton(QStringLiteral("Export..."));
++	auto importBtn = new QPushButton(QStringLiteral("Import..."));
++	auto filesNote = new QLabel(QStringLiteral("As a .txt file, for a backup or another PC (only Floppa Studio reads it)."));
++	filesNote->setWordWrap(true);
++	files->addWidget(exportBtn, 0);
++	files->addWidget(importBtn, 0);
++	files->addWidget(filesNote, 1);
++	v->addLayout(files);
++	v->addStretch(1);
++	connect(exportBtn, &QPushButton::clicked, this, &FloppaAlertsPage::Export);
++	connect(importBtn, &QPushButton::clicked, this, &FloppaAlertsPage::Import);
++
++	connect(seconds, &QSpinBox::valueChanged, this, &FloppaAlertsPage::MarkChanged);
++	connect(font, &QComboBox::currentIndexChanged, this, &FloppaAlertsPage::MarkChanged);
++	connect(volume, &QSlider::valueChanged, this, [this](int val) {
++		volumeLabel->setText(QString::number(val) + QStringLiteral("%"));
++		MarkChanged();
++	});
++	connect(sound, &FloppaSoundPicker::Changed, this, &FloppaAlertsPage::MarkChanged);
++
++	saved = info.value(QStringLiteral("setup")).toObject();
++	SetFrom(saved);
++	UpdateStatus();
++}
++
++FloppaAlertsPage::~FloppaAlertsPage()
++{
++	/* a Test sent values that were never saved: closing without OK or Apply puts the saved ones back */
++	if (testedUnsaved)
++		AlertsCall("floppa_alerts_set", "json",
++			   QString::fromUtf8(QJsonDocument(saved).toJson(QJsonDocument::Compact)));
++}
++
++void FloppaAlertsPage::MarkChanged()
++{
++	if (!loading)
++		emit Changed();
++}
++
++void FloppaAlertsPage::UpdateStatus()
++{
++	bool ok = false;
++	const QJsonObject info = AlertsGet(&ok);
++	if (!ok) {
++		status->setText(QStringLiteral("Floppa Native doesn't answer."));
++		return;
++	}
++	const int sources = info.value(QStringLiteral("sources")).toInt();
++	if (sources == 0)
++		status->setText(QStringLiteral("No alerts source yet: add \"Stream alerts (native)\" to a scene (+ under "
++					       "Sources)."));
++	else if (info.value(QStringLiteral("connected")).toBool())
++		status->setText(QStringLiteral("Connected to Floppa StreamChat."));
++	else
++		status->setText(QStringLiteral("Floppa StreamChat is not running on this PC (it needs 0.5.18 or newer). "
++					       "Start it and the alerts connect by themselves within 5 seconds."));
++}
++
++QJsonObject FloppaAlertsPage::Current() const
++{
++	QJsonObject t;
++	for (const auto &ty : types)
++		t.insert(ty.key, QJsonObject{{QStringLiteral("on"), ty.on->isChecked()},
++					     {QStringLiteral("sound"), ty.sound->Value()}});
++	return QJsonObject{{QStringLiteral("seconds"), seconds->value()},
++			   {QStringLiteral("font"), font->currentIndex()},
++			   {QStringLiteral("volume"), volume->value()},
++			   {QStringLiteral("sound"), sound->Value()},
++			   {QStringLiteral("types"), t}};
++}
++
++void FloppaAlertsPage::SetFrom(const QJsonObject &setup)
++{
++	loading = true;
++	seconds->setValue(setup.value(QStringLiteral("seconds")).toInt(6));
++	font->setCurrentIndex(std::max(0, std::min(font->count() - 1, setup.value(QStringLiteral("font")).toInt(0))));
++	volume->setValue(setup.value(QStringLiteral("volume")).toInt(80));
++	volumeLabel->setText(QString::number(volume->value()) + QStringLiteral("%"));
++	sound->SetValue(setup.value(QStringLiteral("sound")).toString(QStringLiteral("rise")));
++	const QJsonObject t = setup.value(QStringLiteral("types")).toObject();
++	for (auto &ty : types) {
++		const QJsonObject o = t.value(ty.key).toObject();
++		ty.on->setChecked(o.value(QStringLiteral("on")).toBool(true));
++		ty.sound->SetValue(o.value(QStringLiteral("sound")).toString(QStringLiteral("same")));
++		ty.sound->setEnabled(ty.on->isChecked());
++	}
++	loading = false;
++}
++
++void FloppaAlertsPage::Save()
++{
++	if (!available)
++		return;
++	const QJsonObject cur = Current();
++	AlertsCall("floppa_alerts_set", "json", QString::fromUtf8(QJsonDocument(cur).toJson(QJsonDocument::Compact)));
++	saved = cur;
++	testedUnsaved = false;
++}
++
++void FloppaAlertsPage::Test(const QString &kind)
++{
++	/* the test uses what the page shows now, saved or not */
++	const QJsonObject cur = Current();
++	if (cur != saved) {
++		AlertsCall("floppa_alerts_set", "json",
++			   QString::fromUtf8(QJsonDocument(cur).toJson(QJsonDocument::Compact)));
++		testedUnsaved = true;
++	}
++	AlertsCall("floppa_alerts_test", "kind", kind);
++	bool ok = false;
++	const QJsonObject info = AlertsGet(&ok);
++	if (ok && info.value(QStringLiteral("sources")).toInt() == 0)
++		QMessageBox::information(this, QStringLiteral("Stream alerts"),
++					 QStringLiteral("There is no alerts source yet. Add \"Stream alerts (native)\" to a "
++							"scene (+ under Sources), then test again."));
++}
++
++void FloppaAlertsPage::Export()
++{
++	const QString start = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) +
++			      QStringLiteral("/Floppa Studio stream alerts.txt");
++	const QString f = QFileDialog::getSaveFileName(this, QStringLiteral("Export stream alerts"), start,
++						       QStringLiteral("Text files (*.txt)"));
++	if (f.isEmpty())
++		return;
++	QFile out(f);
++	if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
++		QMessageBox::warning(this, QStringLiteral("Export"), QStringLiteral("Could not write %1.").arg(f));
++		return;
++	}
++	out.write(QByteArray(kHeader) + "\n");
++	out.write(QJsonDocument(Current()).toJson(QJsonDocument::Indented));
++}
++
++void FloppaAlertsPage::Import()
++{
++	const QString f = QFileDialog::getOpenFileName(this, QStringLiteral("Import stream alerts"),
++						       QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation),
++						       QStringLiteral("Text files (*.txt);;All files (*.*)"));
++	if (f.isEmpty())
++		return;
++	QFile in(f);
++	if (!in.open(QIODevice::ReadOnly) || in.size() > 256 * 1024) {
++		QMessageBox::warning(this, QStringLiteral("Import"), QStringLiteral("Could not read %1.").arg(f));
++		return;
++	}
++	const QByteArray all = in.readAll();
++	const int nl = all.indexOf('\n');
++	const QByteArray first = (nl < 0 ? all : all.left(nl)).trimmed();
++	QJsonParseError err{};
++	const QJsonDocument doc = QJsonDocument::fromJson(nl < 0 ? QByteArray() : all.mid(nl + 1), &err);
++	if (first != QByteArray(kHeader) || !doc.isObject()) {
++		QMessageBox::warning(this, QStringLiteral("Import"),
++				     QStringLiteral("This is not a stream alerts file exported by Floppa Studio."));
++		return;
++	}
++	SetFrom(doc.object());
++	emit Changed();
++}
+diff --git a/frontend/settings/FloppaAlertsPage.hpp b/frontend/settings/FloppaAlertsPage.hpp
+new file mode 100644
+index 0000000..49774f8
+--- /dev/null
++++ b/frontend/settings/FloppaAlertsPage.hpp
+@@ -0,0 +1,79 @@
++/* Floppa Studio: Settings, Stream alerts. The setup of the native "Stream alerts (native)" source (floppa-native,
++ * Rust), shared by every alerts source: which alerts, their sounds, seconds on screen, font, with export and import
++ * as a .txt file. The page talks to floppa-native through libobs's proc handler (floppa_alerts_get, _set, _test). */
++#pragma once
++
++#include <QJsonArray>
++#include <QJsonObject>
++#include <QString>
++#include <QWidget>
++#include <vector>
++
++class QCheckBox;
++class QComboBox;
++class QLabel;
++class QLineEdit;
++class QPushButton;
++class QSlider;
++class QSpinBox;
++
++/* a sound: no sound, a built-in one, an own file (and "same as every alert" for the per-type lists) */
++class FloppaSoundPicker : public QWidget {
++	Q_OBJECT
++
++public:
++	FloppaSoundPicker(const QJsonArray &builtin, bool same, QWidget *parent = nullptr);
++	QString Value() const;
++	void SetValue(const QString &v);
++
++signals:
++	void Changed();
++
++private:
++	QComboBox *combo;
++	QLineEdit *path;
++	QPushButton *browse;
++	void ShowFile();
++};
++
++class FloppaAlertsPage : public QWidget {
++	Q_OBJECT
++
++public:
++	explicit FloppaAlertsPage(QWidget *parent = nullptr);
++	~FloppaAlertsPage();
++	/* floppa-native answered (else the page only says that it isn't loaded) */
++	bool Available() const { return available; }
++	void Save();
++
++signals:
++	void Changed();
++
++private:
++	bool available = false;
++	bool loading = false;
++	/* the saved setup, put back when a Test used unsaved values and the settings are closed without saving */
++	QJsonObject saved;
++	bool testedUnsaved = false;
++
++	QLabel *status = nullptr;
++	QSpinBox *seconds = nullptr;
++	QComboBox *font = nullptr;
++	QSlider *volume = nullptr;
++	QLabel *volumeLabel = nullptr;
++	FloppaSoundPicker *sound = nullptr;
++	struct Type {
++		QString key;
++		QCheckBox *on;
++		FloppaSoundPicker *sound;
++	};
++	std::vector<Type> types;
++
++	QJsonObject Current() const;
++	void SetFrom(const QJsonObject &setup);
++	void UpdateStatus();
++	void Test(const QString &kind);
++	void Export();
++	void Import();
++	void MarkChanged();
++};
+diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
+index 37ff68c..aeb8f26 100644
+--- a/frontend/settings/OBSBasicSettings.cpp
++++ b/frontend/settings/OBSBasicSettings.cpp
+@@ -19,6 +19,7 @@
+ #include "OBSBasicSettings.hpp"
+ #include "OBSHotkeyLabel.hpp"
+ #include "OBSHotkeyWidget.hpp"
++#include "FloppaAlertsPage.hpp"
+ 
+ #include <components/Multiview.hpp>
+ #include <components/OBSSourceLabel.hpp>
+@@ -722,6 +723,23 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+ 		form->addRow(expert);
+ 		HookWidget(expert, CHECK_CHANGED, ADV_CHANGED);
+ 	}
++
++	/* Floppa Studio: Settings, Stream alerts, the shared setup of the native alerts source (floppa-native) as the
++	 * last page; the existing pages keep their numbers */
++	{
++		floppaAlerts = new FloppaAlertsPage;
++		ui->settingsPages->addWidget(floppaAlerts);
++		auto item = new QListWidgetItem(QStringLiteral("Stream alerts"));
++		ui->listWidget->addItem(item);
++		connect(floppaAlerts, &FloppaAlertsPage::Changed, this, [this] {
++			if (loading)
++				return;
++			floppaAlertsChanged = true;
++			EnableApplyButton(true);
++		});
++		/* the same icon as the Stream page once the theme has set it */
++		QTimer::singleShot(0, this, [this, item] { item->setIcon(ui->listWidget->item(Pages::STREAM)->icon()); });
++	}
+ 	LoadFormats();
+ 
+ 	auto ReloadAudioSources = [](void *data, calldata_t *param) {
+@@ -3740,6 +3758,9 @@ static void AddChangedVal(std::string &changed, const char *str)
+ 
+ void OBSBasicSettings::SaveSettings()
+ {
++	if (floppaAlertsChanged && floppaAlerts) {
++		floppaAlerts->Save();
++	}
+ 	if (generalChanged) {
+ 		SaveGeneralSettings();
+ 	}
+diff --git a/frontend/settings/OBSBasicSettings.hpp b/frontend/settings/OBSBasicSettings.hpp
+index ae427a6..4bd1b6b 100644
+--- a/frontend/settings/OBSBasicSettings.hpp
++++ b/frontend/settings/OBSBasicSettings.hpp
+@@ -64,6 +64,9 @@ private:
+ 	bool audioChanged = false;
+ 	bool videoChanged = false;
+ 	bool hotkeysChanged = false;
++	/* Floppa Studio: Settings, Stream alerts (FloppaAlertsPage) */
++	class FloppaAlertsPage *floppaAlerts = nullptr;
++	bool floppaAlertsChanged = false;
+ 	bool a11yChanged = false;
+ 	bool appearanceChanged = false;
+ 	bool advancedChanged = false;
+@@ -143,7 +146,7 @@ private:
+ 	inline bool Changed() const
+ 	{
+ 		return generalChanged || appearanceChanged || outputsChanged || stream1Changed || audioChanged ||
+-		       videoChanged || advancedChanged || hotkeysChanged || a11yChanged;
++		       videoChanged || advancedChanged || hotkeysChanged || a11yChanged || floppaAlertsChanged;
+ 	}
+ 
+ 	inline void EnableApplyButton(bool en) { ui->buttonBox->button(QDialogButtonBox::Apply)->setEnabled(en); }
+@@ -159,6 +162,7 @@ private:
+ 		a11yChanged = false;
+ 		advancedChanged = false;
+ 		appearanceChanged = false;
++		floppaAlertsChanged = false;
+ 		EnableApplyButton(false);
+ 	}
+ 

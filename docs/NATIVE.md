@@ -106,3 +106,14 @@ button that puts an example alert straight into this source (no StreamChat neede
 says "Own file", and a type's sound settings only while that type is on (modified callbacks). Settings from 0.7.0 with a
 picked file keep it (a set file without a list value counts as "Own file").
 
+0.7.2: the setup moves out of the source (Kian 2026-12-16: the properties window looked bad, "just the size etc" in the
+source, the rest in Floppa Studio's settings with export/import as .txt). native/floppa-native/src/alert_setup.rs keeps
+one setup for every alerts source in plugin_config/floppa-native/alerts.json and offers three procs on libobs's global
+proc handler: floppa_alerts_get (setup, connected, number of sources, built-in sounds, types, fonts), floppa_alerts_set,
+floppa_alerts_test (an example of a kind in every alerts source). Settings, Stream alerts (patches/obs/0028,
+frontend/settings/FloppaAlertsPage.cpp) builds its rows from floppa_alerts_get, saves with OK/Apply, Test uses the
+page's current values (put back on Cancel), Export/Import write and read "Floppa Studio stream alerts" + JSON as .txt.
+The source keeps size and position, status, Check again and Show a test alert; while its window is open it shows a
+quiet example card so the preview isn't empty. The first source with 0.7.0/0.7.1 settings brings them over once
+(legacy_setup in alerts.rs).
+

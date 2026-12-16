@@ -35,13 +35,15 @@ pub struct Alert {
     pub name: String,
     pub title: String,
     pub text: String,
+    /// a preview while the source's settings are open: no sound
+    pub silent: bool,
 }
 
 impl Alert {
     pub fn from_json(v: &Value) -> Option<Alert> {
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").chars().take(300).collect::<String>();
         let color = u32::from_str_radix(s("color").trim_start_matches('#'), 16).unwrap_or(0x9146ff);
-        let a = Alert { kind: s("kind"), platform: s("platform"), color, name: s("name"), title: s("title"), text: s("text") };
+        let a = Alert { kind: s("kind"), platform: s("platform"), color, name: s("name"), title: s("title"), text: s("text"), silent: false };
         (!a.title.is_empty() || !a.name.is_empty()).then_some(a)
     }
 
@@ -474,7 +476,7 @@ struct Showing {
 }
 
 /// The alert types with their settings keys: on/off "show_<key>", sound "sound_<key>"
-const KINDS: &[(&str, &CStr, &CStr, &CStr, &CStr)] = &[
+pub(crate) const KINDS: &[(&str, &CStr, &CStr, &CStr, &CStr)] = &[
     ("follow", c"show_follow", c"sound_follow", c"Follows", c"pick_follow"),
     ("sub", c"show_sub", c"sound_sub", c"Subs", c"pick_sub"),
     ("gift", c"show_gift", c"sound_gift", c"Gift subs and TikTok gifts", c"pick_gift"),
@@ -484,7 +486,7 @@ const KINDS: &[(&str, &CStr, &CStr, &CStr, &CStr)] = &[
 ];
 
 /// Built-in sounds (sounds/CREDITS.md): value in the settings, name in the list, file next to floppa-native.dll
-const BUILTIN: &[(&CStr, &CStr, &str)] = &[
+pub(crate) const BUILTIN: &[(&CStr, &CStr, &str)] = &[
     (c"rise", c"Rise", "rhea.ogg"),
     (c"spark", c"Spark", "carme.ogg"),
     (c"bright", c"Bright", "tethys.ogg"),
@@ -497,7 +499,7 @@ const BUILTIN: &[(&CStr, &CStr, &str)] = &[
 ];
 
 /// The built-in sound for every alert until one is picked
-const DEFAULT_SOUND: &CStr = c"rise";
+pub(crate) const DEFAULT_SOUND: &CStr = c"rise";
 
 /// Folder of the built-in sounds: floppa-native-sounds next to floppa-native.dll
 fn sounds_dir() -> std::path::PathBuf {
@@ -529,7 +531,7 @@ fn sounds_dir() -> std::path::PathBuf {
 }
 
 /// The sound file for a list value: None for no sound, Some("") for "the same as every alert"
-fn pick_path(pick: &str, own: &str) -> Option<String> {
+pub(crate) fn pick_path(pick: &str, own: &str) -> Option<String> {
     match pick {
         "none" => None,
         "file" => (!own.is_empty()).then(|| own.to_string()),
@@ -578,6 +580,10 @@ impl Settings {
 }
 
 struct State {
+    /// version of the shared setup in `settings`
+    setup_ver: u64,
+    /// the source's settings window was opened lately: changes there show a preview
+    editing_until: Option<Instant>,
     size: (u32, u32),
     showing: Option<Showing>,
     settings: Settings,
@@ -592,35 +598,58 @@ struct Source {
     state: Mutex<State>,
 }
 
-fn read_settings(data: *mut c_void) -> Settings {
+/// The setup from 0.7.0 and 0.7.1, when each source had all settings itself (the first source brings it over once)
+fn legacy_setup(data: *mut c_void) -> Option<crate::alert_setup::Setup> {
     let api = obs::api();
     unsafe {
+        let user = |k: &CStr| (api.obs_data_has_user_value)(data, k.as_ptr());
+        let any = [c"seconds", c"font", c"volume", c"sound", c"sound_pick"].iter().any(|k| user(k)) || KINDS.iter().any(|k| user(k.1) || user(k.2) || user(k.4));
+        if !any {
+            return None;
+        }
         let string = |k: &CStr| {
             let p = (api.obs_data_get_string)(data, k.as_ptr());
             if p.is_null() { String::new() } else { CStr::from_ptr(p).to_string_lossy().into_owned() }
         };
-        Settings {
-            seconds: ((api.obs_data_get_int)(data, c"seconds".as_ptr()) as f32).clamp(2.0, 30.0),
-            position: (api.obs_data_get_int)(data, c"position".as_ptr()).clamp(0, 2),
-            size: ((api.obs_data_get_int)(data, c"size".as_ptr()) as f32).clamp(40.0, 250.0),
+        let pick = |pick: &CStr, path: &CStr, default: &str| {
+            let own = string(path);
+            let p = if user(pick) { string(pick) } else if !own.is_empty() { "file".into() } else { default.to_string() };
+            if p == "file" { if own.is_empty() { "none".into() } else { format!("file:{own}") } } else { p }
+        };
+        let d = crate::alert_setup::Setup::default();
+        Some(crate::alert_setup::Setup {
+            seconds: if user(c"seconds") { (api.obs_data_get_int)(data, c"seconds".as_ptr()).clamp(2, 30) } else { d.seconds },
             font: (api.obs_data_get_int)(data, c"font".as_ptr()).clamp(0, 2),
-            sound_path: {
-                let own = string(c"sound");
-                // from before the list (0.7.0): a picked file counts as "Own file"
-                let pick = if !(api.obs_data_has_user_value)(data, c"sound_pick".as_ptr()) && !own.is_empty() { "file".into() } else { string(c"sound_pick") };
-                pick_path(&pick, &own)
-            },
-            volume: ((api.obs_data_get_int)(data, c"volume".as_ptr()) as f32 / 100.0).clamp(0.0, 1.0),
-            kinds: KINDS
-                .iter()
-                .map(|k| {
-                    let own = string(k.2);
-                    let pick = if !(api.obs_data_has_user_value)(data, k.4.as_ptr()) && !own.is_empty() { "file".into() } else { string(k.4) };
-                    ((api.obs_data_get_bool)(data, k.1.as_ptr()), pick_path(&pick, &own))
-                })
-                .collect(),
-        }
+            volume: if user(c"volume") { (api.obs_data_get_int)(data, c"volume".as_ptr()).clamp(0, 100) } else { d.volume },
+            sound: pick(c"sound_pick", c"sound", &d.sound),
+            kinds: KINDS.iter().map(|k| (!user(k.1) || (api.obs_data_get_bool)(data, k.1.as_ptr()), pick(k.4, k.2, "same"))).collect(),
+        })
     }
+}
+
+/// The source's own settings (size, position) and the shared setup (alert_setup.rs)
+fn read_settings(data: *mut c_void) -> Settings {
+    let api = obs::api();
+    let mut st = Settings {
+        seconds: 6.0,
+        position: unsafe { (api.obs_data_get_int)(data, c"position".as_ptr()) }.clamp(0, 2),
+        size: (unsafe { (api.obs_data_get_int)(data, c"size".as_ptr()) } as f32).clamp(40.0, 250.0),
+        font: 0,
+        sound_path: None,
+        volume: 0.8,
+        kinds: Vec::new(),
+    };
+    apply_setup(&mut st, &crate::alert_setup::get().1);
+    st
+}
+
+fn apply_setup(st: &mut Settings, s: &crate::alert_setup::Setup) {
+    use crate::alert_setup::Setup;
+    st.seconds = s.seconds as f32;
+    st.font = s.font;
+    st.volume = s.volume as f32 / 100.0;
+    st.sound_path = Setup::path_of(&s.sound).filter(|p| !p.is_empty());
+    st.kinds = s.kinds.iter().map(|(on, v)| (*on, Setup::path_of(v))).collect();
 }
 
 unsafe extern "C" fn a_name(_: *mut c_void) -> *const c_char {
@@ -630,15 +659,9 @@ unsafe extern "C" fn a_name(_: *mut c_void) -> *const c_char {
 unsafe extern "C" fn a_defaults(data: *mut c_void) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         let api = obs::api();
-        (api.obs_data_set_default_int)(data, c"seconds".as_ptr(), 6);
+        // only the source's own settings; the rest is the shared setup (alert_setup.rs)
         (api.obs_data_set_default_int)(data, c"position".as_ptr(), 0);
-        (api.obs_data_set_default_int)(data, c"volume".as_ptr(), 80);
         (api.obs_data_set_default_int)(data, c"size".as_ptr(), 100);
-        (api.obs_data_set_default_string)(data, c"sound_pick".as_ptr(), DEFAULT_SOUND.as_ptr());
-        for k in KINDS {
-            (api.obs_data_set_default_bool)(data, k.1.as_ptr(), true);
-            (api.obs_data_set_default_string)(data, k.4.as_ptr(), c"same".as_ptr());
-        }
     }));
 }
 
@@ -649,46 +672,6 @@ fn status_text(connected: bool) -> &'static CStr {
     } else {
         c"Floppa StreamChat is not running on this PC (it needs version 0.5.18 or newer). Start it and this source connects by itself within 5 seconds."
     }
-}
-
-/// Fills a sound list: "same" first for the per-type lists, then no sound, the built-in sounds and an own file
-unsafe fn sound_list(api: &obs::Api, p: *mut c_void, key: &CStr, label: &CStr, same: bool) {
-    let l = (api.obs_properties_add_list)(p, key.as_ptr(), label.as_ptr(), obs::OBS_COMBO_TYPE_LIST, obs::OBS_COMBO_FORMAT_STRING);
-    if same {
-        (api.obs_property_list_add_string)(l, c"Same as every alert".as_ptr(), c"same".as_ptr());
-    }
-    (api.obs_property_list_add_string)(l, c"No sound".as_ptr(), c"none".as_ptr());
-    for b in BUILTIN {
-        (api.obs_property_list_add_string)(l, b.1.as_ptr(), b.0.as_ptr());
-    }
-    (api.obs_property_list_add_string)(l, c"Own file...".as_ptr(), c"file".as_ptr());
-    (api.obs_property_set_modified_callback)(l, a_refresh);
-}
-
-/// Shows a file field only when its list says "Own file", and a type's sound only while the type is on
-unsafe extern "C" fn a_refresh(props: *mut c_void, _: *mut c_void, data: *mut c_void) -> bool {
-    catch_unwind(AssertUnwindSafe(|| {
-        let api = obs::api();
-        let get = |k: &CStr| {
-            let p = (api.obs_data_get_string)(data, k.as_ptr());
-            if p.is_null() { String::new() } else { CStr::from_ptr(p).to_string_lossy().into_owned() }
-        };
-        let vis = |k: &CStr, on: bool| {
-            let pr = (api.obs_properties_get)(props, k.as_ptr());
-            if !pr.is_null() {
-                (api.obs_property_set_visible)(pr, on);
-            }
-        };
-        let own_file = |pick: &CStr, path: &CStr| get(pick) == "file" || (!(api.obs_data_has_user_value)(data, pick.as_ptr()) && !get(path).is_empty());
-        vis(c"sound", own_file(c"sound_pick", c"sound"));
-        for k in KINDS {
-            let on = (api.obs_data_get_bool)(data, k.1.as_ptr());
-            vis(k.4, on);
-            vis(k.2, on && own_file(k.4, k.2));
-        }
-        true
-    }))
-    .unwrap_or(false)
 }
 
 unsafe extern "C" fn a_check(props: *mut c_void, _: *mut c_void, data: *mut c_void) -> bool {
@@ -707,18 +690,6 @@ unsafe extern "C" fn a_check(props: *mut c_void, _: *mut c_void, data: *mut c_vo
     .unwrap_or(false)
 }
 
-/// An example alert for this source alone (no StreamChat needed)
-pub fn test_alert() -> Alert {
-    Alert {
-        kind: "sub".into(),
-        platform: "TW".into(),
-        color: 0x9146ff,
-        name: "FloppaFan".into(),
-        title: "FloppaFan subscribed at Tier 1. They've subscribed for 3 months!".into(),
-        text: "Test alert from Floppa Studio".into(),
-    }
-}
-
 unsafe extern "C" fn a_test(_: *mut c_void, _: *mut c_void, data: *mut c_void) -> bool {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         if data.is_null() {
@@ -727,41 +698,51 @@ unsafe extern "C" fn a_test(_: *mut c_void, _: *mut c_void, data: *mut c_void) -
         let s = &*(data as *const Source);
         if let Ok(mut q) = s.link.queue.lock() {
             if q.len() < 50 {
-                q.push_back(test_alert());
+                q.push_back(crate::alert_setup::example("sub"));
             }
         }
     }));
     false
 }
 
+/// While the settings window is open, a quiet example shows the size and position (when nothing else is showing)
+fn preview(s: &Source) {
+    let busy = s.state.lock().map(|st| st.showing.is_some()).unwrap_or(true);
+    if let Ok(mut q) = s.link.queue.lock() {
+        if !busy && q.is_empty() {
+            let mut a = crate::alert_setup::example("sub");
+            a.silent = true;
+            q.push_back(a);
+        }
+    }
+}
+
 unsafe extern "C" fn a_properties(data: *mut c_void) -> *mut c_void {
     catch_unwind(AssertUnwindSafe(|| {
         let api = obs::api();
         let p = (api.obs_properties_create)();
-        let connected = !data.is_null() && (*(data as *const Source)).link.connected.load(Ordering::Relaxed);
+        let src = (!data.is_null()).then(|| &*(data as *const Source));
+        let connected = src.is_some_and(|s| s.link.connected.load(Ordering::Relaxed));
+        if let Some(s) = src {
+            if let Ok(mut st) = s.state.lock() {
+                st.editing_until = Some(Instant::now() + Duration::from_secs(600));
+            }
+            preview(s);
+        }
         (api.obs_properties_add_text)(p, c"info".as_ptr(), status_text(connected).as_ptr(), obs::OBS_TEXT_INFO);
         (api.obs_properties_add_button)(p, c"check".as_ptr(), c"Check the connection again".as_ptr(), a_check);
         (api.obs_properties_add_button)(p, c"test".as_ptr(), c"Show a test alert".as_ptr(), a_test);
-        (api.obs_properties_add_int_slider)(p, c"seconds".as_ptr(), c"Seconds on screen".as_ptr(), 2, 30, 1);
         (api.obs_properties_add_int_slider)(p, c"size".as_ptr(), c"Size (%)".as_ptr(), 40, 250, 5);
-        let font = (api.obs_properties_add_list)(p, c"font".as_ptr(), c"Font of the name".as_ptr(), obs::OBS_COMBO_TYPE_LIST, obs::OBS_COMBO_FORMAT_INT);
-        (api.obs_property_list_add_int)(font, c"Inter (clean)".as_ptr(), 0);
-        (api.obs_property_list_add_int)(font, c"Sniglet (round, like the Floppa games)".as_ptr(), 1);
-        (api.obs_property_list_add_int)(font, c"Barlow Condensed (bold, narrow)".as_ptr(), 2);
         let pos = (api.obs_properties_add_list)(p, c"position".as_ptr(), c"Position".as_ptr(), obs::OBS_COMBO_TYPE_LIST, obs::OBS_COMBO_FORMAT_INT);
         (api.obs_property_list_add_int)(pos, c"Top".as_ptr(), 0);
         (api.obs_property_list_add_int)(pos, c"Middle".as_ptr(), 1);
         (api.obs_property_list_add_int)(pos, c"Bottom".as_ptr(), 2);
-        const FILTER: &CStr = c"Sound files (*.mp3 *.wav *.ogg *.flac);;All files (*.*)";
-        sound_list(api, p, c"sound_pick", c"Sound for every alert", false);
-        (api.obs_properties_add_path)(p, c"sound".as_ptr(), c"    Own sound file".as_ptr(), obs::OBS_PATH_FILE, FILTER.as_ptr(), std::ptr::null());
-        (api.obs_properties_add_int_slider)(p, c"volume".as_ptr(), c"Sound volume".as_ptr(), 0, 100, 1);
-        for k in KINDS {
-            let show = (api.obs_properties_add_bool)(p, k.1.as_ptr(), k.3.as_ptr());
-            (api.obs_property_set_modified_callback)(show, a_refresh);
-            sound_list(api, p, k.4, c"    Sound", true);
-            (api.obs_properties_add_path)(p, k.2.as_ptr(), c"    Own sound file".as_ptr(), obs::OBS_PATH_FILE, FILTER.as_ptr(), std::ptr::null());
-        }
+        (api.obs_properties_add_text)(
+            p,
+            c"more".as_ptr(),
+            c"Which alerts, sounds, seconds on screen and the font: Settings, Stream alerts (the same for every alerts source, with export and import).".as_ptr(),
+            obs::OBS_TEXT_INFO,
+        );
         p
     }))
     .unwrap_or(std::ptr::null_mut())
@@ -769,13 +750,31 @@ unsafe extern "C" fn a_properties(data: *mut c_void) -> *mut c_void {
 
 unsafe extern "C" fn a_create(settings: *mut c_void, source: *mut c_void) -> *mut c_void {
     catch_unwind(AssertUnwindSafe(|| {
+        // 0.7.0/0.7.1 kept the setup in each source: the first one brings it over to the shared setup once
+        if !crate::alert_setup::saved() {
+            if let Some(old) = legacy_setup(settings) {
+                obs::log(obs::LOG_INFO, "alerts: setup taken over from the source's own settings (0.7.0/0.7.1)");
+                crate::alert_setup::set(old);
+            }
+        }
+        let (ver, _) = crate::alert_setup::get();
         let s = Box::new(Source {
             link: start(),
             source: source as usize,
             sound_stop: Arc::new(AtomicBool::new(false)),
-            state: Mutex::new(State { size: obs::canvas_size(), showing: None, settings: read_settings(settings), sound: None, trash: Vec::new() }),
+            state: Mutex::new(State {
+                setup_ver: ver,
+                editing_until: None,
+                size: obs::canvas_size(),
+                showing: None,
+                settings: read_settings(settings),
+                sound: None,
+                trash: Vec::new(),
+            }),
         });
-        Box::into_raw(s) as *mut c_void
+        let raw = Box::into_raw(s);
+        crate::alert_setup::add_source(raw as usize, (*raw).link.queue.clone(), (*raw).link.connected.clone());
+        raw as *mut c_void
     }))
     .unwrap_or(std::ptr::null_mut())
 }
@@ -786,8 +785,15 @@ unsafe extern "C" fn a_update(data: *mut c_void, settings: *mut c_void) {
     }
     let s = &*(data as *const Source);
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        if let Ok(mut st) = s.state.lock() {
+        let editing = if let Ok(mut st) = s.state.lock() {
             st.settings = read_settings(settings);
+            st.setup_ver = crate::alert_setup::get().0;
+            st.editing_until.is_some_and(|t| Instant::now() < t)
+        } else {
+            false
+        };
+        if editing {
+            preview(s);
         }
     }));
 }
@@ -797,6 +803,7 @@ unsafe extern "C" fn a_destroy(data: *mut c_void) {
         return;
     }
     let _ = catch_unwind(AssertUnwindSafe(|| {
+        crate::alert_setup::remove_source(data as usize);
         let s = Box::from_raw(data as *mut Source);
         s.link.stop.store(true, Ordering::Relaxed);
         s.sound_stop.store(true, Ordering::Relaxed);
@@ -848,6 +855,12 @@ unsafe extern "C" fn a_render(data: *mut c_void, _: *mut c_void) {
 fn tick(s: &Source) {
     let Ok(mut st) = s.state.lock() else { return };
     st.size = obs::canvas_size();
+    // the shared setup changed (Settings, Stream alerts)
+    let (ver, setup) = crate::alert_setup::get();
+    if ver != st.setup_ver {
+        st.setup_ver = ver;
+        apply_setup(&mut st.settings, &setup);
+    }
     let now = Instant::now();
     // the current alert's time is over: it leaves; gone: the next one comes
     let seconds = st.settings.seconds;
@@ -904,6 +917,9 @@ fn tick(s: &Source) {
 }
 
 fn start_sound(s: &Source, st: &mut State) {
+    if st.showing.as_ref().is_some_and(|sh| sh.alert.silent) {
+        return;
+    }
     let kind = st.showing.as_ref().map(|sh| sh.alert.kind.clone()).unwrap_or_default();
     let path = st.settings.sound_for(&kind);
     if path.is_empty() || st.settings.volume <= 0.0 {
@@ -966,6 +982,7 @@ fn render(s: &Source) {
 
 /// Registers "Stream alerts (native)" (called from obs_module_load after obs::init)
 pub fn register() {
+    crate::alert_setup::register_procs();
     let info = obs::obs_source_info {
         id: c"floppa_stream_alerts".as_ptr(),
         type_: obs::OBS_SOURCE_TYPE_INPUT,

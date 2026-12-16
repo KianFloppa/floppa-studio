@@ -8,6 +8,7 @@
 //! Safety rules: every call from OBS is wrapped in catch_unwind (a bug stops this source's drawing, never Floppa
 //! Studio); the source only reads from the app on 127.0.0.1; the old browser source keeps working next to it.
 
+pub mod alert_setup;
 pub mod alerts;
 pub mod draw;
 pub mod events;
@@ -35,6 +36,11 @@ pub unsafe extern "C" fn obs_module_set_pointer(module: *mut c_void) {
 #[no_mangle]
 pub unsafe extern "C" fn obs_current_module() -> *mut c_void {
     MODULE
+}
+
+/// This module, for obs_module_get_config_path
+pub(crate) fn module() -> *mut c_void {
+    unsafe { MODULE }
 }
 
 #[no_mangle]
