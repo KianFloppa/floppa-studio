@@ -174,17 +174,27 @@ struct Lines {
     text: Vec<String>,
 }
 
+/// The font of the name: 0 Inter (default), 1 Sniglet (Floppa games), 2 Barlow Condensed
+fn name_face(font: i64) -> (Face, f32) {
+    match font {
+        1 => (Face::S, 50.0),
+        2 => (Face::B, 54.0),
+        _ => (Face::I6, 44.0),
+    }
+}
+
 /// label pill text, name, event line, message
-fn styles(s: f32) -> (Style, Style, Style, Style) {
+fn styles(s: f32, font: i64) -> (Style, Style, Style, Style) {
     let label = Style { face: Face::I6, px: 17.0 * s, color: col(0x2a1d00), spacing: 1.2 * s };
-    let name = Style { face: Face::S, px: 50.0 * s, color: col(TEXT), spacing: 0.0 };
+    let (face, px) = name_face(font);
+    let name = Style { face, px: px * s, color: col(TEXT), spacing: 0.0 };
     let title = Style { face: Face::I6, px: 21.0 * s, color: col(MUTED), spacing: 0.0 };
     let text = Style { face: Face::I4, px: 21.0 * s, color: col(TEXT), spacing: 0.0 };
     (label, name, title, text)
 }
 
-fn layout(a: &Alert, s: f32) -> Lines {
-    let (_, name_st, title_st, text_st) = styles(s);
+fn layout(a: &Alert, s: f32, font: i64) -> Lines {
+    let (_, name_st, title_st, text_st) = styles(s, font);
     let inner = (CARD_W - 2.0 * PAD) * s;
     let mut title = text::wrap(&a.title, title_st, inner);
     title.truncate(3);
@@ -194,8 +204,8 @@ fn layout(a: &Alert, s: f32) -> Lines {
 }
 
 /// The card's height in its own (unscaled) pixels
-pub fn card_height(a: &Alert) -> f32 {
-    let l = layout(a, 1.0);
+pub fn card_height(a: &Alert, font: i64) -> f32 {
+    let l = layout(a, 1.0, font);
     let mut h = PAD + 34.0 + 64.0;
     h += l.title.len() as f32 * 29.0;
     if !l.text.is_empty() {
@@ -209,10 +219,10 @@ pub const GLOW: f32 = 24.0;
 
 /// Draws one alert card at scale `s`, faded by `alpha`, in kianfloppa.pages.dev's style (like its Patreon card:
 /// dark card, golden border and glow, gold-to-orange pill, Sniglet). `shine` (0..1) is the light sweeping across once.
-pub fn card(a: &Alert, s: f32, alpha: f32, shine: Option<f32>) -> Option<Pixmap> {
+pub fn card(a: &Alert, s: f32, alpha: f32, shine: Option<f32>, font: i64) -> Option<Pixmap> {
     let g = GLOW * s;
     let w = (CARD_W * s).ceil();
-    let h = (card_height(a) * s).ceil();
+    let h = (card_height(a, font) * s).ceil();
     let mut pm = Pixmap::new((w + 2.0 * g) as u32, (h + 2.0 * g) as u32)?;
     let alpha = alpha.clamp(0.0, 1.0);
     let (x0, y0) = (g, g);
@@ -268,8 +278,8 @@ pub fn card(a: &Alert, s: f32, alpha: f32, shine: Option<f32>) -> Option<Pixmap>
             paint.shader = tiny_skia::Shader::SolidColor(Color::BLACK);
         }
     }
-    let (label_st, name_st, title_st, text_st) = styles(s);
-    let l = layout(a, s);
+    let (label_st, name_st, title_st, text_st) = styles(s, font);
+    let l = layout(a, s, font);
     let x = x0 + PAD * s;
     let mut y = y0 + PAD * s;
     // the label as a gold-to-orange pill ("NEW SUB"), then the platform tag in its own color
@@ -304,8 +314,8 @@ pub fn card(a: &Alert, s: f32, alpha: f32, shine: Option<f32>) -> Option<Pixmap>
         text::draw(&mut pm, tx + 8.0 * s, y + (ph + ta - td) / 2.0, &a.platform, tag_st, alpha);
     }
     y += 34.0 * s;
-    // the name in Sniglet, with a soft gold-to-orange tint
-    let (na, _) = text::ascent_descent(Face::S, name_st.px);
+    // the name (Inter by default; Sniglet or Barlow Condensed in the source's settings)
+    let (na, _) = text::ascent_descent(name_st.face, name_st.px);
     text::draw(&mut pm, x, y + na + 4.0 * s, &l.name, name_st, alpha);
     y += 64.0 * s;
     let (ta, _) = text::ascent_descent(title_st.face, title_st.px);
@@ -476,6 +486,8 @@ struct Settings {
     position: i64,
     /// card size in percent
     size: f32,
+    /// font of the name (name_face)
+    font: i64,
     /// sound for every alert without its own
     sound_path: String,
     volume: f32,
@@ -520,6 +532,7 @@ fn read_settings(data: *mut c_void) -> Settings {
             seconds: ((api.obs_data_get_int)(data, c"seconds".as_ptr()) as f32).clamp(2.0, 30.0),
             position: (api.obs_data_get_int)(data, c"position".as_ptr()).clamp(0, 2),
             size: ((api.obs_data_get_int)(data, c"size".as_ptr()) as f32).clamp(40.0, 250.0),
+            font: (api.obs_data_get_int)(data, c"font".as_ptr()).clamp(0, 2),
             sound_path: string(c"sound"),
             volume: ((api.obs_data_get_int)(data, c"volume".as_ptr()) as f32 / 100.0).clamp(0.0, 1.0),
             kinds: KINDS.iter().map(|k| ((api.obs_data_get_bool)(data, k.1.as_ptr()), string(k.2))).collect(),
@@ -556,6 +569,10 @@ unsafe extern "C" fn a_properties(_: *mut c_void) -> *mut c_void {
         );
         (api.obs_properties_add_int_slider)(p, c"seconds".as_ptr(), c"Seconds on screen".as_ptr(), 2, 30, 1);
         (api.obs_properties_add_int_slider)(p, c"size".as_ptr(), c"Size (%)".as_ptr(), 40, 250, 5);
+        let font = (api.obs_properties_add_list)(p, c"font".as_ptr(), c"Font of the name".as_ptr(), obs::OBS_COMBO_TYPE_LIST, obs::OBS_COMBO_FORMAT_INT);
+        (api.obs_property_list_add_int)(font, c"Inter (clean)".as_ptr(), 0);
+        (api.obs_property_list_add_int)(font, c"Sniglet (round, like the Floppa games)".as_ptr(), 1);
+        (api.obs_property_list_add_int)(font, c"Barlow Condensed (bold, narrow)".as_ptr(), 2);
         let pos = (api.obs_properties_add_list)(p, c"position".as_ptr(), c"Position".as_ptr(), obs::OBS_COMBO_TYPE_LIST, obs::OBS_COMBO_FORMAT_INT);
         (api.obs_property_list_add_int)(pos, c"Top".as_ptr(), 0);
         (api.obs_property_list_add_int)(pos, c"Middle".as_ptr(), 1);
@@ -696,6 +713,7 @@ fn tick(s: &Source) {
         }
     }
     let scale = st.size.1 as f32 / 1080.0 * st.settings.size / 100.0;
+    let font = st.settings.font;
     let Some(sh) = st.showing.as_mut() else { return };
     let age = now.duration_since(sh.born).as_secs_f32();
     let (mut alpha, mut slide) = (1.0f32, 0.0f32);
@@ -714,9 +732,9 @@ fn tick(s: &Source) {
     // the light sweeps across once after the card is in (.5 s + 1.2 s), like the site's Patreon card
     let shine = if (IN_S..IN_S + 1.2).contains(&age) { Some(crate::ease_out((age - IN_S) / 1.2)) } else { None };
     // the picture changes with its fade and the sweep; otherwise it is drawn once (steps of 1/64 are invisible)
-    let step = (alpha * 64.0).round() as u32 + shine.map(|t| 1000 + (t * 200.0) as u32).unwrap_or(0);
+    let step = (alpha * 64.0).round() as u32 + shine.map(|t| 1000 + (t * 200.0) as u32).unwrap_or(0) + font as u32 * 100_000;
     if sh.drawn.is_none_or(|(ds, dst)| (ds - scale).abs() > 1e-3 || dst != step) {
-        sh.pm = card(&sh.alert, scale, alpha, shine);
+        sh.pm = card(&sh.alert, scale, alpha, shine, font);
         sh.drawn = Some((scale, step));
     }
 }
@@ -840,7 +858,10 @@ mod tests {
         let a = Alert::from_json(&v).unwrap();
         assert_eq!(a.color, 0x9146ff);
         assert_eq!(a.label(), "NEW SUB");
-        let pm = card(&a, 1.0, 1.0, Some(0.5)).unwrap();
+        for f in 0..3 {
+            assert!(card(&a, 1.0, 1.0, Some(0.5), f).is_some());
+        }
+        let pm = card(&a, 1.0, 1.0, Some(0.5), 0).unwrap();
         assert!(pm.width() > 600 && pm.height() > 150);
         assert!(Alert::from_json(&serde_json::json!({})).is_none());
     }

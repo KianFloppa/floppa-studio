@@ -17,7 +17,7 @@ pub enum Face {
     I6,
     /// Inter 400 (second lines, small notes)
     I4,
-    /// Sniglet (titles on kianfloppa.pages.dev; the stream alerts' names)
+    /// Sniglet (the Floppa games; an option for the stream alerts. names)
     S,
 }
 
