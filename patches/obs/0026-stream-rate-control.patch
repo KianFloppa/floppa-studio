@@ -1,0 +1,63 @@
+diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
+index 3ed95b2..37ff68c 100644
+--- a/frontend/settings/OBSBasicSettings.cpp
++++ b/frontend/settings/OBSBasicSettings.cpp
+@@ -1854,6 +1854,32 @@ void OBSBasicSettings::LoadAdvOutputStreamingSettings()
+ 	SwapMultiTrack(protocol);
+ }
+ 
++/* Floppa Studio: the streaming encoder only offers the constant-bitrate modes (CBR, HQCBR). CQP, QVBR, HQVBR (and the
++ * plain VBR modes of other encoders) are quality modes for recordings: their bitrate rises and falls with the picture,
++ * which streaming platforms don't want (Twitch asks for CBR). Recordings keep every mode. Same rule as the Multistream
++ * outputs (Aitum patch). */
++static bool floppa_stream_rate_control(const char *v)
++{
++	return v && (strcmp(v, "CBR") == 0 || strcmp(v, "HQCBR") == 0);
++}
++
++static obs_properties_t *floppa_stream_encoder_properties(void *type)
++{
++	obs_properties_t *props = obs_get_encoder_properties((const char *)type);
++	obs_property_t *rc = props ? obs_properties_get(props, "rate_control") : nullptr;
++	if (rc && obs_property_list_format(rc) == OBS_COMBO_FORMAT_STRING) {
++		bool any = false;
++		for (size_t i = 0; i < obs_property_list_item_count(rc); i++)
++			any = any || floppa_stream_rate_control(obs_property_list_item_string(rc, i));
++		/* only for encoders that have CBR or HQCBR (x264, NVENC, QSV and AMD do) */
++		for (size_t i = obs_property_list_item_count(rc); any && i > 0; i--) {
++			if (!floppa_stream_rate_control(obs_property_list_item_string(rc, i - 1)))
++				obs_property_list_item_remove(rc, i - 1);
++		}
++	}
++	return props;
++}
++
+ OBSPropertiesView *OBSBasicSettings::CreateEncoderPropertyView(const char *encoder, const char *path, bool changed)
+ {
+ 	OBSDataAutoRelease settings = obs_encoder_defaults(encoder);
+@@ -1872,7 +1898,24 @@ OBSPropertiesView *OBSBasicSettings::CreateEncoderPropertyView(const char *encod
+ 		}
+ 	}
+ 
+-	view = new OBSPropertiesView(settings.Get(), encoder, (PropertiesReloadCallback)obs_get_encoder_properties,
++	const bool floppaStream = path && strcmp(path, "streamEncoder.json") == 0;
++	if (floppaStream) {
++		/* a saved quality mode becomes the encoder's constant-bitrate mode */
++		obs_properties_t *props = floppa_stream_encoder_properties((void *)encoder);
++		obs_property_t *rc = props ? obs_properties_get(props, "rate_control") : nullptr;
++		if (rc && obs_property_list_item_count(rc) > 0 &&
++		    !floppa_stream_rate_control(obs_data_get_string(settings, "rate_control"))) {
++			bool hq = false;
++			for (size_t i = 0; i < obs_property_list_item_count(rc); i++)
++				hq = hq || strcmp(obs_property_list_item_string(rc, i), "HQCBR") == 0;
++			if (floppa_stream_rate_control(obs_property_list_item_string(rc, 0)))
++				obs_data_set_string(settings, "rate_control", hq ? "HQCBR" : "CBR");
++		}
++		obs_properties_destroy(props);
++	}
++	view = new OBSPropertiesView(settings.Get(), encoder,
++				     floppaStream ? (PropertiesReloadCallback)floppa_stream_encoder_properties
++						  : (PropertiesReloadCallback)obs_get_encoder_properties,
+ 				     170);
+ 	view->setFrameShape(QFrame::NoFrame);
+ 	view->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Minimum);
