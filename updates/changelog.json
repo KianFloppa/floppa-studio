@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.7.5",
+    "notes": "Stream alerts: the platform icon on the alert card instead of the TW / YT text (text as the fallback).",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.7.4",
     "notes": "StreamChat chat (native): platform icons instead of the TW / YT text tags (text as the option and fallback).",
     "date": "2026-12-16"
