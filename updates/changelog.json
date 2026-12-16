@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.7.1",
+    "notes": "Stream alerts (native): connection status and a test button in its settings, 9 built-in sounds (or your own file) for every alert or per type. Instagram output: the FPS list shows 30 (recommended for Instagram) when none was chosen.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.7.0",
     "notes": "Floppa Native in stable: new source Stream alerts (native) for subs, gifts, raids, bits, follows, Super Chats and TikTok gifts from Floppa StreamChat (no browser source, own settings and sounds), and FINALS DATA pop-ups (native). Get beta versions says when there is no beta.",
     "date": "2026-12-16"
