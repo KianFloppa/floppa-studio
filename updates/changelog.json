@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.5.0",
+    "notes": "The upload number at the bottom now counts every stream that is live (main stream and all multistream outputs), also when only multistream outputs are live. Hover it to see how much each platform uses."
+  },
+  {
     "version": "0.4.9",
     "notes": "The extra toolbar line is gone: no Live/Build tabs or dock mode button, the app always uses the Live layout. Add Canvas and Settings moved into the menu bar next to Help, so the window shows more of your scene. New: Tools, Set up Instagram gaming stream: one click makes a 9:16 Instagram canvas with your stream turned for phones, no extra scenes needed. Instagram replaces Trovo in the platform list, with a guided page that says where to get the URL and key.",
     "date": "2026-12-16"
