@@ -1,8 +1,16 @@
 diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
-index 0d395cc..0eb87be 100644
+index 0d395cc..ca00145 100644
 --- a/frontend/widgets/OBSBasic_Updater.cpp
 +++ b/frontend/widgets/OBSBasic_Updater.cpp
-@@ -187,6 +187,8 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+@@ -167,6 +167,7 @@ namespace {
+ enum class FloppaToastKind;
+ void FloppaToastShow(const QString &title, const QString &text, FloppaToastKind kind, std::function<void()> onUpdate);
+ void FloppaToastUpToDate(const QString &version);
++void FloppaToastNoBeta(const QString &version);
+ void FloppaToastFailed();
+ void FloppaUpdateSound();
+ } // namespace
+@@ -187,6 +188,8 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
  			FloppaToastFailed();
  		return;
  	}
@@ -11,7 +19,7 @@ index 0d395cc..0eb87be 100644
  	if (betaChannel) {
  		std::string bv, bs, bb, bu;
  		if (FloppaFetchRelease("https://floppastudio.pages.dev/beta.json", bv, bs, bb, bu) &&
-@@ -195,6 +197,7 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+@@ -195,6 +198,7 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
  			sha = bs;
  			base = bb;
  			upSha = bu;
@@ -19,18 +27,29 @@ index 0d395cc..0eb87be 100644
  		}
  	}
  	const std::string current = FLOPPA_STUDIO_VERSION;
-@@ -202,7 +205,13 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+@@ -202,7 +206,10 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
  	const bool backToStable = !betaChannel && FloppaIsBeta(current) && !FloppaIsBeta(latest) &&
  				  FloppaVersionParts(latest) != FloppaVersionParts(current);
  	if (!backToStable && FloppaVersionParts(latest) <= FloppaVersionParts(current)) {
 -		if (manual)
 +		/* Get beta versions is on, but there is no beta right now (everything is in the stable version) */
 +		if (manual && betaChannel && !betaNewer && !FloppaIsBeta(current))
-+			FloppaToastShow(QStringLiteral("No beta available right now"),
-+					QStringLiteral("You have %1, the newest version. A beta shows up here when there is one.")
-+						.arg(FloppaVersionLabel(current)),
-+					FloppaToastKind::UpToDate, nullptr);
++			FloppaToastNoBeta(FloppaVersionLabel(current));
 +		else if (manual)
  			FloppaToastUpToDate(FloppaVersionLabel(current));
  		return;
  	}
+@@ -380,6 +387,13 @@ void FloppaToastUpToDate(const QString &version)
+ 			QStringLiteral("You have the newest version (%1).").arg(version), FloppaToastKind::UpToDate, {});
+ }
+ 
++void FloppaToastNoBeta(const QString &version)
++{
++	FloppaToastShow(QStringLiteral("No beta available right now"),
++			QStringLiteral("You have %1, the newest version. A beta shows up here when there is one.").arg(version),
++			FloppaToastKind::UpToDate, {});
++}
++
+ void FloppaToastFailed()
+ {
+ 	FloppaToastShow(QStringLiteral("Couldn't check for updates"),
