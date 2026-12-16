@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.5.1",
+    "notes": "Audio is always stereo, the standard on every streaming platform; the Channels setting is gone. New profiles use the graphics card encoder (AMD) by default, so streaming costs almost no game FPS."
+  },
+  {
     "version": "0.5.0",
     "notes": "The upload number at the bottom now counts every stream that is live (main stream and all multistream outputs), also when only multistream outputs are live. Hover it to see how much each platform uses.",
     "date": "2026-12-16"

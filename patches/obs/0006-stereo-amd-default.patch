@@ -1,0 +1,80 @@
+diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
+index 30c8a08..ab34e96 100644
+--- a/frontend/settings/OBSBasicSettings.cpp
++++ b/frontend/settings/OBSBasicSettings.cpp
+@@ -2437,21 +2437,11 @@ void OBSBasicSettings::LoadAudioSettings()
+ 	ui->sampleRate->setVisible(false);
+ 	ui->label_14->setVisible(false);
+ 
+-	if (strcmp(speakers, "Mono") == 0) {
+-		ui->channelSetup->setCurrentIndex(0);
+-	} else if (strcmp(speakers, "2.1") == 0) {
+-		ui->channelSetup->setCurrentIndex(2);
+-	} else if (strcmp(speakers, "4.0") == 0) {
+-		ui->channelSetup->setCurrentIndex(3);
+-	} else if (strcmp(speakers, "4.1") == 0) {
+-		ui->channelSetup->setCurrentIndex(4);
+-	} else if (strcmp(speakers, "5.1") == 0) {
+-		ui->channelSetup->setCurrentIndex(5);
+-	} else if (strcmp(speakers, "7.1") == 0) {
+-		ui->channelSetup->setCurrentIndex(6);
+-	} else {
+-		ui->channelSetup->setCurrentIndex(1);
+-	}
++	/* Floppa Studio: always stereo (mono and surround removed), so the Channels row is hidden */
++	UNUSED_PARAMETER(speakers);
++	ui->channelSetup->setCurrentIndex(1);
++	ui->channelSetup->setVisible(false);
++	ui->label_15->setVisible(false);
+ 
+ 	if (meterDecayRate == VOLUME_METER_DECAY_MEDIUM) {
+ 		ui->meterDecayRate->setCurrentIndex(1);
+diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
+index 6f24690..b1a2035 100644
+--- a/frontend/widgets/OBSBasic.cpp
++++ b/frontend/widgets/OBSBasic.cpp
+@@ -805,10 +805,13 @@ void OBSBasic::InitBasicConfigDefaults2()
+ 	bool oldEncDefaults = config_get_bool(App()->GetUserConfig(), "General", "Pre23Defaults");
+ 	bool useNV = EncoderAvailable("ffmpeg_nvenc") && !oldEncDefaults;
+ 
+-	config_set_default_string(activeConfiguration, "SimpleOutput", "StreamEncoder",
+-				  useNV ? SIMPLE_ENCODER_NVENC : SIMPLE_ENCODER_X264);
+-	config_set_default_string(activeConfiguration, "SimpleOutput", "RecEncoder",
+-				  useNV ? SIMPLE_ENCODER_NVENC : SIMPLE_ENCODER_X264);
++	/* Floppa Studio: the graphics card encoder by default (AMD), so the stream costs almost no game FPS */
++	bool useAMD = EncoderAvailable("h264_texture_amf") && !oldEncDefaults;
++	const char *simpleDefault = useAMD ? SIMPLE_ENCODER_AMD : useNV ? SIMPLE_ENCODER_NVENC : SIMPLE_ENCODER_X264;
++	config_set_default_string(activeConfiguration, "SimpleOutput", "StreamEncoder", simpleDefault);
++	config_set_default_string(activeConfiguration, "SimpleOutput", "RecEncoder", simpleDefault);
++	if (useAMD)
++		config_set_default_string(activeConfiguration, "AdvOut", "Encoder", "h264_texture_amf");
+ 
+ 	const char *aac_default = "ffmpeg_aac";
+ 	if (EncoderAvailable("CoreAudio_AAC")) {
+@@ -1516,23 +1519,9 @@ bool OBSBasic::ResetAudio()
+ 	struct obs_audio_info2 ai = {};
+ 	ai.samples_per_sec = 48000; /* Floppa Studio: always 48 kHz (44.1 kHz removed) */
+ 
+-	const char *channelSetupStr = config_get_string(activeConfiguration, "Audio", "ChannelSetup");
+-
+-	if (strcmp(channelSetupStr, "Mono") == 0) {
+-		ai.speakers = SPEAKERS_MONO;
+-	} else if (strcmp(channelSetupStr, "2.1") == 0) {
+-		ai.speakers = SPEAKERS_2POINT1;
+-	} else if (strcmp(channelSetupStr, "4.0") == 0) {
+-		ai.speakers = SPEAKERS_4POINT0;
+-	} else if (strcmp(channelSetupStr, "4.1") == 0) {
+-		ai.speakers = SPEAKERS_4POINT1;
+-	} else if (strcmp(channelSetupStr, "5.1") == 0) {
+-		ai.speakers = SPEAKERS_5POINT1;
+-	} else if (strcmp(channelSetupStr, "7.1") == 0) {
+-		ai.speakers = SPEAKERS_7POINT1;
+-	} else {
+-		ai.speakers = SPEAKERS_STEREO;
+-	}
++	/* Floppa Studio: always stereo, the standard on every streaming platform (mono and surround removed) */
++	ai.speakers = SPEAKERS_STEREO;
++	config_set_string(activeConfiguration, "Audio", "ChannelSetup", "Stereo");
+ 
+ 	bool lowLatencyAudioBuffering = config_get_bool(App()->GetUserConfig(), "Audio", "LowLatencyAudioBuffering");
+ 	if (lowLatencyAudioBuffering) {
