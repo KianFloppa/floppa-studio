@@ -92749,7 +92749,7 @@ index 7bf7010..df562cd 100644
 -	obs_websocket_vendor_unregister_request(vendor, "reset_browser_panel");
  }
 diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
-index 1b130e7..ebebbd0 100644
+index 1b130e7..a00df5e 100644
 --- a/src/utils/widgets/output-widget.cpp
 +++ b/src/utils/widgets/output-widget.cpp
 @@ -1,3 +1,6 @@
@@ -92993,7 +92993,33 @@ index 1b130e7..ebebbd0 100644
  
  		if (!obs_output_start(output)) {
  			obs_output_release(output);
-@@ -1008,11 +1174,13 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -666,6 +832,25 @@ bool OutputWidget::StartOutput(bool automated)
+ 	}
+ 	obs_data_array_release(video_encoders);
+ 
++	/* Floppa Studio: Instagram recommends 30 fps (Live Producer: "30 fps is recommended", 60 only supported). Kian's
++	 * live at 60 fps froze or went gray on Android phones (2026-12-16), so an Instagram output's own encoders run at
++	 * half the canvas rate when the canvas runs at 50 fps or more. Encoders shared with another output are left
++	 * alone (a divisor would change that output too), and a running encoder can't be changed. */
++	if (QString::fromUtf8(name).contains(QStringLiteral("instagram"), Qt::CaseInsensitive)) {
++		for (auto venc : vencs) {
++			const char *en = obs_encoder_get_name(venc);
++			if (!en || !strstr(en, name) || obs_encoder_active(venc))
++				continue;
++			video_t *vo = obs_encoder_video(venc);
++			const struct video_output_info *vi = vo ? video_output_get_info(vo) : nullptr;
++			if (!vi || !vi->fps_den || vi->fps_num / vi->fps_den < 50)
++				continue;
++			if (obs_encoder_set_frame_rate_divisor(venc, 2))
++				blog(LOG_INFO, "[Aitum Stream Suite] '%s': %u fps (half of the canvas, Instagram recommends 30)", name,
++				     (unsigned)(vi->fps_num / vi->fps_den / 2));
++		}
++	}
++
+ 	if (advanced) {
+ 		auto aenc_name = obs_data_get_string(settings, "audio_encoder");
+ 		if (!aenc_name || aenc_name[0] == '\0') {
+@@ -1008,11 +1193,13 @@ bool OutputWidget::StartOutput(bool automated)
  	signal_handler_t *signal = obs_output_get_signal_handler(output);
  	signal_handler_disconnect(signal, "start", output_start, this);
  	signal_handler_disconnect(signal, "stop", output_stop, this);
@@ -93007,7 +93033,7 @@ index 1b130e7..ebebbd0 100644
  	if (extraButton) {
  		signal_handler_connect(signal, "saved", replay_saved, this);
  	}
-@@ -1041,6 +1209,101 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -1041,6 +1228,101 @@ bool OutputWidget::StartOutput(bool automated)
  	return true;
  }
  
@@ -93109,7 +93135,7 @@ index 1b130e7..ebebbd0 100644
  obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced, bool is_record, const char *output_name,
  					     bool automated)
  {
-@@ -1088,6 +1351,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1088,6 +1370,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  			}
  		} else {
  			auto venc_name = obs_data_get_string(settings, "video_encoder");
@@ -93124,7 +93150,7 @@ index 1b130e7..ebebbd0 100644
  			if (!venc_name || venc_name[0] == '\0') {
  				if (main) {
  					//use main encoder
-@@ -1110,17 +1381,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1110,17 +1400,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						main_output = obs_frontend_get_streaming_output();
  					}
  
@@ -93147,7 +93173,7 @@ index 1b130e7..ebebbd0 100644
  					}
  					auto vei = (int)obs_data_get_int(settings, "video_encoder_index");
  					venc = obs_output_get_video_encoder2(main_output, vei);
-@@ -1167,8 +1434,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1167,8 +1453,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						&d);
  
  					if (!venc) {
@@ -93158,7 +93184,7 @@ index 1b130e7..ebebbd0 100644
  						const char *vencid = "obs_x264";
  						for (auto &videoEncoderId : videoEncoderIds) {
  							if (EncoderAvailable(videoEncoderId)) {
-@@ -1185,6 +1452,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1185,6 +1471,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						auto video_settings = obs_data_create();
  						obs_data_set_string(video_settings, "rate_control", "CBR");
  						obs_data_set_int(video_settings, "bitrate", 6000);
@@ -93166,7 +93192,7 @@ index 1b130e7..ebebbd0 100644
  						obs_encoder_update(venc, video_settings);
  						obs_data_release(video_settings);
  					} else {
-@@ -1215,8 +1483,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1215,8 +1502,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  				if (scale) {
  					obs_encoder_set_scaled_size(venc, (uint32_t)obs_data_get_int(settings, "width"),
  								    (uint32_t)obs_data_get_int(settings, "height"));
@@ -93176,7 +93202,7 @@ index 1b130e7..ebebbd0 100644
  				}
  
  				enum video_format video_format = (enum video_format)obs_data_get_int(settings, "color_format");
-@@ -1336,6 +1603,9 @@ void OutputWidget::CheckActive()
+@@ -1336,6 +1622,9 @@ void OutputWidget::CheckActive()
  			activeTimer.start(500);
  		} else {
  			activeTimer.stop();
@@ -93186,7 +93212,7 @@ index 1b130e7..ebebbd0 100644
  			if (extraButton) {
  				extraButton->setText("");
  			} else {
-@@ -1388,6 +1658,157 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
+@@ -1388,6 +1677,157 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
  	settings = data;
  	obs_data_addref(settings);
  	UpdateCanvas();
@@ -93344,7 +93370,7 @@ index 1b130e7..ebebbd0 100644
  }
  
  void OutputWidget::UpdateCanvas()
-@@ -1494,6 +1915,19 @@ void OutputWidget::StopOutput()
+@@ -1494,6 +1934,19 @@ void OutputWidget::StopOutput()
  	}
  }
  
