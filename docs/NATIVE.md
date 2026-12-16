@@ -94,6 +94,15 @@ gold #ffcf3f to orange #ff8a3d), dark gradient card with golden border and glow 
 (NEW SUB, GIFT, RAID, BITS, NEW FOLLOWER, SUPER CHAT, NEW MEMBER), platform tag, name in Sniglet (fonts/, OFL, from the site's
 woff2), message in a card2 box with an orange bar, and the site's light sweep once after it appears. Slides in .5 s, stays "Seconds on screen"
 (default 6), leaves .4 s. Properties: seconds, size %, position (top, middle, bottom), on/off and an own sound per type (follows, subs,
-gifts, raids, bits, Super Chats/members), one sound for all (MP3/WAV/OGG/FLAC, decoded
+gifts, raids, bits, Super Chats/members), one sound for all (since 0.7.1 a list: no sound, 9 built-in sounds or an own file; per type also
+"Same as every alert"; the built-in ones are files in obs-plugins/64bit/floppa-native-sounds, sounds/CREDITS.md: 5 Android
+notification sounds, Apache 2.0, the same as the FINALS DATA app's, and 4 Kenney jingles, CC0; default Rise), own files (MP3/WAV/OGG/FLAC, decoded
 with symphonia, at most 30 s, played through the source's own audio in 20 ms pieces, so it is in the mixer), volume.
 Preview: `cargo run --example alert_preview -- <dir>`. Kian's StreamElements look can be matched once he sends it.
+
+0.7.1 additions to Stream alerts (native): the settings start with the connection status ("Connected to Floppa StreamChat" or
+"not running", from the source's own connection; a "Check the connection again" button updates it) and a "Show a test alert"
+button that puts an example alert straight into this source (no StreamChat needed). File fields only show when their list
+says "Own file", and a type's sound settings only while that type is on (modified callbacks). Settings from 0.7.0 with a
+picked file keep it (a set file without a list value counts as "Own file").
+

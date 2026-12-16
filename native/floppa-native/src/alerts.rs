@@ -67,15 +67,23 @@ impl Alert {
 struct Link {
     stop: Arc<AtomicBool>,
     queue: Arc<Mutex<VecDeque<Alert>>>,
+    /// connected to Floppa StreamChat right now (shown in the source's settings)
+    connected: Arc<AtomicBool>,
 }
 
 fn start() -> Link {
-    let link = Link { stop: Arc::new(AtomicBool::new(false)), queue: Arc::new(Mutex::new(VecDeque::new())) };
-    let (stop, queue) = (link.stop.clone(), link.queue.clone());
+    let link = Link {
+        stop: Arc::new(AtomicBool::new(false)),
+        queue: Arc::new(Mutex::new(VecDeque::new())),
+        connected: Arc::new(AtomicBool::new(false)),
+    };
+    let (stop, queue, connected) = (link.stop.clone(), link.queue.clone(), link.connected.clone());
     let _ = std::thread::Builder::new().name("floppa-native alerts".into()).spawn(move || {
         let mut said = false;
         while !stop.load(Ordering::Relaxed) {
-            match listen(&stop, &queue) {
+            let r = listen(&stop, &queue, &connected);
+            connected.store(false, Ordering::Relaxed);
+            match r {
                 Ok(()) => {}
                 Err(e) if !said => {
                     obs::log(obs::LOG_INFO, &format!("alerts: Floppa StreamChat not reachable ({e}), trying again every 5 s"));
@@ -94,7 +102,7 @@ fn start() -> Link {
     link
 }
 
-fn listen(stop: &AtomicBool, queue: &Mutex<VecDeque<Alert>>) -> Result<(), String> {
+fn listen(stop: &AtomicBool, queue: &Mutex<VecDeque<Alert>>, connected: &AtomicBool) -> Result<(), String> {
     let addr = SocketAddr::from(([127, 0, 0, 1], PORT));
     let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(1)).map_err(|e| e.to_string())?;
     s.set_read_timeout(Some(Duration::from_millis(500))).map_err(|e| e.to_string())?;
@@ -126,6 +134,9 @@ fn listen(stop: &AtomicBool, queue: &Mutex<VecDeque<Alert>>) -> Result<(), Strin
                 return Err(format!("Floppa StreamChat answered {l}"));
             }
             header_done = l.is_empty();
+            if header_done {
+                connected.store(true, Ordering::Relaxed);
+            }
             continue;
         }
         if l.is_empty() {
@@ -463,14 +474,69 @@ struct Showing {
 }
 
 /// The alert types with their settings keys: on/off "show_<key>", sound "sound_<key>"
-const KINDS: &[(&str, &CStr, &CStr, &CStr)] = &[
-    ("follow", c"show_follow", c"sound_follow", c"Follows"),
-    ("sub", c"show_sub", c"sound_sub", c"Subs"),
-    ("gift", c"show_gift", c"sound_gift", c"Gift subs and TikTok gifts"),
-    ("raid", c"show_raid", c"sound_raid", c"Raids"),
-    ("bits", c"show_bits", c"sound_bits", c"Bits"),
-    ("superchat", c"show_superchat", c"sound_superchat", c"Super Chats, members and other paid messages"),
+const KINDS: &[(&str, &CStr, &CStr, &CStr, &CStr)] = &[
+    ("follow", c"show_follow", c"sound_follow", c"Follows", c"pick_follow"),
+    ("sub", c"show_sub", c"sound_sub", c"Subs", c"pick_sub"),
+    ("gift", c"show_gift", c"sound_gift", c"Gift subs and TikTok gifts", c"pick_gift"),
+    ("raid", c"show_raid", c"sound_raid", c"Raids", c"pick_raid"),
+    ("bits", c"show_bits", c"sound_bits", c"Bits", c"pick_bits"),
+    ("superchat", c"show_superchat", c"sound_superchat", c"Super Chats, members and other paid messages", c"pick_superchat"),
 ];
+
+/// Built-in sounds (sounds/CREDITS.md): value in the settings, name in the list, file next to floppa-native.dll
+const BUILTIN: &[(&CStr, &CStr, &str)] = &[
+    (c"rise", c"Rise", "rhea.ogg"),
+    (c"spark", c"Spark", "carme.ogg"),
+    (c"bright", c"Bright", "tethys.ogg"),
+    (c"pop", c"Pop", "europa.ogg"),
+    (c"chime", c"Chime", "ariel.ogg"),
+    (c"steel", c"Steel drums", "steel.ogg"),
+    (c"pizzicato", c"Pizzicato", "pizzicato.ogg"),
+    (c"sax", c"Sax", "sax.ogg"),
+    (c"8bit", c"8-bit", "8bit.ogg"),
+];
+
+/// The built-in sound for every alert until one is picked
+const DEFAULT_SOUND: &CStr = c"rise";
+
+/// Folder of the built-in sounds: floppa-native-sounds next to floppa-native.dll
+fn sounds_dir() -> std::path::PathBuf {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetModuleHandleExW(flags: u32, name: *const u16, module: *mut *mut c_void) -> i32;
+            fn GetModuleFileNameW(module: *mut c_void, name: *mut u16, size: u32) -> u32;
+        }
+        // GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT
+        let mut module: *mut c_void = std::ptr::null_mut();
+        let mut buf = [0u16; 1024];
+        let n = unsafe {
+            if GetModuleHandleExW(0x4 | 0x2, sounds_dir as *const u16, &mut module) == 0 {
+                0
+            } else {
+                GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as u32)
+            }
+        };
+        if n > 0 && (n as usize) < buf.len() {
+            let dll = std::path::PathBuf::from(String::from_utf16_lossy(&buf[..n as usize]));
+            if let Some(dir) = dll.parent() {
+                return dir.join("floppa-native-sounds");
+            }
+        }
+    }
+    std::path::PathBuf::from("floppa-native-sounds")
+}
+
+/// The sound file for a list value: None for no sound, Some("") for "the same as every alert"
+fn pick_path(pick: &str, own: &str) -> Option<String> {
+    match pick {
+        "none" => None,
+        "file" => (!own.is_empty()).then(|| own.to_string()),
+        "same" => Some(String::new()),
+        v => BUILTIN.iter().find(|b| b.0.to_bytes() == v.as_bytes()).map(|b| sounds_dir().join(b.2).to_string_lossy().into_owned()),
+    }
+}
 
 /// Which KINDS entry an alert kind belongs to (members and other paid messages go with Super Chats)
 fn kind_key(kind: &str) -> &'static str {
@@ -488,11 +554,11 @@ struct Settings {
     size: f32,
     /// font of the name (name_face)
     font: i64,
-    /// sound for every alert without its own
-    sound_path: String,
+    /// sound for every alert without its own (None: no sound)
+    sound_path: Option<String>,
     volume: f32,
-    /// per KINDS entry: shown, own sound
-    kinds: Vec<(bool, String)>,
+    /// per KINDS entry: shown, its sound (Some(""): the same as every alert)
+    kinds: Vec<(bool, Option<String>)>,
 }
 
 impl Settings {
@@ -502,7 +568,12 @@ impl Settings {
     }
     fn sound_for(&self, kind: &str) -> String {
         let k = kind_key(kind);
-        KINDS.iter().position(|e| e.0 == k).map(|i| self.kinds[i].1.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| self.sound_path.clone())
+        let own = KINDS.iter().position(|e| e.0 == k).map(|i| self.kinds[i].1.clone()).unwrap_or(Some(String::new()));
+        match own {
+            Some(p) if p.is_empty() => self.sound_path.clone().unwrap_or_default(),
+            Some(p) => p,
+            None => String::new(),
+        }
     }
 }
 
@@ -533,9 +604,21 @@ fn read_settings(data: *mut c_void) -> Settings {
             position: (api.obs_data_get_int)(data, c"position".as_ptr()).clamp(0, 2),
             size: ((api.obs_data_get_int)(data, c"size".as_ptr()) as f32).clamp(40.0, 250.0),
             font: (api.obs_data_get_int)(data, c"font".as_ptr()).clamp(0, 2),
-            sound_path: string(c"sound"),
+            sound_path: {
+                let own = string(c"sound");
+                // from before the list (0.7.0): a picked file counts as "Own file"
+                let pick = if !(api.obs_data_has_user_value)(data, c"sound_pick".as_ptr()) && !own.is_empty() { "file".into() } else { string(c"sound_pick") };
+                pick_path(&pick, &own)
+            },
             volume: ((api.obs_data_get_int)(data, c"volume".as_ptr()) as f32 / 100.0).clamp(0.0, 1.0),
-            kinds: KINDS.iter().map(|k| ((api.obs_data_get_bool)(data, k.1.as_ptr()), string(k.2))).collect(),
+            kinds: KINDS
+                .iter()
+                .map(|k| {
+                    let own = string(k.2);
+                    let pick = if !(api.obs_data_has_user_value)(data, k.4.as_ptr()) && !own.is_empty() { "file".into() } else { string(k.4) };
+                    ((api.obs_data_get_bool)(data, k.1.as_ptr()), pick_path(&pick, &own))
+                })
+                .collect(),
         }
     }
 }
@@ -551,22 +634,114 @@ unsafe extern "C" fn a_defaults(data: *mut c_void) {
         (api.obs_data_set_default_int)(data, c"position".as_ptr(), 0);
         (api.obs_data_set_default_int)(data, c"volume".as_ptr(), 80);
         (api.obs_data_set_default_int)(data, c"size".as_ptr(), 100);
+        (api.obs_data_set_default_string)(data, c"sound_pick".as_ptr(), DEFAULT_SOUND.as_ptr());
         for k in KINDS {
             (api.obs_data_set_default_bool)(data, k.1.as_ptr(), true);
+            (api.obs_data_set_default_string)(data, k.4.as_ptr(), c"same".as_ptr());
         }
     }));
 }
 
-unsafe extern "C" fn a_properties(_: *mut c_void) -> *mut c_void {
+/// The line on top of the settings: connected or not
+fn status_text(connected: bool) -> &'static CStr {
+    if connected {
+        c"Connected to Floppa StreamChat. Alerts of your own channels show up here (the ones named like your Twitch login)."
+    } else {
+        c"Floppa StreamChat is not running on this PC (it needs version 0.5.18 or newer). Start it and this source connects by itself within 5 seconds."
+    }
+}
+
+/// Fills a sound list: "same" first for the per-type lists, then no sound, the built-in sounds and an own file
+unsafe fn sound_list(api: &obs::Api, p: *mut c_void, key: &CStr, label: &CStr, same: bool) {
+    let l = (api.obs_properties_add_list)(p, key.as_ptr(), label.as_ptr(), obs::OBS_COMBO_TYPE_LIST, obs::OBS_COMBO_FORMAT_STRING);
+    if same {
+        (api.obs_property_list_add_string)(l, c"Same as every alert".as_ptr(), c"same".as_ptr());
+    }
+    (api.obs_property_list_add_string)(l, c"No sound".as_ptr(), c"none".as_ptr());
+    for b in BUILTIN {
+        (api.obs_property_list_add_string)(l, b.1.as_ptr(), b.0.as_ptr());
+    }
+    (api.obs_property_list_add_string)(l, c"Own file...".as_ptr(), c"file".as_ptr());
+    (api.obs_property_set_modified_callback)(l, a_refresh);
+}
+
+/// Shows a file field only when its list says "Own file", and a type's sound only while the type is on
+unsafe extern "C" fn a_refresh(props: *mut c_void, _: *mut c_void, data: *mut c_void) -> bool {
+    catch_unwind(AssertUnwindSafe(|| {
+        let api = obs::api();
+        let get = |k: &CStr| {
+            let p = (api.obs_data_get_string)(data, k.as_ptr());
+            if p.is_null() { String::new() } else { CStr::from_ptr(p).to_string_lossy().into_owned() }
+        };
+        let vis = |k: &CStr, on: bool| {
+            let pr = (api.obs_properties_get)(props, k.as_ptr());
+            if !pr.is_null() {
+                (api.obs_property_set_visible)(pr, on);
+            }
+        };
+        let own_file = |pick: &CStr, path: &CStr| get(pick) == "file" || (!(api.obs_data_has_user_value)(data, pick.as_ptr()) && !get(path).is_empty());
+        vis(c"sound", own_file(c"sound_pick", c"sound"));
+        for k in KINDS {
+            let on = (api.obs_data_get_bool)(data, k.1.as_ptr());
+            vis(k.4, on);
+            vis(k.2, on && own_file(k.4, k.2));
+        }
+        true
+    }))
+    .unwrap_or(false)
+}
+
+unsafe extern "C" fn a_check(props: *mut c_void, _: *mut c_void, data: *mut c_void) -> bool {
+    catch_unwind(AssertUnwindSafe(|| {
+        if data.is_null() {
+            return false;
+        }
+        let s = &*(data as *const Source);
+        let api = obs::api();
+        let info = (api.obs_properties_get)(props, c"info".as_ptr());
+        if !info.is_null() {
+            (api.obs_property_set_description)(info, status_text(s.link.connected.load(Ordering::Relaxed)).as_ptr());
+        }
+        true
+    }))
+    .unwrap_or(false)
+}
+
+/// An example alert for this source alone (no StreamChat needed)
+pub fn test_alert() -> Alert {
+    Alert {
+        kind: "sub".into(),
+        platform: "TW".into(),
+        color: 0x9146ff,
+        name: "FloppaFan".into(),
+        title: "FloppaFan subscribed at Tier 1. They've subscribed for 3 months!".into(),
+        text: "Test alert from Floppa Studio".into(),
+    }
+}
+
+unsafe extern "C" fn a_test(_: *mut c_void, _: *mut c_void, data: *mut c_void) -> bool {
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        if data.is_null() {
+            return;
+        }
+        let s = &*(data as *const Source);
+        if let Ok(mut q) = s.link.queue.lock() {
+            if q.len() < 50 {
+                q.push_back(test_alert());
+            }
+        }
+    }));
+    false
+}
+
+unsafe extern "C" fn a_properties(data: *mut c_void) -> *mut c_void {
     catch_unwind(AssertUnwindSafe(|| {
         let api = obs::api();
         let p = (api.obs_properties_create)();
-        (api.obs_properties_add_text)(
-            p,
-            c"info".as_ptr(),
-            c"Alerts come from Floppa StreamChat on this PC (Settings, OBS overlay there has Send a test alert). Only your own channels.".as_ptr(),
-            obs::OBS_TEXT_INFO,
-        );
+        let connected = !data.is_null() && (*(data as *const Source)).link.connected.load(Ordering::Relaxed);
+        (api.obs_properties_add_text)(p, c"info".as_ptr(), status_text(connected).as_ptr(), obs::OBS_TEXT_INFO);
+        (api.obs_properties_add_button)(p, c"check".as_ptr(), c"Check the connection again".as_ptr(), a_check);
+        (api.obs_properties_add_button)(p, c"test".as_ptr(), c"Show a test alert".as_ptr(), a_test);
         (api.obs_properties_add_int_slider)(p, c"seconds".as_ptr(), c"Seconds on screen".as_ptr(), 2, 30, 1);
         (api.obs_properties_add_int_slider)(p, c"size".as_ptr(), c"Size (%)".as_ptr(), 40, 250, 5);
         let font = (api.obs_properties_add_list)(p, c"font".as_ptr(), c"Font of the name".as_ptr(), obs::OBS_COMBO_TYPE_LIST, obs::OBS_COMBO_FORMAT_INT);
@@ -577,26 +752,15 @@ unsafe extern "C" fn a_properties(_: *mut c_void) -> *mut c_void {
         (api.obs_property_list_add_int)(pos, c"Top".as_ptr(), 0);
         (api.obs_property_list_add_int)(pos, c"Middle".as_ptr(), 1);
         (api.obs_property_list_add_int)(pos, c"Bottom".as_ptr(), 2);
-        (api.obs_properties_add_path)(
-            p,
-            c"sound".as_ptr(),
-            c"Sound for every alert (optional)".as_ptr(),
-            obs::OBS_PATH_FILE,
-            c"Sound files (*.mp3 *.wav *.ogg *.flac);;All files (*.*)".as_ptr(),
-            std::ptr::null(),
-        );
+        const FILTER: &CStr = c"Sound files (*.mp3 *.wav *.ogg *.flac);;All files (*.*)";
+        sound_list(api, p, c"sound_pick", c"Sound for every alert", false);
+        (api.obs_properties_add_path)(p, c"sound".as_ptr(), c"    Own sound file".as_ptr(), obs::OBS_PATH_FILE, FILTER.as_ptr(), std::ptr::null());
         (api.obs_properties_add_int_slider)(p, c"volume".as_ptr(), c"Sound volume".as_ptr(), 0, 100, 1);
         for k in KINDS {
-            (api.obs_properties_add_bool)(p, k.1.as_ptr(), k.3.as_ptr());
-            let label = std::ffi::CString::new(format!("    Own sound for {} (optional)", k.3.to_string_lossy().to_lowercase())).unwrap_or_default();
-            (api.obs_properties_add_path)(
-                p,
-                k.2.as_ptr(),
-                label.as_ptr(),
-                obs::OBS_PATH_FILE,
-                c"Sound files (*.mp3 *.wav *.ogg *.flac);;All files (*.*)".as_ptr(),
-                std::ptr::null(),
-            );
+            let show = (api.obs_properties_add_bool)(p, k.1.as_ptr(), k.3.as_ptr());
+            (api.obs_property_set_modified_callback)(show, a_refresh);
+            sound_list(api, p, k.4, c"    Sound", true);
+            (api.obs_properties_add_path)(p, k.2.as_ptr(), c"    Own sound file".as_ptr(), obs::OBS_PATH_FILE, FILTER.as_ptr(), std::ptr::null());
         }
         p
     }))
@@ -848,6 +1012,30 @@ pub fn register() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sound_picks() {
+        assert_eq!(pick_path("none", "x.mp3"), None);
+        assert_eq!(pick_path("same", ""), Some(String::new()));
+        assert_eq!(pick_path("file", "C:/a.mp3").as_deref(), Some("C:/a.mp3"));
+        assert_eq!(pick_path("file", ""), None);
+        assert!(pick_path("rise", "").unwrap().ends_with("rhea.ogg"));
+        for b in BUILTIN {
+            assert!(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds").join(b.2).exists(), "{}", b.2);
+        }
+        let mut st = Settings { seconds: 6.0, position: 0, size: 100.0, font: 0, sound_path: Some("all.ogg".into()), volume: 1.0, kinds: vec![(true, Some(String::new())); KINDS.len()] };
+        assert_eq!(st.sound_for("sub"), "all.ogg");
+        st.kinds[1].1 = None;
+        assert_eq!(st.sound_for("sub"), "");
+        st.kinds[3].1 = Some("raid.ogg".into());
+        assert_eq!(st.sound_for("raid"), "raid.ogg");
+        // every built-in sound decodes
+        for b in BUILTIN {
+            let f = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("sounds").join(b.2);
+            let snd = decode(f.to_str().unwrap()).unwrap();
+            assert!(snd.samples.len() > snd.rate as usize, "{}", b.2);
+        }
+    }
 
     #[test]
     fn parses_and_draws() {

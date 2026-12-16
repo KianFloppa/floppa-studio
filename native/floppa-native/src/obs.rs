@@ -13,11 +13,16 @@ pub type gs_eparam_t = c_void;
 pub type gs_texture_t = c_void;
 pub type obs_properties_t = c_void;
 pub type obs_property_t = c_void;
+/// obs_property_modified_t
+pub type ModifiedCb = unsafe extern "C" fn(*mut obs_properties_t, *mut obs_property_t, *mut obs_data_t) -> bool;
+/// obs_property_clicked_t (the last argument is the source's own data)
+pub type ClickedCb = unsafe extern "C" fn(*mut obs_properties_t, *mut obs_property_t, *mut c_void) -> bool;
 
 pub const OBS_SOURCE_AUDIO: u32 = 1 << 1;
 pub const OBS_PATH_FILE: c_int = 0;
 pub const OBS_COMBO_TYPE_LIST: c_int = 2;
 pub const OBS_COMBO_FORMAT_INT: c_int = 1;
+pub const OBS_COMBO_FORMAT_STRING: c_int = 3;
 pub const SPEAKERS_STEREO: c_int = 2;
 pub const AUDIO_FORMAT_FLOAT: c_int = 4;
 pub const OBS_TEXT_INFO: c_int = 3;
@@ -153,6 +158,14 @@ api! {
     obs_properties_add_path: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int, *const c_char, *const c_char) -> *mut obs_property_t;
     obs_properties_add_list: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int, c_int) -> *mut obs_property_t;
     obs_property_list_add_int: fn(*mut obs_property_t, *const c_char, i64) -> usize;
+    obs_property_list_add_string: fn(*mut obs_property_t, *const c_char, *const c_char) -> usize;
+    obs_data_set_default_string: fn(*mut obs_data_t, *const c_char, *const c_char);
+    obs_data_has_user_value: fn(*mut obs_data_t, *const c_char) -> bool;
+    obs_properties_get: fn(*mut obs_properties_t, *const c_char) -> *mut obs_property_t;
+    obs_property_set_visible: fn(*mut obs_property_t, bool);
+    obs_property_set_description: fn(*mut obs_property_t, *const c_char);
+    obs_property_set_modified_callback: fn(*mut obs_property_t, ModifiedCb);
+    obs_properties_add_button: fn(*mut obs_properties_t, *const c_char, *const c_char, ClickedCb) -> *mut obs_property_t;
     obs_data_get_int: fn(*mut obs_data_t, *const c_char) -> i64;
     obs_data_get_string: fn(*mut obs_data_t, *const c_char) -> *const c_char;
     obs_data_set_default_int: fn(*mut obs_data_t, *const c_char, i64);

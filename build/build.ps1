@@ -295,6 +295,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Floppa Native build failed' }
 $NativeDir = Join-Path $Out 'obs-plugins/64bit'
 New-Item -ItemType Directory -Path $NativeDir -Force | Out-Null
 Copy-Item (Join-Path $NativeTarget 'release/floppa_native.dll') (Join-Path $NativeDir 'floppa-native.dll') -Force
+# built-in alert sounds (Android notification sounds, Apache 2.0, and Kenney jingles, CC0: sounds/CREDITS.md) as files
+# next to the DLL, with their license, not inside it
+$Sounds = Join-Path $NativeDir 'floppa-native-sounds'
+New-Item -ItemType Directory -Path $Sounds -Force | Out-Null
+Copy-Item (Join-Path $Root 'native/floppa-native/sounds/*') $Sounds -Force
 }
 EndStep
 
