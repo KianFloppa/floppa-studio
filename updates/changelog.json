@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.6.5",
+    "notes": "AMD encoder: no Max B-frames field any more (2 up to 1080p60, none above, set for you), and the AMF/FFmpeg Options text field is hidden unless Settings, Advanced, \"Show expert encoder options\" is on."
+  },
+  {
     "version": "0.6.4",
     "notes": "Check For Updates: \"newest version\" and \"couldn't check\" come as the corner overlay with a sound instead of a window, in the Help menu and the tray. An update still opens the update window (UPDATE NOW / SKIP VERSION), now with a sound.",
     "date": "2026-12-16"

@@ -1,0 +1,115 @@
+diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
+index 5e0f7c1..3ed95b2 100644
+--- a/frontend/settings/OBSBasicSettings.cpp
++++ b/frontend/settings/OBSBasicSettings.cpp
+@@ -710,6 +710,18 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+ 	LoadColorRanges();
+ 	LoadColorSpaces();
+ 	LoadColorFormats();
++
++	/* Floppa Studio: one switch for the expert encoder field (AMF/FFmpeg Options), off by default */
++	if (auto form = qobject_cast<QFormLayout *>(ui->colorFormat->parentWidget()->layout())) {
++		auto expert = new QCheckBox(QStringLiteral("Show expert encoder options"));
++		expert->setObjectName(QStringLiteral("floppaExpertEncoder"));
++		expert->setToolTip(QStringLiteral("Shows the AMF/FFmpeg Options text field in the encoder settings, for typing "
++						  "encoder commands by hand. Most people never need it. Open Settings again after "
++						  "switching it."));
++		expert->setChecked(config_get_bool(App()->GetAppConfig(), "FloppaStudio", "ExpertEncoderOptions"));
++		form->addRow(expert);
++		HookWidget(expert, CHECK_CHANGED, ADV_CHANGED);
++	}
+ 	LoadFormats();
+ 
+ 	auto ReloadAudioSources = [](void *data, calldata_t *param) {
+@@ -3193,6 +3205,12 @@ void OBSBasicSettings::SaveVideoSettings()
+ 
+ void OBSBasicSettings::SaveAdvancedSettings()
+ {
++	if (auto expert = findChild<QCheckBox *>(QStringLiteral("floppaExpertEncoder"))) {
++		config_set_bool(App()->GetAppConfig(), "FloppaStudio", "ExpertEncoderOptions", expert->isChecked());
++		OBSDataAutoRelease privateData = obs_get_private_data();
++		obs_data_set_bool(privateData, "floppa_expert_encoder", expert->isChecked());
++	}
++
+ 	QString lastMonitoringDevice = config_get_string(main->Config(), "Audio", "MonitoringDeviceId");
+ 
+ #if defined(__APPLE__) && defined(__aarch64__)
+diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
+index 399c793..03d280f 100644
+--- a/frontend/widgets/OBSBasic.cpp
++++ b/frontend/widgets/OBSBasic.cpp
+@@ -917,6 +917,13 @@ void OBSBasic::OBSInit()
+ {
+ 	ProfileScope("OBSBasic::OBSInit");
+ 
++	/* Floppa Studio: Settings > Advanced > "Show expert encoder options", shared with the encoders */
++	{
++		OBSDataAutoRelease privateData = obs_get_private_data();
++		obs_data_set_bool(privateData, "floppa_expert_encoder",
++				  config_get_bool(App()->GetAppConfig(), "FloppaStudio", "ExpertEncoderOptions"));
++	}
++
+ 	if (!InitBasicConfig()) {
+ 		throw "Failed to load basic.ini";
+ 	}
+diff --git a/plugins/obs-ffmpeg/texture-amf.cpp b/plugins/obs-ffmpeg/texture-amf.cpp
+index d6e33c2..1833913 100644
+--- a/plugins/obs-ffmpeg/texture-amf.cpp
++++ b/plugins/obs-ffmpeg/texture-amf.cpp
+@@ -1304,13 +1304,17 @@ static obs_properties_t *amf_properties_internal(amf_codec_type codec)
+ 	p = obs_properties_add_bool(props, "pre_analysis", obs_module_text("AMF.PreAnalysis"));
+ 	obs_property_set_long_description(p, obs_module_text("AMF.PreAnalysis.ToolTip"));
+ 
+-	if (amf_codec_type::AVC == codec || amf_codec_type::AV1 == codec) {
+-		obs_properties_add_int(props, "bf", obs_module_text("BFrames"), 0, 5, 1);
++	/* Floppa Studio: no Max B-frames field (floppa_bframes decides). The free-text expert field only shows with
++	 * Settings > Advanced > "Show expert encoder options" (shared by the app as private data "floppa_expert_encoder");
++	 * text already saved in a profile keeps working either way. */
++	obs_data_t *floppa_private = obs_get_private_data();
++	const bool floppa_expert = obs_data_get_bool(floppa_private, "floppa_expert_encoder");
++	obs_data_release(floppa_private);
++	if (floppa_expert) {
++		p = obs_properties_add_text(props, "ffmpeg_opts", obs_module_text("AMFOpts"), OBS_TEXT_DEFAULT);
++		obs_property_set_long_description(p, obs_module_text("AMFOpts.ToolTip"));
+ 	}
+ 
+-	p = obs_properties_add_text(props, "ffmpeg_opts", obs_module_text("AMFOpts"), OBS_TEXT_DEFAULT);
+-	obs_property_set_long_description(p, obs_module_text("AMFOpts.ToolTip"));
+-
+ 	return props;
+ }
+ 
+@@ -1462,6 +1466,15 @@ try {
+ 	return false;
+ }
+ 
++/* Floppa Studio: B-frames are not a setting (Kian, 2026-12-16). 2 make the picture sharper at the same bitrate; above
++ * 1080p, above 60 fps or with 10-bit the encoder uses none, the same rule as OBS's recommended AMD defaults
++ * (adjust_recommended_avc/av1_defaults), so it keeps up at 1440p60. Cards without B-frame support ignore it. */
++static int64_t floppa_bframes(amf_base *enc, bool ten_bit)
++{
++	const int64_t framerate = enc->fps_num / enc->fps_den;
++	return (enc->cx * enc->cy > 1920 * 1088 || framerate > 60 || ten_bit) ? 0 : 2;
++}
++
+ static inline void adjust_recommended_avc_defaults(amf_base *enc, obs_data_t *settings)
+ {
+ 	int64_t framerate = enc->fps_num / enc->fps_den;
+@@ -1572,7 +1585,7 @@ static bool amf_avc_init(void *data, obs_data_t *settings)
+ 	const char *preset = obs_data_get_string(settings, "preset");
+ 	const char *profile = obs_data_get_string(settings, "profile");
+ 	const char *rc_str = obs_data_get_string(settings, "rate_control");
+-	int64_t bf = obs_data_get_int(settings, "bf");
++	int64_t bf = floppa_bframes(enc, false);
+ 	const bool pa_enabled = obs_data_get_bool(settings, "pre_analysis");
+ 
+ 	if (pa_enabled) {
+@@ -2403,7 +2416,7 @@ static bool amf_av1_init(void *data, obs_data_t *settings)
+ 	const bool pa_enabled = obs_data_get_bool(settings, "pre_analysis");
+ 	const bool screen_content_tools_enabled = obs_data_get_bool(settings, "screen_content_tools");
+ 	const bool palette_mode_enabled = obs_data_get_bool(settings, "palette_mode");
+-	int64_t bf = obs_data_get_int(settings, "bf");
++	int64_t bf = floppa_bframes(enc, enc->amf_format == AMF_SURFACE_P010);
+ 
+ 	if (pa_enabled) {
+ 		set_av1_property(enc, PRE_ANALYSIS_ENABLE, pa_enabled);
