@@ -129,7 +129,7 @@ pub(crate) fn bezier(x1: f32, y1: f32, x2: f32, y2: f32, t: f32) -> f32 {
 pub(crate) fn ease_in(t: f32) -> f32 {
     bezier(0.42, 0.0, 1.0, 1.0, t)
 }
-fn ease_out(t: f32) -> f32 {
+pub(crate) fn ease_out(t: f32) -> f32 {
     bezier(0.0, 0.0, 0.58, 1.0, t)
 }
 

@@ -10,7 +10,7 @@ fn main() {
     ];
     for (i, j) in list.iter().enumerate() {
         let a = Alert::from_json(&serde_json::from_str(j).unwrap()).unwrap();
-        let pm = card(&a, 1.0, 1.0).unwrap();
+        let pm = card(&a, 1.0, 1.0, None).unwrap();
         // premultiplied to straight alpha, then PNG through the image crate
         let mut px = pm.data().to_vec();
         for c in px.chunks_mut(4) {

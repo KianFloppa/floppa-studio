@@ -152,6 +152,14 @@ fn listen(stop: &AtomicBool, queue: &Mutex<VecDeque<Alert>>) -> Result<(), Strin
 pub const CARD_W: f32 = 640.0;
 const PAD: f32 = 26.0;
 
+// kianfloppa.pages.dev's colors (index.html :root): card, card2, text, muted, accent, accent2
+const CARD: u32 = 0x17171b;
+const CARD2: u32 = 0x202026;
+const TEXT: u32 = 0xf4f4f6;
+const MUTED: u32 = 0xa6a6b0;
+const GOLD: u32 = 0xffcf3f;
+const ORANGE: u32 = 0xff8a3d;
+
 fn rgba(c: u32, a: f32) -> Color {
     Color::from_rgba8((c >> 16) as u8, (c >> 8) as u8, c as u8, (a * 255.0).round() as u8)
 }
@@ -166,20 +174,21 @@ struct Lines {
     text: Vec<String>,
 }
 
-fn styles(s: f32, color: u32) -> (Style, Style, Style, Style) {
-    let label = Style { face: Face::B, px: 24.0 * s, color: col(color), spacing: 1.5 * s };
-    let name = Style { face: Face::B, px: 54.0 * s, color: col(0xffffff), spacing: 0.0 };
-    let title = Style { face: Face::I6, px: 22.0 * s, color: col(0xd8d8d8), spacing: 0.0 };
-    let text = Style { face: Face::I4, px: 21.0 * s, color: col(0xf0f0f0), spacing: 0.0 };
+/// label pill text, name, event line, message
+fn styles(s: f32) -> (Style, Style, Style, Style) {
+    let label = Style { face: Face::I6, px: 17.0 * s, color: col(0x2a1d00), spacing: 1.2 * s };
+    let name = Style { face: Face::S, px: 50.0 * s, color: col(TEXT), spacing: 0.0 };
+    let title = Style { face: Face::I6, px: 21.0 * s, color: col(MUTED), spacing: 0.0 };
+    let text = Style { face: Face::I4, px: 21.0 * s, color: col(TEXT), spacing: 0.0 };
     (label, name, title, text)
 }
 
 fn layout(a: &Alert, s: f32) -> Lines {
-    let (_, name_st, title_st, text_st) = styles(s, a.color);
-    let inner = (CARD_W - 2.0 * PAD - 10.0) * s;
+    let (_, name_st, title_st, text_st) = styles(s);
+    let inner = (CARD_W - 2.0 * PAD) * s;
     let mut title = text::wrap(&a.title, title_st, inner);
     title.truncate(3);
-    let mut body = if a.text.trim().is_empty() { Vec::new() } else { text::wrap(&format!("\u{201c}{}\u{201d}", a.text.trim()), text_st, inner) };
+    let mut body = if a.text.trim().is_empty() { Vec::new() } else { text::wrap(a.text.trim(), text_st, inner - 28.0 * s) };
     body.truncate(3);
     Lines { name: text::fit(&a.name, name_st, inner), title, text: body }
 }
@@ -187,67 +196,140 @@ fn layout(a: &Alert, s: f32) -> Lines {
 /// The card's height in its own (unscaled) pixels
 pub fn card_height(a: &Alert) -> f32 {
     let l = layout(a, 1.0);
-    let mut h = PAD + 30.0 + 60.0;
-    h += l.title.len() as f32 * 30.0;
+    let mut h = PAD + 34.0 + 64.0;
+    h += l.title.len() as f32 * 29.0;
     if !l.text.is_empty() {
-        h += 10.0 + l.text.len() as f32 * 28.0;
+        h += 14.0 + l.text.len() as f32 * 28.0 + 16.0;
     }
     h + PAD
 }
 
-/// Draws one alert card at scale `s`, faded by `alpha`
-pub fn card(a: &Alert, s: f32, alpha: f32) -> Option<Pixmap> {
+/// Room around the card for its golden glow
+pub const GLOW: f32 = 24.0;
+
+/// Draws one alert card at scale `s`, faded by `alpha`, in kianfloppa.pages.dev's style (like its Patreon card:
+/// dark card, golden border and glow, gold-to-orange pill, Sniglet). `shine` (0..1) is the light sweeping across once.
+pub fn card(a: &Alert, s: f32, alpha: f32, shine: Option<f32>) -> Option<Pixmap> {
+    let g = GLOW * s;
     let w = (CARD_W * s).ceil();
     let h = (card_height(a) * s).ceil();
-    let mut pm = Pixmap::new(w as u32 + 2, h as u32 + 2)?;
+    let mut pm = Pixmap::new((w + 2.0 * g) as u32, (h + 2.0 * g) as u32)?;
     let alpha = alpha.clamp(0.0, 1.0);
+    let (x0, y0) = (g, g);
+    let r = 18.0 * s;
     let mut paint = Paint::default();
     paint.anti_alias = true;
-    // body
-    if let Some(p) = rrect(1.0, 1.0, w, h, [18.0 * s; 4]) {
-        paint.set_color(rgba(0x0e0e10, 0.94 * alpha));
-        pm.fill_path(&p, &paint, FillRule::Winding, Transform::identity(), None);
+    // golden glow: a few soft rings behind the card (box-shadow 0 8px 30px rgba(255,180,40,.12))
+    for i in (1..=8).rev() {
+        let k = i as f32 / 8.0;
+        let spread = g * k;
+        if let Some(p) = rrect(x0 - spread, y0 - spread + 6.0 * s * k, w + 2.0 * spread, h + 2.0 * spread, [r + spread; 4]) {
+            paint.set_color(rgba(0xffb428, 0.035 * (1.0 - k * 0.7) * alpha));
+            pm.fill_path(&p, &paint, FillRule::Winding, Transform::identity(), None);
+        }
     }
-    // platform color: a bar on the left
-    if let Some(p) = rrect(1.0, 1.0, 10.0 * s, h, [18.0 * s, 0.0, 0.0, 18.0 * s]) {
-        paint.set_color(rgba(a.color, alpha));
-        pm.fill_path(&p, &paint, FillRule::Winding, Transform::identity(), None);
+    // the card: a dark gradient (#2a2110 -> #1c1709 on the site's Patreon card) under the site's card color
+    let Some(body) = rrect(x0, y0, w, h, [r; 4]) else { return Some(pm) };
+    if let Some(sh) = tiny_skia::LinearGradient::new(
+        tiny_skia::Point::from_xy(x0, y0),
+        tiny_skia::Point::from_xy(x0 + w, y0 + h),
+        vec![tiny_skia::GradientStop::new(0.0, rgba(0x241d12, 0.97 * alpha)), tiny_skia::GradientStop::new(1.0, rgba(CARD, 0.97 * alpha))],
+        tiny_skia::SpreadMode::Pad,
+        Transform::identity(),
+    ) {
+        paint.shader = sh;
+        pm.fill_path(&body, &paint, FillRule::Winding, Transform::identity(), None);
+        paint.shader = tiny_skia::Shader::SolidColor(Color::BLACK);
     }
-    let (label_st, name_st, title_st, text_st) = styles(s, a.color);
+    // golden border (1px rgba(255,207,63,.55))
+    let mut stroke = tiny_skia::Stroke::default();
+    stroke.width = (1.5 * s).max(1.0);
+    paint.set_color(rgba(GOLD, 0.55 * alpha));
+    pm.stroke_path(&body, &paint, &stroke, Transform::identity(), None);
+    // the light sweeping across once (the site's kfshine)
+    if let Some(t) = shine {
+        let mut mask = tiny_skia::Mask::new(pm.width(), pm.height())?;
+        mask.fill_path(&body, FillRule::Winding, true, Transform::identity());
+        let band = w * 0.4;
+        let cx = x0 - band + (w + 2.0 * band) * t;
+        if let Some(sh) = tiny_skia::LinearGradient::new(
+            tiny_skia::Point::from_xy(cx - band / 2.0, y0),
+            tiny_skia::Point::from_xy(cx + band / 2.0, y0 + h * 0.35),
+            vec![
+                tiny_skia::GradientStop::new(0.0, rgba(0xffe696, 0.0)),
+                tiny_skia::GradientStop::new(0.5, rgba(0xffe696, 0.16 * alpha)),
+                tiny_skia::GradientStop::new(1.0, rgba(0xffe696, 0.0)),
+            ],
+            tiny_skia::SpreadMode::Pad,
+            Transform::identity(),
+        ) {
+            paint.shader = sh;
+            pm.fill_path(&body, &paint, FillRule::Winding, Transform::identity(), Some(&mask));
+            paint.shader = tiny_skia::Shader::SolidColor(Color::BLACK);
+        }
+    }
+    let (label_st, name_st, title_st, text_st) = styles(s);
     let l = layout(a, s);
-    let x = (PAD + 10.0) * s;
-    let mut y = PAD * s;
-    // label line: "NEW SUB", with the platform tag after it
-    let (asc, _) = text::ascent_descent(Face::B, label_st.px);
-    text::draw(&mut pm, x, y + asc, a.label(), label_st, alpha);
+    let x = x0 + PAD * s;
+    let mut y = y0 + PAD * s;
+    // the label as a gold-to-orange pill ("NEW SUB"), then the platform tag in its own color
+    let lw = text::width(a.label(), label_st) + 22.0 * s;
+    let ph = 28.0 * s;
+    if let Some(p) = rrect(x, y, lw, ph, [ph / 2.0; 4]) {
+        if let Some(sh) = tiny_skia::LinearGradient::new(
+            tiny_skia::Point::from_xy(x, y),
+            tiny_skia::Point::from_xy(x + lw, y + ph),
+            vec![tiny_skia::GradientStop::new(0.0, rgba(0xffd75e, alpha)), tiny_skia::GradientStop::new(1.0, rgba(0xe8a317, alpha))],
+            tiny_skia::SpreadMode::Pad,
+            Transform::identity(),
+        ) {
+            paint.shader = sh;
+            pm.fill_path(&p, &paint, FillRule::Winding, Transform::identity(), None);
+            paint.shader = tiny_skia::Shader::SolidColor(Color::BLACK);
+        }
+    }
+    let (la, ld) = text::ascent_descent(label_st.face, label_st.px);
+    let base = y + (ph + la - ld) / 2.0;
+    text::draw(&mut pm, x + 11.0 * s, base, a.label(), label_st, alpha);
     if !a.platform.is_empty() {
-        // dark text on light platform colors (TikTok's cyan), white on dark ones
         let lum = 0.299 * ((a.color >> 16) & 255) as f32 + 0.587 * ((a.color >> 8) & 255) as f32 + 0.114 * (a.color & 255) as f32;
-        let tag_st = Style { face: Face::B, px: 18.0 * s, color: col(if lum > 160.0 { 0x101010 } else { 0xffffff }), spacing: 1.0 * s };
-        let tx = x + text::width(a.label(), label_st) + 12.0 * s;
-        let tw = text::width(&a.platform, tag_st) + 12.0 * s;
-        if let Some(p) = rrect(tx, y + 2.0 * s, tw, 24.0 * s, [5.0 * s; 4]) {
+        let tag_st = Style { face: Face::I6, px: 15.0 * s, color: col(if lum > 160.0 { 0x101010 } else { 0xffffff }), spacing: 0.8 * s };
+        let tx = x + lw + 8.0 * s;
+        let tw = text::width(&a.platform, tag_st) + 16.0 * s;
+        if let Some(p) = rrect(tx, y, tw, ph, [ph / 2.0; 4]) {
             paint.set_color(rgba(a.color, alpha));
             pm.fill_path(&p, &paint, FillRule::Winding, Transform::identity(), None);
         }
-        let (ta, _) = text::ascent_descent(Face::B, tag_st.px);
-        text::draw(&mut pm, tx + 6.0 * s, y + 2.0 * s + (24.0 * s + ta * 0.72) / 2.0, &a.platform, tag_st, alpha);
+        let (ta, td) = text::ascent_descent(tag_st.face, tag_st.px);
+        text::draw(&mut pm, tx + 8.0 * s, y + (ph + ta - td) / 2.0, &a.platform, tag_st, alpha);
     }
-    y += 30.0 * s;
-    let (na, _) = text::ascent_descent(Face::B, name_st.px);
-    text::draw(&mut pm, x, y + na, &l.name, name_st, alpha);
-    y += 60.0 * s;
-    let (ta, _) = text::ascent_descent(Face::I6, title_st.px);
+    y += 34.0 * s;
+    // the name in Sniglet, with a soft gold-to-orange tint
+    let (na, _) = text::ascent_descent(Face::S, name_st.px);
+    text::draw(&mut pm, x, y + na + 4.0 * s, &l.name, name_st, alpha);
+    y += 64.0 * s;
+    let (ta, _) = text::ascent_descent(title_st.face, title_st.px);
     for t in &l.title {
         text::draw(&mut pm, x, y + ta, t, title_st, alpha);
-        y += 30.0 * s;
+        y += 29.0 * s;
     }
     if !l.text.is_empty() {
-        y += 10.0 * s;
-        let (xa, _) = text::ascent_descent(Face::I4, text_st.px);
+        // the message in its own inner box (the site's card2), with a gold bar on its left
+        y += 14.0 * s;
+        let bh = l.text.len() as f32 * 28.0 * s + 16.0 * s;
+        if let Some(p) = rrect(x, y, w - 2.0 * PAD * s, bh, [10.0 * s; 4]) {
+            paint.set_color(rgba(CARD2, 0.95 * alpha));
+            pm.fill_path(&p, &paint, FillRule::Winding, Transform::identity(), None);
+        }
+        if let Some(p) = rrect(x, y, 4.0 * s, bh, [10.0 * s, 0.0, 0.0, 10.0 * s]) {
+            paint.set_color(rgba(ORANGE, alpha));
+            pm.fill_path(&p, &paint, FillRule::Winding, Transform::identity(), None);
+        }
+        let (xa, _) = text::ascent_descent(text_st.face, text_st.px);
+        let mut ty = y + 8.0 * s;
         for t in &l.text {
-            text::draw(&mut pm, x, y + xa, t, text_st, alpha);
-            y += 28.0 * s;
+            text::draw(&mut pm, x + 16.0 * s, ty + xa, t, text_st, alpha);
+            ty += 28.0 * s;
         }
     }
     Some(pm)
@@ -370,12 +452,46 @@ struct Showing {
     slide: f32,
 }
 
+/// The alert types with their settings keys: on/off "show_<key>", sound "sound_<key>"
+const KINDS: &[(&str, &CStr, &CStr, &CStr)] = &[
+    ("follow", c"show_follow", c"sound_follow", c"Follows"),
+    ("sub", c"show_sub", c"sound_sub", c"Subs"),
+    ("gift", c"show_gift", c"sound_gift", c"Gift subs and TikTok gifts"),
+    ("raid", c"show_raid", c"sound_raid", c"Raids"),
+    ("bits", c"show_bits", c"sound_bits", c"Bits"),
+    ("superchat", c"show_superchat", c"sound_superchat", c"Super Chats, members and other paid messages"),
+];
+
+/// Which KINDS entry an alert kind belongs to (members and other paid messages go with Super Chats)
+fn kind_key(kind: &str) -> &'static str {
+    match kind {
+        "follow" | "sub" | "gift" | "raid" | "bits" => KINDS.iter().find(|k| k.0 == kind).map(|k| k.0).unwrap_or("superchat"),
+        _ => "superchat",
+    }
+}
+
 struct Settings {
     seconds: f32,
     /// 0 top, 1 middle, 2 bottom
     position: i64,
+    /// card size in percent
+    size: f32,
+    /// sound for every alert without its own
     sound_path: String,
     volume: f32,
+    /// per KINDS entry: shown, own sound
+    kinds: Vec<(bool, String)>,
+}
+
+impl Settings {
+    fn shows(&self, kind: &str) -> bool {
+        let k = kind_key(kind);
+        KINDS.iter().position(|e| e.0 == k).map(|i| self.kinds[i].0).unwrap_or(true)
+    }
+    fn sound_for(&self, kind: &str) -> String {
+        let k = kind_key(kind);
+        KINDS.iter().position(|e| e.0 == k).map(|i| self.kinds[i].1.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| self.sound_path.clone())
+    }
 }
 
 struct State {
@@ -396,13 +512,17 @@ struct Source {
 fn read_settings(data: *mut c_void) -> Settings {
     let api = obs::api();
     unsafe {
-        let path = (api.obs_data_get_string)(data, c"sound".as_ptr());
-        let path = if path.is_null() { String::new() } else { CStr::from_ptr(path).to_string_lossy().into_owned() };
+        let string = |k: &CStr| {
+            let p = (api.obs_data_get_string)(data, k.as_ptr());
+            if p.is_null() { String::new() } else { CStr::from_ptr(p).to_string_lossy().into_owned() }
+        };
         Settings {
             seconds: ((api.obs_data_get_int)(data, c"seconds".as_ptr()) as f32).clamp(2.0, 30.0),
             position: (api.obs_data_get_int)(data, c"position".as_ptr()).clamp(0, 2),
-            sound_path: path,
+            size: ((api.obs_data_get_int)(data, c"size".as_ptr()) as f32).clamp(40.0, 250.0),
+            sound_path: string(c"sound"),
             volume: ((api.obs_data_get_int)(data, c"volume".as_ptr()) as f32 / 100.0).clamp(0.0, 1.0),
+            kinds: KINDS.iter().map(|k| ((api.obs_data_get_bool)(data, k.1.as_ptr()), string(k.2))).collect(),
         }
     }
 }
@@ -417,6 +537,10 @@ unsafe extern "C" fn a_defaults(data: *mut c_void) {
         (api.obs_data_set_default_int)(data, c"seconds".as_ptr(), 6);
         (api.obs_data_set_default_int)(data, c"position".as_ptr(), 0);
         (api.obs_data_set_default_int)(data, c"volume".as_ptr(), 80);
+        (api.obs_data_set_default_int)(data, c"size".as_ptr(), 100);
+        for k in KINDS {
+            (api.obs_data_set_default_bool)(data, k.1.as_ptr(), true);
+        }
     }));
 }
 
@@ -424,7 +548,14 @@ unsafe extern "C" fn a_properties(_: *mut c_void) -> *mut c_void {
     catch_unwind(AssertUnwindSafe(|| {
         let api = obs::api();
         let p = (api.obs_properties_create)();
+        (api.obs_properties_add_text)(
+            p,
+            c"info".as_ptr(),
+            c"Alerts come from Floppa StreamChat on this PC (Settings, OBS overlay there has Send a test alert). Only your own channels.".as_ptr(),
+            obs::OBS_TEXT_INFO,
+        );
         (api.obs_properties_add_int_slider)(p, c"seconds".as_ptr(), c"Seconds on screen".as_ptr(), 2, 30, 1);
+        (api.obs_properties_add_int_slider)(p, c"size".as_ptr(), c"Size (%)".as_ptr(), 40, 250, 5);
         let pos = (api.obs_properties_add_list)(p, c"position".as_ptr(), c"Position".as_ptr(), obs::OBS_COMBO_TYPE_LIST, obs::OBS_COMBO_FORMAT_INT);
         (api.obs_property_list_add_int)(pos, c"Top".as_ptr(), 0);
         (api.obs_property_list_add_int)(pos, c"Middle".as_ptr(), 1);
@@ -432,12 +563,24 @@ unsafe extern "C" fn a_properties(_: *mut c_void) -> *mut c_void {
         (api.obs_properties_add_path)(
             p,
             c"sound".as_ptr(),
-            c"Sound (optional)".as_ptr(),
+            c"Sound for every alert (optional)".as_ptr(),
             obs::OBS_PATH_FILE,
             c"Sound files (*.mp3 *.wav *.ogg *.flac);;All files (*.*)".as_ptr(),
             std::ptr::null(),
         );
         (api.obs_properties_add_int_slider)(p, c"volume".as_ptr(), c"Sound volume".as_ptr(), 0, 100, 1);
+        for k in KINDS {
+            (api.obs_properties_add_bool)(p, k.1.as_ptr(), k.3.as_ptr());
+            let label = std::ffi::CString::new(format!("    Own sound for {} (optional)", k.3.to_string_lossy().to_lowercase())).unwrap_or_default();
+            (api.obs_properties_add_path)(
+                p,
+                k.2.as_ptr(),
+                label.as_ptr(),
+                obs::OBS_PATH_FILE,
+                c"Sound files (*.mp3 *.wav *.ogg *.flac);;All files (*.*)".as_ptr(),
+                std::ptr::null(),
+            );
+        }
         p
     }))
     .unwrap_or(std::ptr::null_mut())
@@ -539,13 +682,20 @@ fn tick(s: &Source) {
         }
     }
     if st.showing.is_none() {
-        let next = s.link.queue.lock().ok().and_then(|mut q| q.pop_front());
+        let next = s.link.queue.lock().ok().and_then(|mut q| {
+            while let Some(a) = q.pop_front() {
+                if st.settings.shows(&a.kind) {
+                    return Some(a);
+                }
+            }
+            None
+        });
         if let Some(alert) = next {
             st.showing = Some(Showing { alert, born: now, leaving: None, pm: None, tex: None, drawn: None, alpha: 0.0, slide: 0.0 });
             start_sound(s, &mut st);
         }
     }
-    let scale = st.size.1 as f32 / 1080.0;
+    let scale = st.size.1 as f32 / 1080.0 * st.settings.size / 100.0;
     let Some(sh) = st.showing.as_mut() else { return };
     let age = now.duration_since(sh.born).as_secs_f32();
     let (mut alpha, mut slide) = (1.0f32, 0.0f32);
@@ -561,16 +711,19 @@ fn tick(s: &Source) {
     }
     sh.alpha = alpha;
     sh.slide = slide * scale;
-    // the picture only changes with its fade; steps of 1/64 are invisible and save most redraws
-    let step = (alpha * 64.0).round() as u32;
+    // the light sweeps across once after the card is in (.5 s + 1.2 s), like the site's Patreon card
+    let shine = if (IN_S..IN_S + 1.2).contains(&age) { Some(crate::ease_out((age - IN_S) / 1.2)) } else { None };
+    // the picture changes with its fade and the sweep; otherwise it is drawn once (steps of 1/64 are invisible)
+    let step = (alpha * 64.0).round() as u32 + shine.map(|t| 1000 + (t * 200.0) as u32).unwrap_or(0);
     if sh.drawn.is_none_or(|(ds, dst)| (ds - scale).abs() > 1e-3 || dst != step) {
-        sh.pm = card(&sh.alert, scale, alpha);
+        sh.pm = card(&sh.alert, scale, alpha, shine);
         sh.drawn = Some((scale, step));
     }
 }
 
 fn start_sound(s: &Source, st: &mut State) {
-    let path = st.settings.sound_path.clone();
+    let kind = st.showing.as_ref().map(|sh| sh.alert.kind.clone()).unwrap_or_default();
+    let path = st.settings.sound_for(&kind);
     if path.is_empty() || st.settings.volume <= 0.0 {
         return;
     }
@@ -594,6 +747,7 @@ fn render(s: &Source) {
     let api = obs::api();
     let (cw, ch) = (st.size.0 as f32, st.size.1 as f32);
     let position = st.settings.position;
+    let size_pct = st.settings.size;
     unsafe {
         for t in st.trash.drain(..) {
             (api.gs_texture_destroy)(t.tex);
@@ -603,7 +757,8 @@ fn render(s: &Source) {
             Tex::upload(&mut sh.tex, &p);
         }
         let Some(t) = sh.tex.as_ref() else { return };
-        let (w, h) = (t.w as f32, t.h as f32);
+        let g = GLOW * ch / 1080.0 * size_pct / 100.0;
+        let (w, h) = (t.w as f32 - 2.0 * g, t.h as f32 - 2.0 * g);
         let margin = 40.0 * ch / 1080.0;
         let x = ((cw - w) / 2.0).round();
         let y = match position {
@@ -617,7 +772,7 @@ fn render(s: &Source) {
         (api.gs_enable_blending)(true);
         (api.gs_blend_function)(obs::GS_BLEND_ONE, obs::GS_BLEND_INVSRCALPHA);
         (api.gs_matrix_push)();
-        (api.gs_matrix_translate3f)(x, y.round(), 0.0);
+        (api.gs_matrix_translate3f)(x - g, (y - g).round(), 0.0);
         (api.gs_effect_set_texture)(image, t.tex);
         while (api.gs_effect_loop)(effect, c"Draw".as_ptr()) {
             (api.gs_draw_sprite)(t.tex, 0, t.w, t.h);
@@ -685,7 +840,7 @@ mod tests {
         let a = Alert::from_json(&v).unwrap();
         assert_eq!(a.color, 0x9146ff);
         assert_eq!(a.label(), "NEW SUB");
-        let pm = card(&a, 1.0, 1.0).unwrap();
+        let pm = card(&a, 1.0, 1.0, Some(0.5)).unwrap();
         assert!(pm.width() > 600 && pm.height() > 150);
         assert!(Alert::from_json(&serde_json::json!({})).is_none());
     }

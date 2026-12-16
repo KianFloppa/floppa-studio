@@ -89,9 +89,11 @@ resolution and bitrate can share one encoder in Aitum's multistream settings.
 Source **"Stream alerts (native)"** (`floppa_stream_alerts`, src/alerts.rs): replaces StreamElements alert browser
 sources. Alerts come from Floppa StreamChat 0.5.18+ (`GET http://127.0.0.1:17565/alerts`, server-sent events, one JSON
 per alert: kind, platform, color, name, title, text; only the streamer's own channels, i.e. named like the Twitch login;
-StreamChat's Settings, OBS overlay has "Send a test alert"). One alert at a time, others wait (up to 50). Card: dark
-rounded box, platform color bar, label (NEW SUB, GIFT, RAID, BITS, NEW FOLLOWER, SUPER CHAT, NEW MEMBER), platform tag,
-name (Barlow Condensed 800), the event line and the message (Inter). Slides in .5 s, stays "Seconds on screen"
-(default 6), leaves .4 s. Properties: seconds, position (top, middle, bottom), sound file (MP3/WAV/OGG/FLAC, decoded
+StreamChat's Settings, OBS overlay has "Send a test alert"). One alert at a time, others wait (up to 50). Card in kianfloppa.pages.dev's style (Kian chose it 2026-12-16): its colors (card #17171b, text #f4f4f6, muted #a6a6b0,
+gold #ffcf3f to orange #ff8a3d), dark gradient card with golden border and glow like the site's Patreon card, gold pill label
+(NEW SUB, GIFT, RAID, BITS, NEW FOLLOWER, SUPER CHAT, NEW MEMBER), platform tag, name in Sniglet (fonts/, OFL, from the site's
+woff2), message in a card2 box with an orange bar, and the site's light sweep once after it appears. Slides in .5 s, stays "Seconds on screen"
+(default 6), leaves .4 s. Properties: seconds, size %, position (top, middle, bottom), on/off and an own sound per type (follows, subs,
+gifts, raids, bits, Super Chats/members), one sound for all (MP3/WAV/OGG/FLAC, decoded
 with symphonia, at most 30 s, played through the source's own audio in 20 ms pieces, so it is in the mixer), volume.
 Preview: `cargo run --example alert_preview -- <dir>`. Kian's StreamElements look can be matched once he sends it.

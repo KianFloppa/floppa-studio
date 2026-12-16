@@ -17,6 +17,8 @@ pub enum Face {
     I6,
     /// Inter 400 (second lines, small notes)
     I4,
+    /// Sniglet (titles on kianfloppa.pages.dev; the stream alerts' names)
+    S,
 }
 
 struct Fonts {
@@ -24,6 +26,7 @@ struct Fonts {
     bt: Font,
     i6: Font,
     i4: Font,
+    s: Font,
     /// system fonts tried in order for characters the page fonts don't have
     fallback: Vec<Font>,
 }
@@ -58,6 +61,8 @@ fn fonts() -> &'static Fonts {
             bt: load(include_bytes!("../fonts/BarlowCondensed-800-tnum.ttf")),
             i6: load(include_bytes!("../fonts/Inter-600.ttf")),
             i4: load(include_bytes!("../fonts/Inter-400.ttf")),
+            // from kianfloppa.pages.dev's woff2, made a TTF with fontTools (OFL-Sniglet.txt)
+            s: load(include_bytes!("../fonts/Sniglet-Regular.ttf")),
             fallback,
         }
     })
@@ -71,6 +76,7 @@ fn pick(face: Face, c: char) -> (&'static Font, usize) {
         Face::BT => &f.bt,
         Face::I6 => &f.i6,
         Face::I4 => &f.i4,
+        Face::S => &f.s,
     };
     if c.is_whitespace() || main.lookup_glyph_index(c) != 0 {
         return (main, 0);
@@ -134,6 +140,7 @@ pub fn ascent_descent(face: Face, px: f32) -> (f32, f32) {
         Face::BT => &f.bt,
         Face::I6 => &f.i6,
         Face::I4 => &f.i4,
+        Face::S => &f.s,
     };
     font.horizontal_line_metrics(px).map(|m| (m.ascent, -m.descent)).unwrap_or((px * 0.8, px * 0.2))
 }
