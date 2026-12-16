@@ -1,7 +1,8 @@
 [
   {
     "version": "0.6.4",
-    "notes": "Check For Updates: \"newest version\" and \"couldn't check\" come as the corner overlay with a sound instead of a window, in the Help menu and the tray. An update still opens the update window (UPDATE NOW / SKIP VERSION), now with a sound."
+    "notes": "Check For Updates: \"newest version\" and \"couldn't check\" come as the corner overlay with a sound instead of a window, in the Help menu and the tray. An update still opens the update window (UPDATE NOW / SKIP VERSION), now with a sound.",
+    "date": "2026-12-16"
   },
   {
     "version": "0.6.3",
