@@ -28,7 +28,7 @@ index 6cb0c1b..0190ef5 100644
    src/docks/canvas-dock.hpp
    src/docks/canvas-clone-dock.cpp
 diff --git a/data/locale/en-US.ini b/data/locale/en-US.ini
-index 0a3b30e..8b67610 100644
+index 0a3b30e..a3bc45a 100644
 --- a/data/locale/en-US.ini
 +++ b/data/locale/en-US.ini
 @@ -1,32 +1,32 @@
@@ -177,6 +177,18 @@ index 0a3b30e..8b67610 100644
  TikTokServer="TikTok Server"
  TikTokServerInfo="Please enter your stream server, you can find this on your <a href='https://livecenter.tiktok.com/producer'>TikTok Live Center</a>."
  TikTokStreamKey="TikTok Stream Key"
+@@ -257,3 +253,11 @@ CustomServer="Server"
+ CustomServerInfo="Please enter the server URL provided by the site."
+ CustomStreamKey="Stream Key"
+ CustomStreamKeyInfo="Please enter your stream key, provide by the site."
++
++InstagramOutput="Instagram"
++InstagramServiceInfo="Add Instagram Live. Instagram gives a new server and stream key for every live, so you paste both here each time you go live."
++InstagramServiceInfoEdit="Paste the new server and stream key for this Instagram live."
++InstagramServer="Stream URL"
++InstagramServerInfo="Get it from <a href='https://www.instagram.com/'>instagram.com</a> on your computer: click Create, then Live video, give it a title and click Next. Copy the Stream URL from there. Keep that browser page open."
++InstagramStreamKey="Stream Key"
++InstagramStreamKeyInfo="Copy the stream key from the same page. To go live, start this output, then click Go live on instagram.com. To end, click End live video there first, then stop the output. Instagram decides which accounts can go live from streaming apps. For a full-screen game on phones, use Tools, Set up Instagram gaming stream."
 diff --git a/data/locale/pt-BR.ini b/data/locale/pt-BR.ini
 index 72f21c2..0fdb493 100644
 --- a/data/locale/pt-BR.ini
@@ -87624,8 +87636,77 @@ zxcUYN=C5fNlnq=Ubk$Az--hvr2ih0@9IEK%F2OuHYig8En;v};F8J$o(#mM?{N9SQ
 z{O%@*DpNo*AW~AlyTF(B+Ptf0F}}8*6J!bBLJbMoK84B0SuZZ_(R1r_Nj6b{8-eb|
 mxvA*^17ioSh!;%DP=bU0ZMz}mQmeVum3KReb*^)yp8p3<c~;~A
 
+diff --git a/media/instagram.png b/media/instagram.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..b1c9bbb9bda66e9bb51f6d4164a67258334a95d3
+GIT binary patch
+literal 3070
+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
+M07*qoM6N<$f)_%##Q*>R
+
+literal 0
+HcmV?d00001
+
 diff --git a/resources.qrc b/resources.qrc
-index fd2107b..ff24bd1 100644
+index fd2107b..ba9358e 100644
 --- a/resources.qrc
 +++ b/resources.qrc
 @@ -1,6 +1,5 @@
@@ -87635,6 +87716,14 @@ index fd2107b..ff24bd1 100644
      <file>media/record.svg</file>
      <file>media/recording.svg</file>
      <file>media/stream.svg</file>
+@@ -18,6 +17,7 @@
+     <file>media/facebook.png</file>
+     <file>media/tiktok.png</file>
+     <file>media/trovo.png</file>
++    <file>media/instagram.png</file>
+     <file>media/twitch.png</file>
+     <file>media/twitter.png</file>
+     <file>media/unknown.png</file>
 diff --git a/src/aitum-stream-suite.cpp b/src/aitum-stream-suite.cpp
 index 4a1c2d5..ae57cf7 100644
 --- a/src/aitum-stream-suite.cpp
@@ -89642,6 +89731,149 @@ index ccf70e7..99217b4 100644
 -
 -	bool validatePage() override;
 -};
+diff --git a/src/dialogs/stream-output-dialog.cpp b/src/dialogs/stream-output-dialog.cpp
+index ee09082..c7c7bed 100644
+--- a/src/dialogs/stream-output-dialog.cpp
++++ b/src/dialogs/stream-output-dialog.cpp
+@@ -314,7 +314,7 @@ StreamOutputDialog::StreamOutputDialog(QDialog *parent, QStringList _otherNames)
+ 	stackedWidget->addWidget(WizardInfoTwitter());
+ 	stackedWidget->addWidget(WizardInfoUnknown());
+ 	stackedWidget->addWidget(WizardInfoTwitch());
+-	stackedWidget->addWidget(WizardInfoTrovo());
++	stackedWidget->addWidget(WizardInfoInstagram());
+ 	stackedWidget->addWidget(WizardInfoTikTok());
+ 	stackedWidget->addWidget(WizardInfoFacebook());
+ 
+@@ -375,6 +375,8 @@ StreamOutputDialog::StreamOutputDialog(QDialog *parent, QString name, QString se
+ 		layout->addWidget(WizardInfoTikTok(true));
+ 	} else if (outputServer.contains(QString::fromUtf8(".pscp.tv"))) { // twitter
+ 		layout->addWidget(WizardInfoTwitter(true));
++	} else if (outputName.contains(QString::fromUtf8("instagram"), Qt::CaseInsensitive)) { // instagram
++		layout->addWidget(WizardInfoInstagram(true));
+ 	} else if (outputServer.contains(QString::fromUtf8("livepush.trovo.live"))) { // trovo
+ 		layout->addWidget(WizardInfoTrovo(true));
+ 	} else if (outputServer.contains(QString::fromUtf8(".fbcdn.net")) ||
+@@ -428,7 +430,7 @@ QWidget *StreamOutputDialog::WizardServicePage()
+ 	// row 2
+ 	auto rowTwo = new QHBoxLayout;
+ 
+-	rowTwo->addWidget(selectionButton("Trovo", platformIconTrovo, 6));
++	rowTwo->addWidget(selectionButton("Instagram", platformIconInstagram, 6)); /* Floppa Studio: Instagram instead of Trovo */
+ 	rowTwo->addWidget(selectionButton("X (Twitter)", platformIconTwitter, 3));
+ 	rowTwo->addWidget(selectionButton("Kick", platformIconKick, 1));
+ 	rowTwo->addWidget(selectionButton(obs_module_text("OtherService"), platformIconUnknown, 4));
+@@ -933,6 +935,91 @@ QWidget *StreamOutputDialog::WizardInfoTrovo(bool edit)
+ 	return page;
+ }
+ 
++QWidget *StreamOutputDialog::WizardInfoInstagram(bool edit)
++{
++	auto page = new QWidget(this);
++	page->setStyleSheet("padding: 0px; margin: 0px;");
++
++	// Layout
++	auto pageLayout = new QVBoxLayout;
++	pageLayout->setSpacing(12);
++
++	// Heading
++	auto title = new QLabel(QString::fromUtf8(obs_module_text(edit ? "InstagramServiceInfoEdit" : "InstagramServiceInfo")));
++	title->setWordWrap(true);
++	title->setTextFormat(Qt::RichText);
++	pageLayout->addWidget(title);
++
++	// Content
++	auto contentLayout = new QVBoxLayout;
++
++	// Confirm button - initialised here so we can set state in form input connects
++	auto confirmButton = generateButton(QString(obs_module_text(edit ? "SaveOutput" : "CreateOutput")));
++
++	// Form
++	auto formLayout = new QFormLayout;
++	formLayout->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
++	formLayout->setLabelAlignment(Qt::AlignRight | Qt::AlignTrailing | Qt::AlignVCenter);
++	formLayout->setSpacing(12);
++
++	// Output name
++	auto outputNameField = generateOutputNameField("InstagramOutput", confirmButton, edit);
++	formLayout->addRow(generateFormLabel("OutputName"), outputNameField);
++
++	// Server field
++	/* Instagram's server changes with every live, so it is typed in (not preset) */
++	auto serverSelection = generateOutputServerField(confirmButton, false, edit);
++	serverSelection->setPlaceholderText(QStringLiteral("rtmps://edgetee-upload-....fbcdn.net:443/rtmp/"));
++
++	formLayout->addRow(generateFormLabel("InstagramServer"), serverSelection);
++
++	// Server info
++	formLayout->addWidget(generateInfoLabel("InstagramServerInfo"));
++
++	// Server key
++	auto outputKeyField = generateOutputKeyField(confirmButton, edit);
++	formLayout->addRow(generateFormLabel("InstagramStreamKey"), outputKeyField);
++
++	// Server key info
++	formLayout->addWidget(generateInfoLabel("InstagramStreamKeyInfo"));
++
++	contentLayout->addLayout(formLayout);
++
++	// spacing
++	auto spacer = new QSpacerItem(1, 20, QSizePolicy::Minimum, QSizePolicy::MinimumExpanding);
++	contentLayout->addSpacerItem(spacer);
++
++	pageLayout->addLayout(contentLayout);
++
++	// back button
++	auto serviceButton = edit ? nullptr : generateBackButton();
++
++	// Controls layout
++	auto controlsLayout = generateWizardButtonLayout(confirmButton, serviceButton, edit);
++
++	// confirm button (initialised above so we can set state)
++	connect(confirmButton, &QPushButton::clicked, [this] { acceptOutputs(); });
++
++	// Hook it all together
++	pageLayout->addLayout(controlsLayout, 1);
++	page->setLayout(pageLayout);
++
++	// Defaults for when we're changed to
++	if (!edit) {
++		connect(stackedWidget, &QStackedWidget::currentChanged,
++			[this, outputNameField, serverSelection, outputKeyField, confirmButton] {
++				if (stackedWidget->currentIndex() == 6) {
++					outputName = outputNameField->text();
++					outputServer = serverSelection->text();
++					outputKey = outputKeyField->text();
++					validateOutputs(confirmButton);
++				}
++			});
++	}
++
++	return page;
++}
++
+ QWidget *StreamOutputDialog::WizardInfoTikTok(bool edit)
+ {
+ 	auto page = new QWidget(this);
+diff --git a/src/dialogs/stream-output-dialog.hpp b/src/dialogs/stream-output-dialog.hpp
+index b527939..7ae3510 100644
+--- a/src/dialogs/stream-output-dialog.hpp
++++ b/src/dialogs/stream-output-dialog.hpp
+@@ -24,6 +24,7 @@ private:
+ 	QWidget *WizardInfoUnknown(bool edit = false);
+ 	QWidget *WizardInfoTwitch(bool edit = false);
+ 	QWidget *WizardInfoTrovo(bool edit = false);
++	QWidget *WizardInfoInstagram(bool edit = false);
+ 	QWidget *WizardInfoTikTok(bool edit = false);
+ 	QWidget *WizardInfoFacebook(bool edit = false);
+ 
+@@ -34,6 +35,7 @@ private:
+ 	QIcon platformIconTikTok = QIcon(":/aitum/media/tiktok.png");
+ 	QIcon platformIconTwitter = QIcon(":/aitum/media/twitter.png");
+ 	QIcon platformIconTrovo = QIcon(":/aitum/media/trovo.png");
++	QIcon platformIconInstagram = QIcon(":/aitum/media/instagram.png");
+ 	QIcon platformIconFacebook = QIcon(":/aitum/media/facebook.png");
+ 	QIcon platformIconUnknown = QIcon(":/aitum/media/unknown.png");
+ 
 diff --git a/src/docks/browser-dock.cpp b/src/docks/browser-dock.cpp
 deleted file mode 100644
 index 2d2d8c6..0000000
@@ -91499,6 +91731,19 @@ index 0000000..c730a35
 +	.get_properties = rv_properties,
 +	.icon_type = OBS_ICON_TYPE_GAME_CAPTURE,
 +};
+diff --git a/src/utils/icon.cpp b/src/utils/icon.cpp
+index 9f8a8d3..e91f061 100644
+--- a/src/utils/icon.cpp
++++ b/src/utils/icon.cpp
+@@ -137,6 +137,8 @@ QIcon getPlatformIconFromEndpoint(QString endpoint)
+ 		return QIcon(":/aitum/media/twitter.png");
+ 	} else if (endpoint.contains(QString::fromUtf8("livepush.trovo.live"))) { // trovo
+ 		return QIcon(":/aitum/media/trovo.png");
++	} else if (endpoint.contains(QString::fromUtf8(".instagram"))) { // Floppa Studio: instagram (marked by name)
++		return QIcon(":/aitum/media/instagram.png");
+ 	} else if (endpoint.contains(QString::fromUtf8(".facebook.com")) ||
+ 		   endpoint.contains(QString::fromUtf8(".fbcdn.net"))) { // facebook
+ 		return QIcon(":/aitum/media/facebook.png");
 diff --git a/src/utils/obs-websocket.cpp b/src/utils/obs-websocket.cpp
 index 7bf7010..9b318a9 100644
 --- a/src/utils/obs-websocket.cpp
@@ -91633,19 +91878,21 @@ index 7bf7010..9b318a9 100644
 -	obs_websocket_vendor_unregister_request(vendor, "reset_browser_panel");
  }
 diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
-index 1b130e7..5305dd1 100644
+index 1b130e7..a36dcda 100644
 --- a/src/utils/widgets/output-widget.cpp
 +++ b/src/utils/widgets/output-widget.cpp
-@@ -37,6 +37,8 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
+@@ -37,6 +37,10 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
  	auto output_type = obs_data_get_string(settings, "type");
  	if (output_type[0] == '\0' || strcmp(output_type, "stream") == 0) {
  		auto endpoint = QString::fromUtf8(obs_data_get_string(settings, "stream_server"));
 +		if (endpoint.isEmpty() && QString::fromUtf8(nameChars).contains(QStringLiteral("tiktok"), Qt::CaseInsensitive))
 +			endpoint = QStringLiteral(".tiktokcdn"); /* icon only: TikTok's server changes per live */
++		if (QString::fromUtf8(nameChars).contains(QStringLiteral("instagram"), Qt::CaseInsensitive))
++			endpoint = QStringLiteral(".instagram"); /* icon only: Instagram shares Facebook's servers */
  		auto platformIconLabel = new QLabel;
  		auto platformIcon = getPlatformIconFromEndpoint(endpoint);
  
-@@ -45,6 +47,12 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
+@@ -45,6 +49,12 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
  		outputLayout->addWidget(platformIconLabel);
  	}
  	outputLayout->addWidget(new QLabel(name), 1);
@@ -91658,7 +91905,7 @@ index 1b130e7..5305dd1 100644
  
  	if (strcmp(output_type, "record") == 0) {
  		outputButton->setIcon(create2StateIcon(":/aitum/media/recording.svg", ":/aitum/media/record.svg"));
-@@ -470,6 +478,27 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -470,6 +480,27 @@ bool OutputWidget::StartOutput(bool automated)
  	}
  
  	auto output_type = obs_data_get_string(settings, "type");
@@ -91686,7 +91933,7 @@ index 1b130e7..5305dd1 100644
  	if (!automated && (output_type[0] == '\0' || strcmp(output_type, "stream") == 0)) {
  
  		bool warnBeforeStreamStart =
-@@ -1388,6 +1417,68 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
+@@ -1388,6 +1419,68 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
  	settings = data;
  	obs_data_addref(settings);
  	UpdateCanvas();
@@ -91755,7 +92002,7 @@ index 1b130e7..5305dd1 100644
  }
  
  void OutputWidget::UpdateCanvas()
-@@ -1494,6 +1585,19 @@ void OutputWidget::StopOutput()
+@@ -1494,6 +1587,19 @@ void OutputWidget::StopOutput()
  	}
  }
  

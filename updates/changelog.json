@@ -1,7 +1,7 @@
 [
   {
     "version": "0.4.9",
-    "notes": "The extra toolbar line is gone: no Live/Build tabs or dock mode button, the app always uses the Live layout. Add Canvas and Settings moved into the menu bar next to Help, so the window shows more of your scene. New: Tools, Set up Instagram gaming stream: one click makes a 9:16 Instagram canvas with your stream turned for phones, no extra scenes needed."
+    "notes": "The extra toolbar line is gone: no Live/Build tabs or dock mode button, the app always uses the Live layout. Add Canvas and Settings moved into the menu bar next to Help, so the window shows more of your scene. New: Tools, Set up Instagram gaming stream: one click makes a 9:16 Instagram canvas with your stream turned for phones, no extra scenes needed. Instagram replaces Trovo in the platform list, with a guided page that says where to get the URL and key."
   },
   {
     "version": "0.4.8",
