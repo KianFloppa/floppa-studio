@@ -92222,7 +92222,7 @@ index c75d31c..0000000
 -	return qcef_version();
 -}
 diff --git a/src/docks/output-dock.cpp b/src/docks/output-dock.cpp
-index 76337ad..5d121b8 100644
+index 76337ad..41e5525 100644
 --- a/src/docks/output-dock.cpp
 +++ b/src/docks/output-dock.cpp
 @@ -110,18 +110,8 @@ OutputDock::OutputDock(QWidget *parent) : QFrame(parent)
@@ -92246,21 +92246,36 @@ index 76337ad..5d121b8 100644
  
  	layout->addWidget(toolbar);
  
-@@ -141,6 +131,9 @@ OutputDock::OutputDock(QWidget *parent) : QFrame(parent)
+@@ -140,9 +130,15 @@ OutputDock::OutputDock(QWidget *parent) : QFrame(parent)
+ 	l2->setSpacing(0);
  
  	l2->addWidget(mainPlatformIconLabel);
++	l2->addSpacing(10); /* Floppa Studio: the name doesn't touch the icon */
  	l2->addWidget(new QLabel(QString::fromUtf8(obs_module_text("BuiltinStream"))), 1);
 +	mainKeyStatus = new QLabel;
 +	l2->addWidget(mainKeyStatus, 0, Qt::AlignVCenter);
 +	l2->addSpacing(8);
  	mainStreamCanvasLabel = new QLabel(QString::fromUtf8(obs_module_text("MainCanvas")));
- 	l2->addWidget(mainStreamCanvasLabel, 1);
+-	l2->addWidget(mainStreamCanvasLabel, 1);
++	mainStreamCanvasLabel->setMinimumWidth(96);
++	l2->addWidget(mainStreamCanvasLabel, 0);
++	l2->addSpacing(8);
  	mainStreamButton = new QPushButton;
-@@ -325,6 +318,15 @@ OutputDock::OutputDock(QWidget *parent) : QFrame(parent)
+ 	mainStreamButton->setObjectName(QStringLiteral("canvasStream"));
+ 	mainStreamButton->setMinimumHeight(30);
+@@ -325,6 +321,23 @@ OutputDock::OutputDock(QWidget *parent) : QFrame(parent)
  			return;
  		}
  
-+		if (mainKeyStatus) {
++		static FloppaLiveCheck mainLive; /* Floppa Studio: live state of the main stream */
++		obs_output_t *mainOut = mainKeyStatus ? obs_frontend_get_streaming_output() : nullptr;
++		const bool mainActive = mainOut && obs_output_active(mainOut);
++		if (mainActive)
++			floppa_set_live_status(mainKeyStatus, mainOut, mainLive);
++		else
++			mainLive = FloppaLiveCheck();
++		obs_output_release(mainOut);
++		if (mainKeyStatus && !mainActive) {
 +			auto service = obs_frontend_get_streaming_service();
 +			QString srv = QString::fromUtf8(
 +				service ? obs_service_get_connect_info(service, OBS_SERVICE_CONNECT_INFO_SERVER_URL) : "");
@@ -92272,7 +92287,7 @@ index 76337ad..5d121b8 100644
  		if (mainPlatformIconLabel) {
  			auto service = obs_frontend_get_streaming_service();
  			auto url = QString::fromUtf8(
-@@ -719,6 +721,23 @@ obs_data_array_t *OutputDock::GetOutputsArray()
+@@ -719,6 +732,23 @@ obs_data_array_t *OutputDock::GetOutputsArray()
  	return outputs2;
  }
  
@@ -92649,7 +92664,7 @@ index 7bf7010..df562cd 100644
 -	obs_websocket_vendor_unregister_request(vendor, "reset_browser_panel");
  }
 diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
-index 1b130e7..a73541f 100644
+index 1b130e7..2e37c10 100644
 --- a/src/utils/widgets/output-widget.cpp
 +++ b/src/utils/widgets/output-widget.cpp
 @@ -1,3 +1,6 @@
@@ -92659,7 +92674,7 @@ index 1b130e7..a73541f 100644
  #include "output-widget.hpp"
  #include <obs.hpp>
  #include <obs-frontend-api.h>
-@@ -37,6 +40,10 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
+@@ -37,14 +40,61 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
  	auto output_type = obs_data_get_string(settings, "type");
  	if (output_type[0] == '\0' || strcmp(output_type, "stream") == 0) {
  		auto endpoint = QString::fromUtf8(obs_data_get_string(settings, "stream_server"));
@@ -92670,13 +92685,14 @@ index 1b130e7..a73541f 100644
  		auto platformIconLabel = new QLabel;
  		auto platformIcon = getPlatformIconFromEndpoint(endpoint);
  
-@@ -45,6 +52,47 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
+ 		platformIconLabel->setPixmap(platformIcon.pixmap(outputPlatformIconSize, outputPlatformIconSize));
+ 
  		outputLayout->addWidget(platformIconLabel);
++		outputLayout->addSpacing(10); /* Floppa Studio: the name doesn't touch the icon */
  	}
  	outputLayout->addWidget(new QLabel(name), 1);
 +	if (output_type[0] == '\0' || strcmp(output_type, "stream") == 0) {
 +		keyStatus = new QLabel;
-+		outputLayout->addWidget(keyStatus, 0, Qt::AlignVCenter);
 +		if (QString::fromUtf8(nameChars).contains(QStringLiteral("instagram"), Qt::CaseInsensitive)) {
 +			/* Floppa Studio: switch the Instagram picture between the whole game turned and the middle,
 +			 * also while live */
@@ -92710,15 +92726,36 @@ index 1b130e7..a73541f 100644
 +			});
 +			viewSync->start(1000);
 +			outputLayout->addWidget(viewButton, 0, Qt::AlignVCenter);
-+			outputLayout->addSpacing(4);
++			outputLayout->addSpacing(12);
 +		}
++		/* Floppa Studio: dot and canvas name sit together in a column on the right, the same place on every row */
++		outputLayout->addWidget(keyStatus, 0, Qt::AlignVCenter);
 +		outputLayout->addSpacing(8);
 +		RefreshKeyStatus();
 +	}
  
  	if (strcmp(output_type, "record") == 0) {
  		outputButton->setIcon(create2StateIcon(":/aitum/media/recording.svg", ":/aitum/media/record.svg"));
-@@ -469,7 +517,73 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -271,7 +321,9 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
+ 
+ 	canvasLabel = new QLabel;
+ 	UpdateCanvas();
+-	outputLayout->addWidget(canvasLabel, 1);
++	canvasLabel->setMinimumWidth(96);
++	outputLayout->addWidget(canvasLabel, 0);
++	outputLayout->addSpacing(8);
+ 	if (extraButton) {
+ 		auto l3 = new QHBoxLayout;
+ 		l3->setContentsMargins(0, 0, 0, 0);
+@@ -333,6 +385,7 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
+ 	connect(&activeTimer, &QTimer::timeout, this, [this] {
+ 		auto t = QTime::fromMSecsSinceStartOfDay(startTime.msecsTo(QDateTime::currentDateTime()));
+ 		(extraButton ? extraButton : outputButton)->setText(t.toString(t.hour() ? "hh:mm:ss" : "mm:ss"));
++		RefreshKeyStatus(); /* Floppa Studio: the dot shows the live state */
+ 	});
+ }
+ 
+@@ -469,7 +522,73 @@ bool OutputWidget::StartOutput(bool automated)
  		return false;
  	}
  
@@ -92792,7 +92829,7 @@ index 1b130e7..a73541f 100644
  	if (!automated && (output_type[0] == '\0' || strcmp(output_type, "stream") == 0)) {
  
  		bool warnBeforeStreamStart =
-@@ -1041,6 +1155,101 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -1041,6 +1160,101 @@ bool OutputWidget::StartOutput(bool automated)
  	return true;
  }
  
@@ -92894,7 +92931,7 @@ index 1b130e7..a73541f 100644
  obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced, bool is_record, const char *output_name,
  					     bool automated)
  {
-@@ -1088,6 +1297,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1088,6 +1302,14 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  			}
  		} else {
  			auto venc_name = obs_data_get_string(settings, "video_encoder");
@@ -92909,7 +92946,7 @@ index 1b130e7..a73541f 100644
  			if (!venc_name || venc_name[0] == '\0') {
  				if (main) {
  					//use main encoder
-@@ -1110,17 +1327,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1110,17 +1332,13 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						main_output = obs_frontend_get_streaming_output();
  					}
  
@@ -92932,7 +92969,7 @@ index 1b130e7..a73541f 100644
  					}
  					auto vei = (int)obs_data_get_int(settings, "video_encoder_index");
  					venc = obs_output_get_video_encoder2(main_output, vei);
-@@ -1167,8 +1380,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1167,8 +1385,8 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						&d);
  
  					if (!venc) {
@@ -92943,7 +92980,7 @@ index 1b130e7..a73541f 100644
  						const char *vencid = "obs_x264";
  						for (auto &videoEncoderId : videoEncoderIds) {
  							if (EncoderAvailable(videoEncoderId)) {
-@@ -1185,6 +1398,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1185,6 +1403,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						auto video_settings = obs_data_create();
  						obs_data_set_string(video_settings, "rate_control", "CBR");
  						obs_data_set_int(video_settings, "bitrate", 6000);
@@ -92951,7 +92988,7 @@ index 1b130e7..a73541f 100644
  						obs_encoder_update(venc, video_settings);
  						obs_data_release(video_settings);
  					} else {
-@@ -1215,8 +1429,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1215,8 +1434,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  				if (scale) {
  					obs_encoder_set_scaled_size(venc, (uint32_t)obs_data_get_int(settings, "width"),
  								    (uint32_t)obs_data_get_int(settings, "height"));
@@ -92961,7 +92998,15 @@ index 1b130e7..a73541f 100644
  				}
  
  				enum video_format video_format = (enum video_format)obs_data_get_int(settings, "color_format");
-@@ -1388,6 +1601,69 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
+@@ -1336,6 +1554,7 @@ void OutputWidget::CheckActive()
+ 			activeTimer.start(500);
+ 		} else {
+ 			activeTimer.stop();
++			RefreshKeyStatus(); /* Floppa Studio: back to the key check */
+ 			if (extraButton) {
+ 				extraButton->setText("");
+ 			} else {
+@@ -1388,6 +1607,116 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
  	settings = data;
  	obs_data_addref(settings);
  	UpdateCanvas();
@@ -92972,6 +93017,11 @@ index 1b130e7..a73541f 100644
 +{
 +	if (!keyStatus || !settings)
 +		return;
++	if (output && obs_output_active(output) && IsStream()) {
++		floppa_set_live_status(keyStatus, output, liveCheck);
++		return;
++	}
++	liveCheck = FloppaLiveCheck();
 +	QString srv = QString::fromUtf8(obs_data_get_string(settings, "stream_server"));
 +	if (srv.isEmpty())
 +		srv = QString::fromUtf8(obs_data_get_string(settings, "server"));
@@ -92979,6 +93029,48 @@ index 1b130e7..a73541f 100644
 +	if (key.isEmpty())
 +		key = QString::fromUtf8(obs_data_get_string(settings, "key"));
 +	floppa_set_key_status(keyStatus, QString::fromUtf8(obs_data_get_string(settings, "name")), srv, key);
++}
++
++/* Floppa Studio: while a stream output runs, the dot shows what is really happening instead of the key reminder.
++ * Green = the server took the stream (platforms refuse an unknown or expired key when the stream connects) and data
++ * keeps flowing; yellow = started, nothing sent yet (stream delay or still connecting); red = reconnecting, or nothing
++ * sent for a while. Measured over at least 2 seconds from the bytes the output has sent. */
++void floppa_set_live_status(QLabel *dot, obs_output_t *out, FloppaLiveCheck &c)
++{
++	if (!dot || !out)
++		return;
++	const qint64 now = QDateTime::currentMSecsSinceEpoch();
++	if (c.ms && now - c.ms < 2000)
++		return;
++	const uint64_t bytes = obs_output_get_total_bytes(out);
++	QString color, tip;
++	if (obs_output_reconnecting(out)) {
++		color = QStringLiteral("#e5484d");
++		tip = QStringLiteral("Reconnecting: the connection to the server dropped. Floppa Studio is trying again.");
++	} else if (bytes == 0) {
++		color = QStringLiteral("#f5b70a");
++		tip = QStringLiteral("Started, nothing sent yet: still connecting, or the stream delay is running.");
++	} else if (c.ms && bytes > c.bytes) {
++		const double kbps = (double)(bytes - c.bytes) * 8.0 / (double)(now - c.ms);
++		color = QStringLiteral("#30a46c");
++		tip = QStringLiteral("Live: the server took the stream key and is receiving your video (%1 kbps). Platforms "
++				     "refuse an unknown or expired key when the stream connects, so data only flows to a key "
++				     "they accepted. Whether the stream is public is still decided on the platform (for example "
++				     "Go live in Instagram Live Producer, or YouTube Studio).")
++			      .arg((int)kbps);
++	} else if (c.ms) {
++		color = QStringLiteral("#e5484d");
++		tip = QStringLiteral("Live, but nothing was sent in the last 2 seconds: the connection may be stuck.");
++	} else {
++		color = QStringLiteral("#f5b70a");
++		tip = QStringLiteral("Checking the connection...");
++	}
++	c.bytes = bytes;
++	c.ms = now;
++	dot->setFixedSize(10, 10);
++	dot->setStyleSheet(QStringLiteral("background: %1; border-radius: 5px;").arg(color));
++	dot->setToolTip(tip);
++	dot->setAccessibleName(tip);
 +}
 +
 +void floppa_set_key_status(QLabel *dot, const QString &name, const QString &server, const QString &key)
@@ -93031,7 +93123,7 @@ index 1b130e7..a73541f 100644
  }
  
  void OutputWidget::UpdateCanvas()
-@@ -1494,6 +1770,19 @@ void OutputWidget::StopOutput()
+@@ -1494,6 +1823,19 @@ void OutputWidget::StopOutput()
  	}
  }
  
@@ -93052,10 +93144,10 @@ index 1b130e7..a73541f 100644
  {
  	const auto output_type = obs_data_get_string(settings, "type");
 diff --git a/src/utils/widgets/output-widget.hpp b/src/utils/widgets/output-widget.hpp
-index f10e062..20970c0 100644
+index f10e062..878af18 100644
 --- a/src/utils/widgets/output-widget.hpp
 +++ b/src/utils/widgets/output-widget.hpp
-@@ -7,6 +7,14 @@
+@@ -7,6 +7,19 @@
  #include <QTimer>
  #include <QDateTime>
  
@@ -93063,6 +93155,11 @@ index f10e062..20970c0 100644
 + * yellow = set, but this platform usually needs a fresh key (TikTok every live, YouTube often), green = ready.
 + * The tooltip says what to do. */
 +void floppa_set_key_status(QLabel *dot, const QString &name, const QString &server, const QString &key);
++struct FloppaLiveCheck {
++	uint64_t bytes = 0;
++	qint64 ms = 0;
++};
++void floppa_set_live_status(QLabel *dot, obs_output_t *out, FloppaLiveCheck &c);
 +bool floppa_instagram_view_is_middle();
 +bool floppa_ensure_instagram_canvas();
 +void floppa_set_instagram_view(bool middle);
@@ -93070,16 +93167,17 @@ index f10e062..20970c0 100644
  class OutputWidget : public QFrame {
  	Q_OBJECT
  private:
-@@ -16,6 +24,8 @@ private:
+@@ -16,6 +29,9 @@ private:
  	QPushButton *outputButton = nullptr;
  	QPushButton *extraButton = nullptr;
  	QLabel *canvasLabel = nullptr;
 +	QLabel *keyStatus = nullptr; // Floppa Studio: red / yellow / green stream info dot
++	FloppaLiveCheck liveCheck;   // Floppa Studio: bytes sent at the last live check
 +	void RefreshKeyStatus();
  	obs_output_t *output = nullptr;
  
  	std::function<void()> onStarted = nullptr;
-@@ -53,6 +63,8 @@ public:
+@@ -53,6 +69,8 @@ public:
  	bool StartOutput(std::function<void()> onStarted);
  	void StopOutput();
  	bool IsStream() const;
