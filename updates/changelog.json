@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.5.9",
+    "notes": "New: beta versions. Help, Get beta versions gives you new things earlier; switch it off to go back to stable. About, the window title and the update notice say Stable or Beta.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.5.8",
     "notes": "The Floppa StreamChat item in the bottom bar is now plain text with a status dot and a menu (status, open the app, the website, hide). Connected shows once StreamChat supports it.",
     "date": "2026-12-16"
