@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.4.7",
+    "date": "2026-12-16",
+    "notes": "Multistream settings are now part of the main Settings window: a Multistream heading in the list on the left with General, Canvas, Output and Help under it. OK and Apply save them together with everything else, and every multistream button in the app opens this page."
+  },
+  {
     "version": "0.4.6",
     "date": "2026-12-16",
     "notes": "New: Tools, Import from OBS Studio (with Aitum Stream Suite). It brings over your OBS scene collections and profiles with every output and stream key, turns your OBS built-in stream (for example Twitch) into an output, backs up your Floppa Studio setup first and never changes OBS. Aitum's name is gone from menus and windows: its settings are now Multistream Settings."
