@@ -224,7 +224,7 @@ fn images() -> &'static Images {
 }
 
 /// The picture if it is there; starts loading it otherwise
-fn image(url: &str) -> Option<Arc<Img>> {
+pub(crate) fn image(url: &str) -> Option<Arc<Img>> {
     let im = images();
     let mut m = im.map.lock().ok()?;
     match m.get_mut(url) {

@@ -190,6 +190,8 @@ pub fn example(kind: &str) -> Alert {
         title: title.into(),
         text: text.into(),
         silent: false,
+        // the same icons as StreamChat's (model.rs Platform::icon_url)
+        icon: format!("https://www.google.com/s2/favicons?domain={}&sz=64", if platform == "YT" { "youtube.com" } else { "twitch.tv" }),
     }
 }
 

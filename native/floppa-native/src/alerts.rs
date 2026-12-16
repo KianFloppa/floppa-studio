@@ -37,13 +37,16 @@ pub struct Alert {
     pub text: String,
     /// a preview while the source's settings are open: no sound
     pub silent: bool,
+    /// the platform's icon (StreamChat's "Platform icons", on by default), shown instead of the text tag; the
+    /// picture comes from StreamChat's /img like the native chat's
+    pub icon: String,
 }
 
 impl Alert {
     pub fn from_json(v: &Value) -> Option<Alert> {
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").chars().take(300).collect::<String>();
         let color = u32::from_str_radix(s("color").trim_start_matches('#'), 16).unwrap_or(0x9146ff);
-        let a = Alert { kind: s("kind"), platform: s("platform"), color, name: s("name"), title: s("title"), text: s("text"), silent: false };
+        let a = Alert { kind: s("kind"), platform: s("platform"), color, name: s("name"), title: s("title"), text: s("text"), silent: false, icon: s("icon") };
         (!a.title.is_empty() || !a.name.is_empty()).then_some(a)
     }
 
@@ -314,7 +317,15 @@ pub fn card(a: &Alert, s: f32, alpha: f32, shine: Option<f32>, font: i64) -> Opt
     let (la, ld) = text::ascent_descent(label_st.face, label_st.px);
     let base = y + (ph + la - ld) / 2.0;
     text::draw(&mut pm, x + 11.0 * s, base, a.label(), label_st, alpha);
-    if !a.platform.is_empty() {
+    let icon = (!a.icon.is_empty()).then(|| crate::chat::image(&a.icon)).flatten();
+    if let Some(img) = icon {
+        // the platform's icon, as big as the label pill
+        if let Some(src) = tiny_skia::PixmapRef::from_bytes(&img.frames[0], img.w, img.h) {
+            let t = Transform::from_scale(ph / img.w as f32, ph / img.h as f32).post_translate(x + lw + 8.0 * s, y);
+            let paint = tiny_skia::PixmapPaint { opacity: alpha.clamp(0.0, 1.0), quality: tiny_skia::FilterQuality::Bilinear, ..Default::default() };
+            pm.draw_pixmap(0, 0, src, &paint, t, None);
+        }
+    } else if !a.platform.is_empty() {
         let lum = 0.299 * ((a.color >> 16) & 255) as f32 + 0.587 * ((a.color >> 8) & 255) as f32 + 0.114 * (a.color & 255) as f32;
         let tag_st = Style { face: Face::I6, px: 15.0 * s, color: col(if lum > 160.0 { 0x101010 } else { 0xffffff }), spacing: 0.8 * s };
         let tx = x + lw + 8.0 * s;
@@ -909,7 +920,9 @@ fn tick(s: &Source) {
     // the light sweeps across once after the card is in (.5 s + 1.2 s), like the site's Patreon card
     let shine = if (IN_S..IN_S + 1.2).contains(&age) { Some(crate::ease_out((age - IN_S) / 1.2)) } else { None };
     // the picture changes with its fade and the sweep; otherwise it is drawn once (steps of 1/64 are invisible)
-    let step = (alpha * 64.0).round() as u32 + shine.map(|t| 1000 + (t * 200.0) as u32).unwrap_or(0) + font as u32 * 100_000;
+    // drawn again once the platform icon has arrived (until then: its text tag)
+    let icon_ready = !sh.alert.icon.is_empty() && crate::chat::image(&sh.alert.icon).is_some();
+    let step = (alpha * 64.0).round() as u32 + shine.map(|t| 1000 + (t * 200.0) as u32).unwrap_or(0) + font as u32 * 100_000 + icon_ready as u32 * 1_000_000;
     if sh.drawn.is_none_or(|(ds, dst)| (ds - scale).abs() > 1e-3 || dst != step) {
         sh.pm = card(&sh.alert, scale, alpha, shine, font);
         sh.drawn = Some((scale, step));
