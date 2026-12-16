@@ -1,0 +1,32 @@
+diff --git a/plugins/obs-transitions/CMakeLists.txt b/plugins/obs-transitions/CMakeLists.txt
+index 2b5c1e3..16dc367 100644
+--- a/plugins/obs-transitions/CMakeLists.txt
++++ b/plugins/obs-transitions/CMakeLists.txt
+@@ -10,7 +10,6 @@ target_sources(
+     transition-cut.c
+     transition-fade-to-color.c
+     transition-fade.c
+-    transition-luma-wipe.c
+     transition-slide.c
+     transition-stinger.c
+     transition-swipe.c
+diff --git a/plugins/obs-transitions/obs-transitions.c b/plugins/obs-transitions/obs-transitions.c
+index 3646993..e9d94fe 100644
+--- a/plugins/obs-transitions/obs-transitions.c
++++ b/plugins/obs-transitions/obs-transitions.c
+@@ -13,7 +13,7 @@ extern struct obs_source_info swipe_transition;
+ extern struct obs_source_info slide_transition;
+ extern struct obs_source_info stinger_transition;
+ extern struct obs_source_info fade_to_color_transition;
+-extern struct obs_source_info luma_wipe_transition;
++/* Floppa Studio: Luma Wipe removed */
+ 
+ bool obs_module_load(void)
+ {
+@@ -23,6 +23,5 @@ bool obs_module_load(void)
+ 	obs_register_source(&slide_transition);
+ 	obs_register_source(&stinger_transition);
+ 	obs_register_source(&fade_to_color_transition);
+-	obs_register_source(&luma_wipe_transition);
+ 	return true;
+ }

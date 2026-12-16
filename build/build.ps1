@@ -297,6 +297,12 @@ Get-ChildItem $Out -Recurse -Directory -Filter locale | ForEach-Object {
 $Tpl = Join-Path $Out 'core/aitum-stream-suite/data/scenecollections'
 if (Test-Path $Tpl) { Get-ChildItem $Tpl | Where-Object { $_.Name -notlike 'Gaming*' } | Remove-Item -Recurse -Force }
 Get-ChildItem $Out -Recurse -File -Filter *.pdb | Remove-Item -Force
+# Luma Wipe is not built (patches/obs/0012); its wipe pictures and effect go too (Kian, 2026-12-16)
+$Luma = Join-Path $Out 'core/obs-transitions/data'
+foreach ($n in @('luma_wipes', 'luma_wipe_transition.effect')) {
+    $p = Join-Path $Luma $n
+    if (Test-Path $p) { Remove-Item $p -Recurse -Force }
+}
 # Update window (updater/floppa-update.ps1): the app copies it to %TEMP% and runs it for UPDATE NOW
 Copy-Item (Join-Path $Root 'updater/floppa-update.ps1') (Join-Path $Out 'data/obs-studio/floppa-update.ps1') -Force
 # The browser engine's own en-GB.pak stays: the browser folder is the small-update fingerprint, so any change

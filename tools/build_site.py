@@ -420,7 +420,7 @@ VS_GROUPS = [
       "Lua and Python scripts", "Virtual camera", "VLC video source", "VST audio plugins", "WebRTC/WHIP output",
       "Twitch and YouTube account login (stream keys work as usual)", "The input overlay's second-PC tool (Floppa Studio is a one-PC setup)",
       "British English next to US English (one English)", "Template scenes other than Gaming, and their preview pictures", "The LUT filter's example files",
-      "The Automatic Scene Switcher and Captions in the Tools menu (Output Timer stays)", "Text (FreeType 2), a second text source next to the normal Text"]),
+      "The Automatic Scene Switcher and Captions in the Tools menu (Output Timer stays)", "Text (FreeType 2), a second text source next to the normal Text", "The Luma Wipe transition and its wipe pictures"]),
 ]
 
 

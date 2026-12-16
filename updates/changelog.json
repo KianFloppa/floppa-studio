@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.5.5",
+    "notes": "The Luma Wipe transition and its wipe pictures are removed. Fade, Cut, Swipe, Slide, Stinger and Fade to Color stay.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.5.4",
     "notes": "Lighter: the Automatic Scene Switcher, Captions and the old FreeType text source are removed (the normal Text source does the same on Windows), and the built-in browser keeps only English and German. Output Timer stays.",
     "date": "2026-12-16"
