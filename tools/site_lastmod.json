@@ -1,7 +1,7 @@
 {
  "/": {
   "date": "2026-12-16",
-  "hash": "2e595a94407f731ad671e2af8872fed986506a5b106e27e3d00636511358f7c7"
+  "hash": "3a7729df5488d6485a3e58707dec6d959f99aa63a09f40438a27b8509a021cf2"
  },
  "/anti-cheat/": {
   "date": "2026-12-16",
@@ -13,7 +13,7 @@
  },
  "/download/": {
   "date": "2026-12-16",
-  "hash": "6a037370df8a0684e5b4f60adbc5c47fb504cd896d3ea0bb500b59bf2034920f"
+  "hash": "eb3757db5c8d7e45a9fb42417694be3cff0c3ce1fdb31c1ac86dc7a169d3614a"
  },
  "/features/": {
   "date": "2026-12-16",
@@ -33,6 +33,6 @@
  },
  "/vs-obs/": {
   "date": "2026-12-16",
-  "hash": "846d4b805145e11beb38c6985c014c244792a1afe5dad25f080194d47b723488"
+  "hash": "eb744a6c60651d78cd20365e9aa9567588e1c6e3263d6d8a2a53243c79fece1c"
  }
 }

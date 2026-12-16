@@ -6,8 +6,8 @@
  "obs": "33.0.3",
  "aitum": "1.2.6",
  "base": "11da33b873e5f5e3",
- "updateSha256": "0019dfc4b32d63c1392aa264aed2253c1e0c2fb09216f8e2cc269bbfb8bb49b5",
- "updateSizeMB": 0.0,
- "setupSha256": "0019dfc4b32d63c1392aa264aed2253c1e0c2fb09216f8e2cc269bbfb8bb49b5",
- "setupSizeMB": 0.0
+ "updateSha256": "6f59c5c5fa1d9aeb46575d625328c71e4ec93dd87f933d177fe09a5e2a9381af",
+ "updateSizeMB": 39.4,
+ "setupSha256": "b524f09a5cf485c7e48b8c8055555a112a82f0bfc4b94a591ae69b56e68d1118",
+ "setupSizeMB": 140.6
 }
