@@ -89290,7 +89290,7 @@ index 4a1c2d5..c1d8313 100644
  
  MODULE_EXPORT const char *obs_module_description(void)
 diff --git a/src/dialogs/config-dialog.cpp b/src/dialogs/config-dialog.cpp
-index ad51efa..accda9c 100644
+index ad51efa..9f78d3e 100644
 --- a/src/dialogs/config-dialog.cpp
 +++ b/src/dialogs/config-dialog.cpp
 @@ -16,6 +16,9 @@
@@ -89987,7 +89987,26 @@ index ad51efa..accda9c 100644
  			const bool encoder_changed = strcmp(obs_data_get_string(settings, "video_encoder"), encoder) != 0;
  			if (encoder_changed) {
  				obs_data_set_string(settings, "video_encoder", encoder);
-@@ -2708,6 +2876,16 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2704,10 +2872,35 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+ 				}
+ 				auto stream_encoder_properties = obs_get_encoder_properties(encoder);
+ 				video_encoder_properties[videoPage] = stream_encoder_properties;
++				/* Floppa Studio: Instagram needs a truly constant bitrate, so its output only offers CBR (the output
++				 * also switches to CBR when it starts, see OutputWidget::StartOutput) */
++				if (is_stream && floppa_platform(settings) == QStringLiteral("instagram")) {
++					if (obs_property_t *rc = obs_properties_get(stream_encoder_properties, "rate_control")) {
++						for (size_t i = obs_property_list_item_count(rc); i > 0; i--) {
++							const char *v = obs_property_list_item_string(rc, i - 1);
++							if (v && strcmp(v, "CBR") != 0)
++								obs_property_list_item_remove(rc, i - 1);
++						}
++						obs_property_set_long_description(
++							rc, "Instagram needs a constant bitrate: other modes let it drop on calm pictures, and "
++							    "Instagram then shows a gray or frozen picture and drops the connection.");
++					}
++					obs_data_set_string(ves, "rate_control", "CBR");
++				}
+ 
  				obs_property_t *property = obs_properties_first(stream_encoder_properties);
  				while (property) {
  					AddProperty(stream_encoder_properties, property, ves, videoEncoderGroupLayout);
