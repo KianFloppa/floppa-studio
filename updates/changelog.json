@@ -1,7 +1,7 @@
 [
   {
     "version": "0.6.16",
-    "notes": "Instagram output sends 30 fps when the canvas runs at 60 (Instagram recommends 30; at 60 the live could freeze or turn gray on phones). Other outputs keep their frame rate.",
+    "notes": "Instagram output: 30 fps by default (Instagram's recommendation; at 60 fps the live could freeze or turn gray on phones). Only if you never chose its FPS; the FPS field shows 30 and you can change it.",
     "date": "2026-12-16"
   },
   {
