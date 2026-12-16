@@ -1,7 +1,8 @@
 [
   {
     "version": "0.6.10",
-    "notes": "Instagram output, checked at every start: an empty Instagram canvas switches to \"Instagram (turned)\" (before: gray stream, View button did nothing), a 16:9 scaling that squashed the picture is turned off, and audio above Instagram's 256 kbps is set to 160 kbps."
+    "notes": "Instagram output, checked at every start: an empty Instagram canvas switches to \"Instagram (turned)\" (before: gray stream, View button did nothing), a 16:9 scaling that squashed the picture is turned off, and audio above Instagram's 256 kbps is set to 160 kbps.",
+    "date": "2026-12-16"
   },
   {
     "version": "0.6.9",
