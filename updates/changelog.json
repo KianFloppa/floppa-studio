@@ -1,7 +1,7 @@
 [
   {
     "version": "0.6.14",
-    "notes": "Instagram output: the rate control list only offers CBR (other modes made Instagram show a gray or frozen picture), with a tooltip saying why."
+    "notes": "Stream outputs only offer CBR and HQCBR (CQP, QVBR and HQVBR are for recordings, where they stay); the Instagram output only offers CBR, with a tooltip saying why."
   },
   {
     "version": "0.7.0-beta.2",
