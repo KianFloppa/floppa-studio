@@ -1,7 +1,7 @@
 [
   {
     "version": "0.4.8",
-    "notes": "New OLED style, now the default: true black windows, panels and preview, so an OLED screen switches those pixels off. Setups on the old default style switch to it once; another style you picked yourself is kept. It can be changed under Settings, Appearance."
+    "notes": "New OLED style, now the default: true black windows, panels and preview, so an OLED screen switches those pixels off. Setups on the old default style switch to it once; another style you picked yourself is kept. It can be changed under Settings, Appearance. Streams never give up reconnecting (every output retries at least every 10 seconds, without a limit). Warning when the recording drive has less than 100 GB left. Multistream settings: Help removed, same background as the other pages."
   },
   {
     "version": "0.4.7",

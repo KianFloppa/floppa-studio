@@ -1,0 +1,114 @@
+diff --git a/frontend/forms/OBSBasicSettings.ui b/frontend/forms/OBSBasicSettings.ui
+index f826c65..2c7d904 100644
+--- a/frontend/forms/OBSBasicSettings.ui
++++ b/frontend/forms/OBSBasicSettings.ui
+@@ -8431,7 +8431,7 @@
+                         <number>1</number>
+                        </property>
+                        <property name="maximum">
+-                        <number>10000</number>
++                        <number>1000000</number>
+                        </property>
+                       </widget>
+                      </item>
+diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
+index 6e77a43..6f24690 100644
+--- a/frontend/widgets/OBSBasic.cpp
++++ b/frontend/widgets/OBSBasic.cpp
+@@ -743,7 +743,7 @@ bool OBSBasic::InitBasicConfigDefaults()
+ 
+ 	config_set_default_bool(activeConfiguration, "Output", "Reconnect", true);
+ 	config_set_default_uint(activeConfiguration, "Output", "RetryDelay", 2);
+-	config_set_default_uint(activeConfiguration, "Output", "MaxRetries", 25);
++	config_set_default_uint(activeConfiguration, "Output", "MaxRetries", 1000000); /* Floppa Studio: never give up */
+ 
+ 	config_set_default_string(activeConfiguration, "Output", "BindIP", "default");
+ 	config_set_default_string(activeConfiguration, "Output", "IPFamily", "IPv4+IPv6");
+diff --git a/frontend/widgets/OBSBasic_Recording.cpp b/frontend/widgets/OBSBasic_Recording.cpp
+index 19981fc..3350fbb 100644
+--- a/frontend/widgets/OBSBasic_Recording.cpp
++++ b/frontend/widgets/OBSBasic_Recording.cpp
+@@ -19,6 +19,8 @@
+ 
+ #include "OBSBasic.hpp"
+ 
++static bool lowSpaceWarned = false; /* Floppa Studio: low disk space warning shown for this recording */
++
+ #include <components/UIValidation.hpp>
+ #include <dialogs/OBSRemux.hpp>
+ 
+@@ -26,6 +28,7 @@
+ 
+ #include <QDesktopServices>
+ #include <QFileInfo>
++#include <QMessageBox>
+ 
+ void OBSBasic::on_actionShow_Recordings_triggered()
+ {
+@@ -171,6 +174,7 @@ void OBSBasic::RecordingStart()
+ 	recordingStopping = false;
+ 	OnEvent(OBS_FRONTEND_EVENT_RECORDING_STARTED);
+ 
++	lowSpaceWarned = false;
+ 	if (!diskFullTimer->isActive()) {
+ 		diskFullTimer->start(1000);
+ 	}
+@@ -420,8 +424,36 @@ bool OBSBasic::LowDiskSpace()
+ 	}
+ }
+ 
++/* Floppa Studio: warn once per recording when the recording drive has less than 100 GB left,
++ * long before OBS has to stop at 50 MB. Shown without blocking, so streaming and recording go on. */
++#define FLOPPA_WARN_BYTES_LEFT (100ULL * 1024ULL * MBYTE)
++static void FloppaLowSpaceWarning(OBSBasic *main, uint64_t freeBytes)
++{
++	blog(LOG_WARNING, "Recording drive has less than 100 GB left (%.1f GB)", freeBytes / (1024.0 * MBYTE));
++	auto box = new QMessageBox(QMessageBox::Warning, QStringLiteral("Low disk space"),
++				   QStringLiteral("The drive you record to has only %1 GB of free space left.\n\n"
++						  "The recording keeps going. Free up space or pick another drive "
++						  "in Settings, Output before it runs out.")
++					   .arg(freeBytes / (1024.0 * MBYTE), 0, 'f', 1),
++				   QMessageBox::Ok, main);
++	box->setModal(false);
++	box->setAttribute(Qt::WA_DeleteOnClose);
++	box->show();
++}
++
+ void OBSBasic::CheckDiskSpaceRemaining()
+ {
++	if (!lowSpaceWarned && outputHandler && outputHandler->RecordingActive()) {
++		const char *path = GetCurrentOutputPath();
++		if (path) {
++			uint64_t freeBytes = os_get_free_disk_space(path);
++			if (freeBytes < FLOPPA_WARN_BYTES_LEFT) {
++				lowSpaceWarned = true;
++				FloppaLowSpaceWarning(this, freeBytes);
++			}
++		}
++	}
++
+ 	if (LowDiskSpace()) {
+ 		StopRecording();
+ 		StopReplayBuffer();
+diff --git a/libobs/obs-output.c b/libobs/obs-output.c
+index 4e100e5..8a612d5 100644
+--- a/libobs/obs-output.c
++++ b/libobs/obs-output.c
+@@ -29,7 +29,7 @@
+ 
+ #define get_weak(output) ((obs_weak_output_t *)output->context.control)
+ 
+-#define RECONNECT_RETRY_MAX_MSEC (15 * 60 * 1000)
++#define RECONNECT_RETRY_MAX_MSEC (10 * 1000) /* Floppa Studio: retry at least every 10 s, not every 15 min */
+ #define RECONNECT_RETRY_BASE_EXP 1.5f
+ 
+ static inline bool active(const struct obs_output *output)
+@@ -240,7 +240,7 @@ obs_output_t *obs_output_create(const char *id, const char *name, obs_data_t *se
+ 		goto fail;
+ 
+ 	output->reconnect_retry_sec = 2;
+-	output->reconnect_retry_max = 20;
++	output->reconnect_retry_max = 1000000; /* Floppa Studio: outputs without own settings (multistream) never give up */
+ 	output->reconnect_retry_exp = RECONNECT_RETRY_BASE_EXP + (rand_float(0) * 0.05f);
+ 	output->valid = true;
+ 

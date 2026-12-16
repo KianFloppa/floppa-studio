@@ -88742,7 +88742,7 @@ index 4a1c2d5..e00856f 100644
  
  MODULE_EXPORT const char *obs_module_description(void)
 diff --git a/src/dialogs/config-dialog.cpp b/src/dialogs/config-dialog.cpp
-index ad51efa..d36aedd 100644
+index ad51efa..9030530 100644
 --- a/src/dialogs/config-dialog.cpp
 +++ b/src/dialogs/config-dialog.cpp
 @@ -122,14 +122,11 @@ OBSBasicSettings::OBSBasicSettings(QMainWindow *parent) : QDialog(parent)
@@ -88909,7 +88909,7 @@ index ad51efa..d36aedd 100644
  void OBSBasicSettings::AddCanvas()
  {
  	QString newName = QString::fromUtf8(obs_module_text("AitumStreamSuiteCanvas"));
-@@ -1380,12 +1323,44 @@ void OBSBasicSettings::AddCanvas()
+@@ -1380,12 +1323,60 @@ void OBSBasicSettings::AddCanvas()
  	obs_data_release(s);
  
  	obs_data_array_release(canvases);
@@ -88948,11 +88948,27 @@ index ad51efa..d36aedd 100644
 +	for (int i = 0; i < n; i++) {
 +		auto src = listWidget->item(i);
 +		auto item = new QListWidgetItem(src->icon(), src->text(), list);
-+		item->setHidden(src->isHidden());
++		// Help is left out: the app's own Help menu covers it
++		const bool isHelp = i == n - 1;
++		item->setHidden(src->isHidden() || isHelp);
 +		QWidget *page = pagesStack->widget(0);
 +		pagesStack->removeWidget(page);
++		// same background as the other settings pages instead of the darker Aitum one
++		page->setStyleSheet(QStringLiteral(
++			"QScrollArea { background: transparent; border: none; }"
++			"QScrollArea > QWidget > QWidget { background: transparent; }"));
++		if (auto area = qobject_cast<QScrollArea *>(page)) {
++			area->viewport()->setAutoFillBackground(false);
++			if (area->widget())
++				area->widget()->setAutoFillBackground(false);
++		}
 +		pages->addWidget(page);
 +	}
++	// the General page's button that jumps to Help goes too
++	const QString helpText = listWidget->item(n - 1)->text();
++	for (auto button : pages->findChildren<QPushButton *>())
++		if (button->text() == helpText && button->window() == pages->window())
++			button->setVisible(false);
  }
  
  void OBSBasicSettings::SetCreateType(const char *create_type)
