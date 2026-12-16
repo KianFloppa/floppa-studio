@@ -1,0 +1,70 @@
+diff --git a/frontend/OBSApp_Themes.cpp b/frontend/OBSApp_Themes.cpp
+index 653c529..c39ec7b 100644
+--- a/frontend/OBSApp_Themes.cpp
++++ b/frontend/OBSApp_Themes.cpp
+@@ -25,6 +25,7 @@
+ #include <ui-config.h>
+ #include <util/cf-parser.h>
+ 
++#include <cstring>
+ #include <QDir>
+ #include <QDirIterator>
+ #include <QFile>
+@@ -1082,6 +1083,16 @@ bool OBSApp::InitTheme()
+ 		}
+ 	}
+ 
++	/* Floppa Studio: OLED is the default. Setups that still have the old default Yami style switch to it
++	 * once; a style picked on purpose (or picking another one later) is kept. */
++	if (!config_get_bool(userConfig, "Appearance", "FloppaOledDefault")) {
++		const char *cur = config_get_string(userConfig, "Appearance", "Theme");
++		if (!cur || !*cur || strcmp(cur, "com.obsproject.Yami.Original") == 0)
++			config_set_string(userConfig, "Appearance", "Theme", DEFAULT_THEME);
++		config_set_bool(userConfig, "Appearance", "FloppaOledDefault", true);
++		config_save_safe(userConfig, "tmp", nullptr);
++	}
++
+ 	QString themeName = config_get_string(userConfig, "Appearance", "Theme");
+ 
+ 	if (themeName.isEmpty() || !GetTheme(themeName)) {
+diff --git a/frontend/cmake/templates/ui-config.h.in b/frontend/cmake/templates/ui-config.h.in
+index bbe0063..1b69fae 100644
+--- a/frontend/cmake/templates/ui-config.h.in
++++ b/frontend/cmake/templates/ui-config.h.in
+@@ -13,4 +13,4 @@
+ #define YOUTUBE_CLIENTID_HASH 0x@YOUTUBE_CLIENTID_HASH@
+ #define YOUTUBE_SECRET_HASH   0x@YOUTUBE_SECRET_HASH@
+ 
+-#define DEFAULT_THEME "com.obsproject.Yami.Original"
++#define DEFAULT_THEME "com.floppastudio.Yami.OLED"
+diff --git a/frontend/data/themes/Yami_OLED.ovt b/frontend/data/themes/Yami_OLED.ovt
+new file mode 100644
+index 0000000..c745b79
+--- /dev/null
++++ b/frontend/data/themes/Yami_OLED.ovt
+@@ -0,0 +1,25 @@
++/* Floppa Studio: OLED style for Yami. True black windows, panels and preview, so an OLED screen
++ * switches those pixels off. Text, buttons and borders stay readable with dark grey steps. */
++
++@OBSThemeMeta {
++    name: 'OLED';
++    id: 'com.floppastudio.Yami.OLED';
++    extends: 'com.obsproject.Yami';
++    author: 'Floppa Studio';
++    dark: 'true';
++}
++
++@OBSThemeVars {
++    --grey1: #4A4A4A;
++    --grey2: #3B3B3B;
++    --grey3: #2E2E2E;
++    --grey4: #232323;
++    --grey5: #181818;
++    --grey6: #0E0E0E;
++    --grey7: #000000;
++    --grey8: #000000;
++
++    --bg_window: #000000;
++    --bg_base: #000000;
++    --bg_preview: #000000;
++}

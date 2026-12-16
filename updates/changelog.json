@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.4.8",
+    "notes": "New OLED style, now the default: true black windows, panels and preview, so an OLED screen switches those pixels off. Setups on the old default style switch to it once; another style you picked yourself is kept. It can be changed under Settings, Appearance."
+  },
+  {
     "version": "0.4.7",
     "date": "2026-12-16",
     "notes": "Multistream settings are now part of the main Settings window: a Multistream heading in the list on the left with General, Canvas, Output and Help under it. OK and Apply save them together with everything else, and every multistream button in the app opens this page."
