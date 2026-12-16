@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.7.0",
+    "notes": "Floppa Native in stable: new source Stream alerts (native) for subs, gifts, raids, bits, follows, Super Chats and TikTok gifts from Floppa StreamChat (no browser source, own settings and sounds), and FINALS DATA pop-ups (native). Get beta versions says when there is no beta.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.7.0-beta.5",
     "notes": "Beta: everything in 0.6.16 plus the Rust source \"FINALS DATA pop-ups (native)\".",
     "date": "2026-12-16"
