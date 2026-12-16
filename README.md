@@ -4,8 +4,8 @@
 
 A lean streaming and recording app for Windows 10/11, built from [OBS Studio](https://github.com/obsproject/obs-studio)
 with [Aitum Stream Suite](https://github.com/Aitum/obs-aitum-stream-suite) built in (multistream to several platforms
-at once and a vertical canvas, for example for TikTok or Instagram). Everything that can't work on a gaming PC or
-that only calls home has been taken out.
+at once and a vertical canvas, for example for TikTok or Instagram). Parts that can't work on a gaming PC are left
+out, and it sends no data about you.
 
 Floppa Studio is not made by or connected with the OBS Project or Aitum. Both projects are GPL-2.0, and so is this one.
 

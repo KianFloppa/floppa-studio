@@ -234,7 +234,7 @@ def home():
     main = f"""<div class="wrap hero">
 <div class="hero-text">
 <h1>Stream everywhere. Nothing&nbsp;extra.</h1>
-<p class="lede">Floppa Studio is built from OBS Studio, with multistreaming and a vertical canvas built in. Everything a gaming PC can't use and everything that only calls home is taken out. Game capture keeps the official, signed files that anti-cheats allow.</p>
+<p class="lede">Floppa Studio is built from OBS Studio, with multistreaming and a vertical canvas built in. Parts a gaming PC can't use are left out, and it sends no data about you. Game capture keeps the official, signed files that anti-cheats allow.</p>
 <div class="hero-cta"><a class="btn-dl" href="/download/">Download for Windows</a> <a class="btn-src" href="{GITHUB}" rel="noopener">{GH_SVG}Source code</a></div>
 <div class="open"><span>Open source, GPL-2.0</span><span>No account, no ads</span><span>Your OBS stays untouched</span></div>
 <p class="meta">{e(DL_META)} Built from OBS Studio {OBS_VER} and Aitum Stream Suite {AITUM_VER}.</p>
@@ -251,9 +251,14 @@ def home():
 <a class="fact" href="/features/#vertical"><b>Vertical canvas</b><span>A second 9:16 canvas with its own scenes for TikTok, Instagram Live and Shorts, next to your normal stream.</span></a>
 <a class="fact" href="/anti-cheat/"><b>Game capture anti-cheats allow</b><span>The official, signed OBS capture files of the same version, checked during every build.</span></a>
 <a class="fact" href="/vs-obs/"><b>Nothing extra</b><span>No NVIDIA or Intel parts on an AMD PC, no capture card drivers you don't have, no scripts, no virtual camera.</span></a>
-<a class="fact" href="/privacy/"><b>Nothing calls home</b><span>No crash or log uploads, no install ID sent anywhere, no online docks. It only reads the newest version number from this site.</span></a>
+<a class="fact" href="/privacy/"><b>No data sent</b><span>No crash or log uploads, no install ID sent anywhere, no online docks. It only reads the newest version number from this site.</span></a>
 <a class="fact" href="/download/#install"><b>Next to your OBS</b><span>Settings stay in the app's own folder, so your OBS install and its scenes stay exactly as they are.</span></a>
 </div></div>
+<div class="wrap"><a class="companion" href="{STREAMCHAT}" rel="noopener">
+<img src="/streamchat.png" alt="Floppa StreamChat logo" width="72" height="72">
+<span class="companion-text"><b>Floppa StreamChat</b><span>Chat from Twitch, YouTube, Kick, TikTok and Instagram in one window, with its own chat overlay for your stream. Made to go with Floppa Studio.</span></span>
+<span class="btn-line">Get Floppa StreamChat</span>
+</a></div>
 <div class="wrap"><div class="support">
 <p><b>Free, no ads, no account.</b> Made by KianFloppa. Support on Patreon means more time for Floppa Studio and my other game projects and content.</p>
 <a class="btn-line" href="{PATREON}" rel="noopener">Support on Patreon</a>
@@ -607,6 +612,10 @@ def icons():
         buf = io.BytesIO()
         src.resize((size, size), Image.LANCZOS).save(buf, "PNG")
         write(name, buf.getvalue())
+    chat = Image.open(ROOT / "assets" / "streamchat256.png").convert("RGBA")
+    buf = io.BytesIO()
+    chat.resize((144, 144), Image.LANCZOS).save(buf, "PNG")
+    write("streamchat.png", buf.getvalue())
 
 
 def og_image():
