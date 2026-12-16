@@ -1,7 +1,8 @@
 [
   {
     "version": "0.6.9",
-    "notes": "Outputs: while live, the dot shows the real state: green when the server took the key and receives your video (with kbps), yellow while connecting or during the stream delay, red when reconnecting or nothing is sent. Tidier rows: space between icon and name, dot and canvas in one column on every row."
+    "notes": "Outputs: while live, the dot shows the real state: green when the server took the key and receives your video (with kbps), yellow while connecting or during the stream delay, red when reconnecting or nothing is sent. Tidier rows: space between icon and name, dot and canvas in one column on every row.",
+    "date": "2026-12-16"
   },
   {
     "version": "0.6.8",
