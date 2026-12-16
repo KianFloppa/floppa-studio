@@ -89290,7 +89290,7 @@ index 4a1c2d5..c1d8313 100644
  
  MODULE_EXPORT const char *obs_module_description(void)
 diff --git a/src/dialogs/config-dialog.cpp b/src/dialogs/config-dialog.cpp
-index ad51efa..697a358 100644
+index ad51efa..48e11fd 100644
 --- a/src/dialogs/config-dialog.cpp
 +++ b/src/dialogs/config-dialog.cpp
 @@ -16,6 +16,9 @@
@@ -89825,7 +89825,7 @@ index ad51efa..697a358 100644
  			    QVariant(VIDEO_RANGE_FULL));
  	colorRange->setCurrentIndex(colorRange->findData(QVariant(obs_data_get_int(settings, "color_range"))));
  	connect(colorRange, &QComboBox::currentIndexChanged, [colorRange, settings] {
-@@ -2492,21 +2627,64 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2492,21 +2627,77 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  		QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Advanced.Video.ColorRange")), colorRange);
  
  	double fps = ovi.fps_den > 0 ? (double)ovi.fps_num / (double)ovi.fps_den : 0.0;
@@ -89844,10 +89844,17 @@ index ad51efa..697a358 100644
 -				fpsDivisor->setCurrentIndex(fpsDivisor->count() - 1);
 -			}
 -		}
-+	const int frd = (int)obs_data_get_int(settings, "frame_rate_divisor");
++	int frd = (int)obs_data_get_int(settings, "frame_rate_divisor");
 +	if (fps <= 0.0)
 +		fps = 60.0; /* no video info yet: the list still makes sense */
 +	auto fpsText = [fps](int d) { return QString::number(fps / d, 'g', 4); };
++	/* Instagram: an output whose FPS was never chosen streams at half of a 50 fps or faster canvas (30, Instagram's
++	 * recommendation; OutputWidget::StartOutput), so the list shows that instead of the canvas rate */
++	const bool igOut = strcmp(obs_data_get_string(settings, "canvas"), "Instagram") == 0 ||
++			   floppa_platform(settings) == QStringLiteral("instagram");
++	const int igDiv = igOut && fps >= 50.0 ? 2 : 0;
++	if (igDiv && !obs_data_has_user_value(settings, "frame_rate_divisor"))
++		frd = igDiv;
 +	fpsDivisor->addItem(fpsText(1) + QStringLiteral(" (same as the canvas)"), 1);
 +	for (double want : {60.0, 30.0}) {
 +		const double d = fps / want;
@@ -89857,6 +89864,12 @@ index ad51efa..697a358 100644
  	}
 -	connect(fpsDivisor, &QComboBox::currentIndexChanged,
 -		[fpsDivisor, settings] { obs_data_set_int(settings, "frame_rate_divisor", fpsDivisor->currentData().toInt()); });
++	if (igDiv) {
++		if (fpsDivisor->findData(igDiv) < 0)
++			fpsDivisor->addItem(fpsText(igDiv), igDiv);
++		const int i = fpsDivisor->findData(igDiv);
++		fpsDivisor->setItemText(i, fpsText(igDiv) + QStringLiteral(" (recommended for Instagram)"));
++	}
 +	if (frd > 1 && fpsDivisor->findData(frd) < 0)
 +		fpsDivisor->addItem(fpsText(frd), frd);
 +	fpsDivisor->addItem(QStringLiteral("Custom..."), 0);
@@ -89903,7 +89916,7 @@ index ad51efa..697a358 100644
  
  	videoEncoderGroupLayout->addRow(QString::fromUtf8(obs_frontend_get_locale_string("Basic.Settings.Video.FPS")), fpsDivisor);
  	//obs_encoder_get_frame_rate_divisor
-@@ -2520,38 +2698,9 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2520,38 +2711,9 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  	auto scaleLayout = new QFormLayout();
  	scale->setLayout(scaleLayout);
  
@@ -89945,7 +89958,7 @@ index ad51efa..697a358 100644
  
  	auto resolution = new QComboBox;
  	resolution->setEditable(true);
-@@ -2601,8 +2750,16 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2601,8 +2763,16 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  			if (astrcmpi(codec, "h264") != 0 && astrcmpi(codec, "hevc") != 0 && astrcmpi(codec, "av1") != 0) {
  				continue;
  			}
@@ -89963,7 +89976,7 @@ index ad51efa..697a358 100644
  		if (strcmp(type, current_type) == 0) {
  			videoEncoder->setCurrentIndex(videoEncoder->count() - 1);
  		}
-@@ -2644,11 +2801,22 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2644,11 +2814,22 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  		}
  	};
  	connect(outputVideoEncoder, &QComboBox::currentTextChanged, ouputVideoEncoderChanged);
@@ -89987,7 +90000,7 @@ index ad51efa..697a358 100644
  			const bool encoder_changed = strcmp(obs_data_get_string(settings, "video_encoder"), encoder) != 0;
  			if (encoder_changed) {
  				obs_data_set_string(settings, "video_encoder", encoder);
-@@ -2704,10 +2872,54 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+@@ -2704,10 +2885,54 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
  				}
  				auto stream_encoder_properties = obs_get_encoder_properties(encoder);
  				video_encoder_properties[videoPage] = stream_encoder_properties;
