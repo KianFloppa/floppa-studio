@@ -1,0 +1,74 @@
+diff --git a/plugins/frontend-tools/CMakeLists.txt b/plugins/frontend-tools/CMakeLists.txt
+index c3927af..3861a7c 100644
+--- a/plugins/frontend-tools/CMakeLists.txt
++++ b/plugins/frontend-tools/CMakeLists.txt
+@@ -24,19 +24,6 @@ endif()
+ target_sources(
+   frontend-tools
+   PRIVATE
+-    $<$<PLATFORM_ID:Darwin>:auto-scene-switcher-osx.mm>
+-    $<$<PLATFORM_ID:Linux,FreeBSD,OpenBSD>:auto-scene-switcher-nix.cpp>
+-    $<$<PLATFORM_ID:Windows>:auto-scene-switcher-win.cpp>
+-    $<$<PLATFORM_ID:Windows>:captions-handler.cpp>
+-    $<$<PLATFORM_ID:Windows>:captions-handler.hpp>
+-    $<$<PLATFORM_ID:Windows>:captions-mssapi-stream.cpp>
+-    $<$<PLATFORM_ID:Windows>:captions-mssapi-stream.hpp>
+-    $<$<PLATFORM_ID:Windows>:captions-mssapi.cpp>
+-    $<$<PLATFORM_ID:Windows>:captions-mssapi.hpp>
+-    $<$<PLATFORM_ID:Windows>:captions.cpp>
+-    $<$<PLATFORM_ID:Windows>:captions.hpp>
+-    auto-scene-switcher.cpp
+-    auto-scene-switcher.hpp
+     frontend-tools.c
+     output-timer.cpp
+     output-timer.hpp
+@@ -45,7 +32,7 @@ target_sources(
+ 
+ target_sources(
+   frontend-tools
+-  PRIVATE forms/auto-scene-switcher.ui forms/captions.ui forms/output-timer.ui forms/scripts.ui
++  PRIVATE forms/output-timer.ui forms/scripts.ui # Floppa Studio: scene switcher and captions removed
+ )
+ 
+ target_compile_options(
+diff --git a/plugins/frontend-tools/frontend-tools.c b/plugins/frontend-tools/frontend-tools.c
+index 8fe6373..2348b10 100644
+--- a/plugins/frontend-tools/frontend-tools.c
++++ b/plugins/frontend-tools/frontend-tools.c
+@@ -4,13 +4,7 @@
+ OBS_DECLARE_MODULE()
+ OBS_MODULE_USE_DEFAULT_LOCALE("frontend-tools", "en-US")
+ 
+-void InitSceneSwitcher();
+-void FreeSceneSwitcher();
+-
+-#if defined(_WIN32)
+-void InitCaptions();
+-void FreeCaptions();
+-#endif
++/* Floppa Studio: Automatic Scene Switcher and Captions are removed; Output Timer stays */
+ 
+ void InitOutputTimer();
+ void FreeOutputTimer();
+@@ -22,10 +16,6 @@ void FreeScripts();
+ 
+ bool obs_module_load(void)
+ {
+-#if defined(_WIN32)
+-	InitCaptions();
+-#endif
+-	InitSceneSwitcher();
+ 	InitOutputTimer();
+ #if defined(ENABLE_SCRIPTING)
+ 	if (obs_frontend_is_safe_mode_enabled()) {
+@@ -39,10 +29,6 @@ bool obs_module_load(void)
+ 
+ void obs_module_unload(void)
+ {
+-#if defined(_WIN32)
+-	FreeCaptions();
+-#endif
+-	FreeSceneSwitcher();
+ 	FreeOutputTimer();
+ #if defined(ENABLE_SCRIPTING)
+ 	if (!obs_frontend_is_safe_mode_enabled())

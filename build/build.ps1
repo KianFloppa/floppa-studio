@@ -94,6 +94,7 @@ $CmakeArgs = @(
     '-DENABLE_COREAUDIO_ENCODER=OFF',
     '-DENABLE_VLC=OFF',
     '-DENABLE_VST=OFF',
+    '-DENABLE_FREETYPE=OFF',
     '-DENABLE_WEBRTC=OFF',
     '-DENABLE_SCRIPTING=OFF',
     '-DENABLE_VIRTUALCAM=OFF',
@@ -289,7 +290,7 @@ Copy-Item "$Root/LICENSE" (Join-Path $Out 'LICENSE.txt')
 # Smaller download (Kian, 2026-12-14): English and German only for the browser engine and every text file
 # (the app is English; CEF needs en-US.pak), only the Gaming template of Aitum, and no pdb leftovers.
 $CefLoc = Join-Path $Out 'core/obs-browser/locales'
-if (Test-Path $CefLoc) { Get-ChildItem $CefLoc -Filter *.pak | Where-Object { $_.BaseName -notin @('en-US', 'en-GB', 'de') } | Remove-Item -Force }
+if (Test-Path $CefLoc) { Get-ChildItem $CefLoc -Filter *.pak | Where-Object { $_.BaseName -notin @('en-US', 'de') } | Remove-Item -Force }
 Get-ChildItem $Out -Recurse -Directory -Filter locale | ForEach-Object {
     Get-ChildItem $_.FullName -File -Filter *.ini | Where-Object { $_.BaseName -notin @('en-US', 'de-DE') } | Remove-Item -Force
 }

@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.5.4",
+    "notes": "Lighter: the Automatic Scene Switcher, Captions and the old FreeType text source are removed (the normal Text source does the same on Windows), and the built-in browser keeps only English and German. Output Timer stays.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.5.3",
     "notes": "The stream delay now always shows in the bottom bar when it is switched on (for example Delay (15 sec)), not only while live. It covers the main stream and every multistream output without its own delay. Instagram outputs now always use the 9:16 Instagram canvas with your whole game turned (no more middle crop by Instagram), and a View button switches between the whole game turned and the middle upright, also while live. The AMD rate control list drops VBR and VBR_LAT, and AMD streams now default to HQCBR for a sharper picture at the same bitrate.",
     "date": "2026-12-16"
