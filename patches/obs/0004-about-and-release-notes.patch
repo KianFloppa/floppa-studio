@@ -1,0 +1,48 @@
+diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
+index 886aabc..fa196ca 100644
+--- a/frontend/data/locale/en-US.ini
++++ b/frontend/data/locale/en-US.ini
+@@ -1487,7 +1487,7 @@ About.GetInvolved="Source code"
+ About.Authors="Authors"
+ About.License="License"
+ About.Error="Error! File could not be read.\n\nGo to: %1"
+-About.Contribute="Support the OBS Project"
++About.Contribute="Support this project"
+ 
+ # Drag-drop URL
+ AddUrl.Title="Add Source via URL"
+diff --git a/frontend/dialogs/OBSAbout.cpp b/frontend/dialogs/OBSAbout.cpp
+index cc03ff8..9a6e8dc 100644
+--- a/frontend/dialogs/OBSAbout.cpp
++++ b/frontend/dialogs/OBSAbout.cpp
+@@ -27,9 +27,12 @@ OBSAbout::OBSAbout(QWidget *parent) : QDialog(parent), ui(new Ui::OBSAbout)
+ 		bitness = " (64 bit)";
+ 	}
+ 
+-	QString ver = obs_get_version_string();
+-
+-	ui->version->setText(ver + bitness);
++	/* Floppa Studio: our name and version first, the OBS Studio version it is built from only in small */
++	ui->name->setText(QStringLiteral("Floppa Studio"));
++	ui->version->setTextFormat(Qt::RichText);
++	ui->version->setText(QStringLiteral(FLOPPA_STUDIO_VERSION) + bitness +
++			     QStringLiteral("<br><span style=\"font-size:9pt;\">Built from OBS Studio %1</span>")
++				     .arg(QString::fromUtf8(obs_get_version_string())));
+ 
+ 	ui->contribute->setText(QTStr("About.Contribute"));
+ 
+diff --git a/frontend/widgets/OBSBasic_MainControls.cpp b/frontend/widgets/OBSBasic_MainControls.cpp
+index 6a2a263..121d785 100644
+--- a/frontend/widgets/OBSBasic_MainControls.cpp
++++ b/frontend/widgets/OBSBasic_MainControls.cpp
+@@ -314,8 +314,8 @@ void OBSBasic::on_actionDiscord_triggered()
+ 
+ void OBSBasic::on_actionReleaseNotes_triggered()
+ {
+-	QString addr("https://github.com/obsproject/obs-studio/releases");
+-	QUrl url(QString("%1/%2").arg(addr, obs_get_version_string()), QUrl::TolerantMode);
++	/* Floppa Studio: our own patch notes, not OBS Studio's */
++	QUrl url(QStringLiteral("https://floppastudio.pages.dev/patch-notes/"), QUrl::TolerantMode);
+ 	QDesktopServices::openUrl(url);
+ }
+ 

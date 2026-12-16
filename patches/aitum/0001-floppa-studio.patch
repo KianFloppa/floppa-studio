@@ -23,7 +23,7 @@ index 6cb0c1b..ae716ae 100644
    src/docks/canvas-dock.hpp
    src/docks/canvas-clone-dock.cpp
 diff --git a/data/locale/en-US.ini b/data/locale/en-US.ini
-index 0a3b30e..39f1466 100644
+index 0a3b30e..8b67610 100644
 --- a/data/locale/en-US.ini
 +++ b/data/locale/en-US.ini
 @@ -1,32 +1,32 @@
@@ -129,6 +129,15 @@ index 0a3b30e..39f1466 100644
  
  CustomDelay="Custom Stream Delay"
  CustomEncoderSettings="Custom Encoder Settings"
+@@ -156,7 +152,7 @@ SaveBacktrackOutput="Save Backtrack Output"
+ FfmpegOutput="FFmpeg Output"
+ CreateFfmpegOutput="Create FFmpeg Output"
+ SaveFfmpegOutput="Save FFmpeg Output"
+-StartAll="Start All..."
++StartAll="Start All"
+ StartAllOutputs="Start All Outputs"
+ StopAllOutputs="Stop All Outputs"
+ StartAllStreams="Start All Streams"
 @@ -175,14 +171,14 @@ VodTrack="VOD Track"
  
  # Output dialog
@@ -91094,7 +91103,7 @@ index c75d31c..0000000
 -	return qcef_version();
 -}
 diff --git a/src/docks/output-dock.cpp b/src/docks/output-dock.cpp
-index 76337ad..66153b0 100644
+index 76337ad..5d121b8 100644
 --- a/src/docks/output-dock.cpp
 +++ b/src/docks/output-dock.cpp
 @@ -110,18 +110,8 @@ OutputDock::OutputDock(QWidget *parent) : QFrame(parent)
@@ -91118,7 +91127,33 @@ index 76337ad..66153b0 100644
  
  	layout->addWidget(toolbar);
  
-@@ -719,6 +709,23 @@ obs_data_array_t *OutputDock::GetOutputsArray()
+@@ -141,6 +131,9 @@ OutputDock::OutputDock(QWidget *parent) : QFrame(parent)
+ 
+ 	l2->addWidget(mainPlatformIconLabel);
+ 	l2->addWidget(new QLabel(QString::fromUtf8(obs_module_text("BuiltinStream"))), 1);
++	mainKeyStatus = new QLabel;
++	l2->addWidget(mainKeyStatus, 0, Qt::AlignVCenter);
++	l2->addSpacing(8);
+ 	mainStreamCanvasLabel = new QLabel(QString::fromUtf8(obs_module_text("MainCanvas")));
+ 	l2->addWidget(mainStreamCanvasLabel, 1);
+ 	mainStreamButton = new QPushButton;
+@@ -325,6 +318,15 @@ OutputDock::OutputDock(QWidget *parent) : QFrame(parent)
+ 			return;
+ 		}
+ 
++		if (mainKeyStatus) {
++			auto service = obs_frontend_get_streaming_service();
++			QString srv = QString::fromUtf8(
++				service ? obs_service_get_connect_info(service, OBS_SERVICE_CONNECT_INFO_SERVER_URL) : "");
++			QString key = QString::fromUtf8(
++				service ? obs_service_get_connect_info(service, OBS_SERVICE_CONNECT_INFO_STREAM_KEY) : "");
++			QString svcName = QString::fromUtf8(service ? obs_service_get_display_name(obs_service_get_id(service)) : "");
++			floppa_set_key_status(mainKeyStatus, svcName, srv, key);
++		}
+ 		if (mainPlatformIconLabel) {
+ 			auto service = obs_frontend_get_streaming_service();
+ 			auto url = QString::fromUtf8(
+@@ -719,6 +721,23 @@ obs_data_array_t *OutputDock::GetOutputsArray()
  	return outputs2;
  }
  
@@ -91143,10 +91178,18 @@ index 76337ad..66153b0 100644
  {
  	auto on = QString::fromUtf8(output_name);
 diff --git a/src/docks/output-dock.hpp b/src/docks/output-dock.hpp
-index 5653d48..a403c65 100644
+index 5653d48..cbb9275 100644
 --- a/src/docks/output-dock.hpp
 +++ b/src/docks/output-dock.hpp
-@@ -72,6 +72,7 @@ public:
+@@ -16,6 +16,7 @@ class OutputDock : public QFrame {
+ private:
+ 	int outputPlatformIconSize = 36;
+ 	QVBoxLayout *mainLayout = nullptr;
++	QLabel *mainKeyStatus = nullptr;
+ 	QLabel *mainPlatformIconLabel = nullptr;
+ 	QLabel *mainStreamCanvasLabel = nullptr;
+ 	QPushButton *mainStreamButton = nullptr;
+@@ -72,6 +73,7 @@ public:
  	void LoadSettings();
  	void SaveSettings();
  	bool AddChapterToOutput(const char *output_name, const char *chapter_name);
@@ -91288,7 +91331,7 @@ index 7bf7010..9b318a9 100644
 -	obs_websocket_vendor_unregister_request(vendor, "reset_browser_panel");
  }
 diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
-index 1b130e7..eac1b88 100644
+index 1b130e7..5194a21 100644
 --- a/src/utils/widgets/output-widget.cpp
 +++ b/src/utils/widgets/output-widget.cpp
 @@ -37,6 +37,8 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
@@ -91300,7 +91343,20 @@ index 1b130e7..eac1b88 100644
  		auto platformIconLabel = new QLabel;
  		auto platformIcon = getPlatformIconFromEndpoint(endpoint);
  
-@@ -470,6 +472,27 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -45,6 +47,12 @@ OutputWidget::OutputWidget(obs_data_t *output_data, QWidget *parent) : QFrame(pa
+ 		outputLayout->addWidget(platformIconLabel);
+ 	}
+ 	outputLayout->addWidget(new QLabel(name), 1);
++	if (output_type[0] == '\0' || strcmp(output_type, "stream") == 0) {
++		keyStatus = new QLabel;
++		outputLayout->addWidget(keyStatus, 0, Qt::AlignVCenter);
++		outputLayout->addSpacing(8);
++		RefreshKeyStatus();
++	}
+ 
+ 	if (strcmp(output_type, "record") == 0) {
+ 		outputButton->setIcon(create2StateIcon(":/aitum/media/recording.svg", ":/aitum/media/record.svg"));
+@@ -470,6 +478,27 @@ bool OutputWidget::StartOutput(bool automated)
  	}
  
  	auto output_type = obs_data_get_string(settings, "type");
@@ -91328,7 +91384,66 @@ index 1b130e7..eac1b88 100644
  	if (!automated && (output_type[0] == '\0' || strcmp(output_type, "stream") == 0)) {
  
  		bool warnBeforeStreamStart =
-@@ -1494,6 +1517,19 @@ void OutputWidget::StopOutput()
+@@ -1388,6 +1417,58 @@ void OutputWidget::UpdateSettings(obs_data_t *data)
+ 	settings = data;
+ 	obs_data_addref(settings);
+ 	UpdateCanvas();
++	RefreshKeyStatus();
++}
++
++void OutputWidget::RefreshKeyStatus()
++{
++	if (!keyStatus || !settings)
++		return;
++	QString srv = QString::fromUtf8(obs_data_get_string(settings, "stream_server"));
++	if (srv.isEmpty())
++		srv = QString::fromUtf8(obs_data_get_string(settings, "server"));
++	QString key = QString::fromUtf8(obs_data_get_string(settings, "stream_key"));
++	if (key.isEmpty())
++		key = QString::fromUtf8(obs_data_get_string(settings, "key"));
++	floppa_set_key_status(keyStatus, QString::fromUtf8(obs_data_get_string(settings, "name")), srv, key);
++}
++
++void floppa_set_key_status(QLabel *dot, const QString &name, const QString &server, const QString &key)
++{
++	if (!dot)
++		return;
++	const bool tiktok = name.contains(QStringLiteral("tiktok"), Qt::CaseInsensitive) ||
++			    server.contains(QStringLiteral("tiktok"), Qt::CaseInsensitive);
++	const bool youtube = name.contains(QStringLiteral("youtube"), Qt::CaseInsensitive) ||
++			     name.compare(QStringLiteral("yt"), Qt::CaseInsensitive) == 0 ||
++			     server.contains(QStringLiteral("youtube"), Qt::CaseInsensitive);
++	QString color, tip;
++	if (server.trimmed().isEmpty() || key.trimmed().isEmpty()) {
++		color = QStringLiteral("#e5484d");
++		tip = QStringLiteral("Info missing: this output has no %1 yet. Add it in Settings, Multistream, Output. "
++				     "It is skipped when you start all outputs.")
++			      .arg(server.trimmed().isEmpty() && key.trimmed().isEmpty() ? QStringLiteral("server and stream key")
++				   : server.trimmed().isEmpty()                         ? QStringLiteral("server")
++											: QStringLiteral("stream key"));
++	} else if (tiktok) {
++		color = QStringLiteral("#f5b70a");
++		tip = QStringLiteral("Server and key are set, but TikTok gives a new server and stream key for every LIVE. "
++				     "Copy the new ones from TikTok before you go live.\n\n"
++				     "Note: a TikTok stream key for streaming apps is not open to every account. TikTok decides "
++				     "who gets access and may ask you to verify your identity. That all happens in TikTok, "
++				     "not in Floppa Studio.");
++	} else if (youtube) {
++		color = QStringLiteral("#f5b70a");
++		tip = QStringLiteral("Server and key are set. YouTube often uses a new stream key for a new stream, so check "
++				     "in YouTube Studio that the key still matches before you go live.");
++	} else {
++		color = QStringLiteral("#30a46c");
++		tip = QStringLiteral("Server and stream key are set, ready to go live.");
++	}
++	dot->setFixedSize(10, 10);
++	dot->setStyleSheet(QStringLiteral("background: %1; border-radius: 5px;").arg(color));
++	dot->setToolTip(tip);
++	dot->setAccessibleName(tip);
+ }
+ 
+ void OutputWidget::UpdateCanvas()
+@@ -1494,6 +1575,19 @@ void OutputWidget::StopOutput()
  	}
  }
  
@@ -91349,10 +91464,31 @@ index 1b130e7..eac1b88 100644
  {
  	const auto output_type = obs_data_get_string(settings, "type");
 diff --git a/src/utils/widgets/output-widget.hpp b/src/utils/widgets/output-widget.hpp
-index f10e062..c2ecefe 100644
+index f10e062..d7c4272 100644
 --- a/src/utils/widgets/output-widget.hpp
 +++ b/src/utils/widgets/output-widget.hpp
-@@ -53,6 +53,8 @@ public:
+@@ -7,6 +7,11 @@
+ #include <QTimer>
+ #include <QDateTime>
+ 
++/* Floppa Studio: colors a small dot by how ready a stream output is: red = server or key missing,
++ * yellow = set, but this platform usually needs a fresh key (TikTok every live, YouTube often), green = ready.
++ * The tooltip says what to do. */
++void floppa_set_key_status(QLabel *dot, const QString &name, const QString &server, const QString &key);
++
+ class OutputWidget : public QFrame {
+ 	Q_OBJECT
+ private:
+@@ -16,6 +21,8 @@ private:
+ 	QPushButton *outputButton = nullptr;
+ 	QPushButton *extraButton = nullptr;
+ 	QLabel *canvasLabel = nullptr;
++	QLabel *keyStatus = nullptr; // Floppa Studio: red / yellow / green stream info dot
++	void RefreshKeyStatus();
+ 	obs_output_t *output = nullptr;
+ 
+ 	std::function<void()> onStarted = nullptr;
+@@ -53,6 +60,8 @@ public:
  	bool StartOutput(std::function<void()> onStarted);
  	void StopOutput();
  	bool IsStream() const;
