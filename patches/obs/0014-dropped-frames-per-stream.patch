@@ -1,0 +1,88 @@
+diff --git a/frontend/widgets/OBSBasicStatusBar.cpp b/frontend/widgets/OBSBasicStatusBar.cpp
+index 2656c53..9c3a34d 100644
+--- a/frontend/widgets/OBSBasicStatusBar.cpp
++++ b/frontend/widgets/OBSBasicStatusBar.cpp
+@@ -205,6 +205,47 @@ void OBSBasicStatusBar::UpdateDelayMsg()
+ 
+ /* Floppa Studio: the upload shown at the bottom is the sum of every stream that is live (main stream plus all
+  * multistream outputs), not only the main one. Hovering it lists each output with its own share. */
++/* Floppa Studio: dropped frames of every live stream added up; hovering lists each platform, so a single
++ * struggling platform is easy to spot */
++static QString floppa_stream_name(obs_output_t *out)
++{
++	std::string name = obs_output_get_name(out);
++	if (name == "adv_stream" || name == "simple_stream")
++		return QStringLiteral("Main stream");
++	const std::string prefix = "Aitum Stream Suite Output ";
++	if (name.rfind(prefix, 0) == 0)
++		name = name.substr(prefix.size());
++	return QString::fromStdString(name);
++}
++
++static void FloppaUpdateDrops(QLabel *label)
++{
++	std::vector<obs_output_t *> outs;
++	obs_enum_outputs(
++		[](void *param, obs_output_t *out) {
++			if (obs_output_active(out) && (obs_output_get_flags(out) & OBS_OUTPUT_SERVICE))
++				static_cast<std::vector<obs_output_t *> *>(param)->push_back(out);
++			return true;
++		},
++		&outs);
++	long long dropped = 0, total = 0;
++	QString tip = QStringLiteral("Dropped frames per stream:");
++	for (auto out : outs) {
++		const int d = obs_output_get_frames_dropped(out);
++		const int t = obs_output_get_total_frames(out);
++		dropped += d;
++		total += t;
++		tip += QStringLiteral("\n%1: %2 (%3%)")
++			       .arg(floppa_stream_name(out), QString::number(d),
++				    QString::number(t ? (double)d / (double)t * 100.0 : 0.0, 'f', 1));
++	}
++	if (!total)
++		return;
++	label->setText(QTStr("DroppedFrames").arg(QString::number(dropped),
++						  QString::number((double)dropped / (double)total * 100.0, 'f', 1)));
++	label->setToolTip(outs.size() > 1 ? tip : QString());
++}
++
+ struct FloppaBytes {
+ 	uint64_t bytes = 0;
+ 	uint64_t time = 0;
+@@ -237,6 +278,12 @@ void OBSBasicStatusBar::UpdateBandwidth()
+ 		},
+ 		&data);
+ 
++	if (!streamOutput && !data.outs.empty()) {
++		FloppaUpdateDrops(statusWidget->ui->droppedFrames);
++		if (!statusWidget->ui->issuesFrame->isVisible())
++			statusWidget->ui->issuesFrame->show();
++	}
++
+ 	for (obs_output_t *out : data.outs) {
+ 		std::string name = obs_output_get_name(out);
+ 		const uint64_t bytes = obs_output_get_total_bytes(out);
+@@ -245,9 +292,7 @@ void OBSBasicStatusBar::UpdateBandwidth()
+ 		double kbps = 0.0;
+ 		if (it != last.end() && bytes >= it->second.bytes && t > it->second.time)
+ 			kbps = double(bytes - it->second.bytes) * 8.0 / (double(t - it->second.time) / 1e9) / 1000.0;
+-		if (name == "adv_stream" || name == "simple_stream")
+-			name = "Main stream";
+-		rows.push_back({name, kbps});
++		rows.push_back({floppa_stream_name(out).toStdString(), kbps});
+ 	}
+ 	last.swap(now);
+ 
+@@ -408,9 +453,8 @@ void OBSBasicStatusBar::UpdateDroppedFrames()
+ 		return;
+ 	}
+ 
+-	QString text = QTStr("DroppedFrames");
+-	text = text.arg(QString::number(totalDropped), QString::number(percent, 'f', 1));
+-	statusWidget->ui->droppedFrames->setText(text);
++	UNUSED_PARAMETER(percent);
++	FloppaUpdateDrops(statusWidget->ui->droppedFrames); /* Floppa Studio: every live stream, split per platform */
+ 
+ 	if (!statusWidget->ui->issuesFrame->isVisible()) {
+ 		statusWidget->ui->issuesFrame->show();

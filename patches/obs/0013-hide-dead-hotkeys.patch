@@ -1,0 +1,19 @@
+diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
+index 37f23f5..69d2ba8 100644
+--- a/frontend/settings/OBSBasicSettings.cpp
++++ b/frontend/settings/OBSBasicSettings.cpp
+@@ -2843,6 +2843,14 @@ void OBSBasicSettings::LoadHotkeySettings(obs_hotkey_id ignoreKey)
+ 	obs_enum_hotkeys(
+ 		[](void *data, obs_hotkey_id id, obs_hotkey_t *key) {
+ 			data_t &d = *static_cast<data_t *>(data);
++			/* Floppa Studio: Studio Mode is gone, so its hotkeys (Studio Mode on/off, Transition and the
++			 * quick transitions, which only work in Studio Mode) are not listed */
++			const char *hk = obs_hotkey_get_name(key);
++			if (hk && (strcmp(hk, "OBSBasic.EnablePreviewProgram") == 0 ||
++				   strcmp(hk, "OBSBasic.DisablePreviewProgram") == 0 ||
++				   strcmp(hk, "OBSBasic.Transition") == 0 ||
++				   strncmp(hk, "OBSBasic.QuickTransition.", 25) == 0))
++				return true;
+ 			if (id != get<2>(d)) {
+ 				LayoutHotkey(get<3>(d), id, key, get<0>(d), get<1>(d));
+ 			}
