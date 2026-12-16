@@ -1,7 +1,17 @@
 [
   {
+    "version": "0.6.14",
+    "notes": "Stream outputs only offer CBR and HQCBR (CQP, QVBR and HQVBR are for recordings, where they stay); the Instagram output only offers CBR, with a tooltip saying why."
+  },
+  {
+    "version": "0.7.0-beta.2",
+    "notes": "Beta: everything in 0.6.13 (Instagram uses CBR) plus the Rust source \"FINALS DATA pop-ups (native)\".",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.6.13",
-    "notes": "Instagram output always uses plain CBR: with HQCBR the bitrate fell to a few hundred kbps on calm pictures, and Instagram showed gray or frozen video and dropped the connection. Other outputs keep HQCBR."
+    "notes": "Instagram output always uses plain CBR: with HQCBR the bitrate fell to a few hundred kbps on calm pictures, and Instagram showed gray or frozen video and dropped the connection. Other outputs keep HQCBR.",
+    "date": "2026-12-16"
   },
   {
     "version": "0.7.0-beta.1",
