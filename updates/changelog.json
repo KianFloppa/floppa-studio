@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.7.2",
+    "notes": "New page Settings, Stream alerts: everything for the alerts in one place (which alerts, sounds, seconds, font, volume, test buttons), with export and import as a .txt file. The alerts source itself keeps only size and position and shows an example while its settings are open.",
+    "date": "2026-12-16"
+  },
+  {
     "version": "0.7.1",
     "notes": "Stream alerts (native): connection status and a test button in its settings, 9 built-in sounds (or your own file) for every alert or per type. Instagram output: the FPS list shows 30 (recommended for Instagram) when none was chosen.",
     "date": "2026-12-16"
