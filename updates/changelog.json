@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.4.9",
+    "notes": "The extra toolbar line is gone: no Live/Build tabs or dock mode button, the app always uses the Live layout. Add Canvas and Settings moved into the menu bar next to Help, so the window shows more of your scene."
+  },
+  {
     "version": "0.4.8",
     "notes": "New OLED style, now the default: true black windows, panels and preview, so an OLED screen switches those pixels off. Setups on the old default style switch to it once; another style you picked yourself is kept. It can be changed under Settings, Appearance. Streams never give up reconnecting (every output retries at least every 10 seconds, without a limit). Warning when the recording drive has less than 100 GB left. Multistream settings: Help removed, same background as the other pages. Outputs show a red, yellow or green dot for missing info, platforms that need a fresh key (TikTok every live, YouTube often) and ready outputs. Release Notes opens our own patch notes; About shows Floppa Studio first.",
     "date": "2026-12-16"
