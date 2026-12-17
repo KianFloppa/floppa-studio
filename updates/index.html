@@ -20,7 +20,7 @@
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="preload" href="/fonts/chakra-petch-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/site.css?v=1ef9436621">
+<link rel="stylesheet" href="/assets/site.css?v=ae7bfaebab">
 <link rel="stylesheet" href="/assets/kf-footer.css?v=08cb78d0fd">
 <meta name="msvalidate.01" content="9A0A752A0233CA00ADC194C65C154B3F">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Floppa Studio", "url": "https://floppastudio.pages.dev/", "author": {"@type": "Person", "name": "KianFloppa", "url": "https://kianfloppa.pages.dev/"}}</script>
@@ -37,7 +37,7 @@
 <div class="wrap hero">
 <div class="hero-text">
 <h1>Stream everywhere. Nothing&nbsp;extra.</h1>
-<p class="lede">Floppa Studio is built from OBS Studio, with multistreaming and a vertical canvas built in. Parts a gaming PC can't use are left out, and it sends no data about you. Game capture keeps the official, signed files that anti-cheats allow.</p>
+<p class="lede">Floppa Studio is built from OBS Studio, with multistreaming and a vertical canvas built in, and native sources for your alerts and chat instead of the heavy browser sources other OBS setups use. Parts a gaming PC can't use are left out, and it sends no data about you. Game capture keeps the official, signed files that anti-cheats allow.</p>
 <div class="hero-cta"><a class="btn-dl" href="/download/">Download for Windows</a> <a class="btn-src" href="https://github.com/KianFloppa/floppa-studio" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Source code</a></div>
 <div class="open"><span>Open source, GPL-2.0</span><span>No account, no ads</span><span>Your OBS stays untouched</span></div>
 <p class="meta">Version 0.7.5, updated 16 December 2026. 141 MB installer for Windows 10 and 11 (64-bit), no admin rights needed. Built from OBS Studio 33.0.3 and Aitum Stream Suite 1.2.6.</p>
@@ -45,7 +45,7 @@
 <div class="app" aria-label="Example: one stream sent to several platforms">
 <div class="app-bar"><img src="/icon.png" alt="" width="18" height="18">Floppa Studio</div>
 <div class="canvas-row"><div class="wide">Main canvas 2560x1440</div><div class="tall">Vertical 720x1280</div></div>
-<ul class="app-rows"><li class="on"><span class="switch"></span><span class="row-name"><span class="out-tag tw">TTV</span>Twitch<span class="row-state">Main canvas, H.264</span></span></li><li class="on"><span class="switch"></span><span class="row-name"><span class="out-tag yt">YT</span>YouTube<span class="row-state">Main canvas, AV1</span></span></li><li class="on"><span class="switch"></span><span class="row-name"><span class="out-tag kk">KICK</span>Kick<span class="row-state">Main canvas, 720p</span></span></li><li class="on"><span class="switch"></span><span class="row-name"><span class="out-tag tt">TT</span>TikTok<span class="row-state">Main canvas, HEVC</span></span></li><li class=""><span class="switch"></span><span class="row-name"><span class="out-tag ig">IG</span>Instagram<span class="row-state">Vertical canvas, off</span></span></li></ul>
+<ul class="app-rows"><li class="on"><span class="switch"></span><span class="row-name"><span class="out-tag tw">TTV</span>Twitch<span class="row-state">Main canvas, H.264</span></span><span class="row-live ok"><i></i>6,000 kbps</span></li><li class="on"><span class="switch"></span><span class="row-name"><span class="out-tag yt">YT</span>YouTube<span class="row-state">Main canvas, AV1</span></span><span class="row-live ok"><i></i>9,000 kbps</span></li><li class="on"><span class="switch"></span><span class="row-name"><span class="out-tag kk">KICK</span>Kick<span class="row-state">Main canvas, 720p</span></span><span class="row-live ok"><i></i>4,500 kbps</span></li><li class="on"><span class="switch"></span><span class="row-name"><span class="out-tag tt">TT</span>TikTok<span class="row-state">Vertical canvas, HEVC</span></span><span class="row-live wait"><i></i>Connecting</span></li><li class=""><span class="switch"></span><span class="row-name"><span class="out-tag ig">IG</span>Instagram<span class="row-state">Vertical canvas, 30 fps</span></span><span class="row-live off"><i></i>Off</span></li></ul>
 </div>
 </div>
 <div class="wrap"><div class="bignums"><div class="bignum"><b>70,000+</b><strong>lines of old code gone</strong><span>About a fifth of the Windows code of OBS Studio is not in Floppa Studio: less to load, less that can break.</span></div><div class="bignum"><b>1 instead of 5</b><strong>internet requests at start</strong><span>OBS with Aitum makes five requests at every start (updates, What&#x27;s New, two lists, Aitum&#x27;s check). Floppa Studio reads one version number and sends nothing.</span></div><div class="bignum"><b>42</b><strong>outdated parts removed</strong><span>Settings and features for Windows 7 PCs, TV studios and hardware a gaming PC doesn&#x27;t have, all listed on this page.</span></div></div><p class="small">How these are counted and everything that changed: <a href="/vs-obs/">Floppa Studio vs OBS Studio</a>.</p></div>
@@ -53,13 +53,13 @@
 <a class="fact" href="/features/#multistream"><b>Multistream built in</b><span>Twitch, YouTube, Kick, TikTok and more at once from one app, each with its own encoder, bitrate and resolution.</span></a>
 <a class="fact" href="/features/#vertical"><b>Vertical canvas</b><span>A second 9:16 canvas with its own scenes for TikTok, Instagram Live and Shorts, next to your normal stream.</span></a>
 <a class="fact" href="/anti-cheat/"><b>Game capture anti-cheats allow</b><span>The official, signed OBS capture files of the same version, checked during every build.</span></a>
-<a class="fact" href="/vs-obs/"><b>Nothing extra</b><span>No NVIDIA or Intel parts on an AMD PC, no capture card drivers you don't have, no scripts, no virtual camera.</span></a>
+<a class="fact" href="/features/#native"><b>Alerts and chat, no browser</b><span>Your alerts and your chat from every platform are native sources, not the heavy browser sources other OBS setups use, so no hidden browser costs CPU and memory while you play.</span></a>
 <a class="fact" href="/privacy/"><b>No data sent</b><span>No crash or log uploads, no install ID sent anywhere, no online docks. It only reads the newest version number from this site.</span></a>
-<a class="fact" href="/download/#install"><b>Next to your OBS</b><span>Settings stay in the app's own folder, so your OBS install and its scenes stay exactly as they are.</span></a>
+<a class="fact" href="/features/#long-streams"><b>Made for long streams</b><span>Never stops reconnecting after a drop, warns when the recording drive gets low, shows your stream delay, and is true OLED black by default.</span></a>
 </div></div>
 <div class="wrap"><a class="companion" href="https://floppastreamchat.pages.dev" rel="noopener">
 <img src="/streamchat.png" alt="Floppa StreamChat logo" width="72" height="72">
-<span class="companion-text"><b>Floppa StreamChat</b><span>Chat from Twitch, YouTube, Kick, TikTok and Instagram in one window, with its own chat overlay for your stream. Made to go with Floppa Studio.</span></span>
+<span class="companion-text"><b>Floppa StreamChat</b><span>Chat from Twitch, YouTube, Kick, TikTok and Instagram in one window. Its chat and your alerts show in Floppa Studio as native sources, no browser source needed. Made to go with Floppa Studio.</span></span>
 <span class="btn-line">Get Floppa StreamChat</span>
 </a></div>
 <div class="wrap"><div class="support">

@@ -209,6 +209,12 @@ DIFF = [
     ("Aitum version check (sent an install ID, showed partner ads)", "with the plugin", "taken out"),
     ("Aitum online docks (chat, activity, info, portal, overlays)", "with the plugin", "taken out"),
     ("Twitch and YouTube account login", "yes", "not included; stream keys work as usual"),
+    ("Stream alerts", "browser source (for example StreamElements)", "native source, no browser runs for it (with Floppa StreamChat)"),
+    ("Chat on stream", "browser source (for example ChatIS)", "native source, no browser runs for it (with Floppa StreamChat)"),
+    ("Reconnecting after a drop", "stops after 25 tries", "never stops, at least every 10 seconds"),
+    ("AMD encoder settings", "keyframes, preset, profile and B-frames to fill in yourself", "set to the best values for you (expert fields in Settings, Advanced)"),
+    ("Default style", "dark grey", "OLED: true black"),
+    ("Stream status", "one status for the main stream", "a dot per platform: green with the speed, yellow while connecting or the delay fills, red while reconnecting"),
     ("Input overlay (keys, mouse, controller on stream)", "plugin to install", "built in (Floppa Input Overlay)"),
     ("Spout2 output (share the picture with other apps)", "plugin to install", "built in (official Off World Live plugin)"),
     ("Program name, texts and icon", "OBS", "FloppaStudio.exe, Floppa Studio texts in English, own icon"),
@@ -217,7 +223,7 @@ DIFF = [
     ("Auto-Configuration Wizard", "first start, Tools menu, new profiles", "taken out; Floppa Studio comes with its own settings, 60 FPS"),
     ("OpenGL renderer (fallback for old PCs)", "selectable", "taken out; always Direct3D 11"),
     ("Ignore streaming service recommendations", "checkbox", "taken out; the platforms' limits are always followed"),
-    ("Downscale filters", "Bilinear, Area, Bicubic, Lanczos", "Lanczos (default) and Bicubic"),
+    ("Downscale filters", "Bilinear, Area, Bicubic, Lanczos", "always Lanczos, the sharpest"),
     ("FPS choices", "10 values, whole and fractional numbers", "30, 60 or your own whole number"),
     ("Deinterlacing", "8 modes for interlaced video", "taken out"),
     ("Window capture methods", "Automatic, Windows Graphics Capture, BitBlt", "Windows Graphics Capture only"),
@@ -241,15 +247,19 @@ def diff_table():
 
 
 def home():
-    outs = [("on", "tw", "TTV", "Twitch", "Main canvas, H.264"), ("on", "yt", "YT", "YouTube", "Main canvas, AV1"),
-            ("on", "kk", "KICK", "Kick", "Main canvas, 720p"), ("on", "tt", "TT", "TikTok", "Main canvas, HEVC"),
-            ("", "ig", "IG", "Instagram", "Vertical canvas, off")]
+    # an example (not anyone's real setup): each output with its status dot like in the app's Outputs dock
+    outs = [("on", "tw", "TTV", "Twitch", "Main canvas, H.264", "ok", "6,000 kbps"),
+            ("on", "yt", "YT", "YouTube", "Main canvas, AV1", "ok", "9,000 kbps"),
+            ("on", "kk", "KICK", "Kick", "Main canvas, 720p", "ok", "4,500 kbps"),
+            ("on", "tt", "TT", "TikTok", "Vertical canvas, HEVC", "wait", "Connecting"),
+            ("", "ig", "IG", "Instagram", "Vertical canvas, 30 fps", "off", "Off")]
     rows = "".join(f'<li class="{c}"><span class="switch"></span><span class="row-name"><span class="out-tag {t}">{e(tag)}</span>{e(n)}'
-                   f'<span class="row-state">{e(s)}</span></span></li>' for c, t, tag, n, s in outs)
+                   f'<span class="row-state">{e(s)}</span></span><span class="row-live {d}"><i></i>{e(k)}</span></li>'
+                   for c, t, tag, n, s, d, k in outs)
     main = f"""<div class="wrap hero">
 <div class="hero-text">
 <h1>Stream everywhere. Nothing&nbsp;extra.</h1>
-<p class="lede">Floppa Studio is built from OBS Studio, with multistreaming and a vertical canvas built in. Parts a gaming PC can't use are left out, and it sends no data about you. Game capture keeps the official, signed files that anti-cheats allow.</p>
+<p class="lede">Floppa Studio is built from OBS Studio, with multistreaming and a vertical canvas built in, and native sources for your alerts and chat instead of the heavy browser sources other OBS setups use. Parts a gaming PC can't use are left out, and it sends no data about you. Game capture keeps the official, signed files that anti-cheats allow.</p>
 <div class="hero-cta"><a class="btn-dl" href="/download/">Download for Windows</a> <a class="btn-src" href="{GITHUB}" rel="noopener">{GH_SVG}Source code</a></div>
 <div class="open"><span>Open source, GPL-2.0</span><span>No account, no ads</span><span>Your OBS stays untouched</span></div>
 <p class="meta">{e(DL_META)} Built from OBS Studio {OBS_VER} and Aitum Stream Suite {AITUM_VER}.</p>
@@ -265,13 +275,13 @@ def home():
 <a class="fact" href="/features/#multistream"><b>Multistream built in</b><span>Twitch, YouTube, Kick, TikTok and more at once from one app, each with its own encoder, bitrate and resolution.</span></a>
 <a class="fact" href="/features/#vertical"><b>Vertical canvas</b><span>A second 9:16 canvas with its own scenes for TikTok, Instagram Live and Shorts, next to your normal stream.</span></a>
 <a class="fact" href="/anti-cheat/"><b>Game capture anti-cheats allow</b><span>The official, signed OBS capture files of the same version, checked during every build.</span></a>
-<a class="fact" href="/vs-obs/"><b>Nothing extra</b><span>No NVIDIA or Intel parts on an AMD PC, no capture card drivers you don't have, no scripts, no virtual camera.</span></a>
+<a class="fact" href="/features/#native"><b>Alerts and chat, no browser</b><span>Your alerts and your chat from every platform are native sources, not the heavy browser sources other OBS setups use, so no hidden browser costs CPU and memory while you play.</span></a>
 <a class="fact" href="/privacy/"><b>No data sent</b><span>No crash or log uploads, no install ID sent anywhere, no online docks. It only reads the newest version number from this site.</span></a>
-<a class="fact" href="/download/#install"><b>Next to your OBS</b><span>Settings stay in the app's own folder, so your OBS install and its scenes stay exactly as they are.</span></a>
+<a class="fact" href="/features/#long-streams"><b>Made for long streams</b><span>Never stops reconnecting after a drop, warns when the recording drive gets low, shows your stream delay, and is true OLED black by default.</span></a>
 </div></div>
 <div class="wrap"><a class="companion" href="{STREAMCHAT}" rel="noopener">
 <img src="/streamchat.png" alt="Floppa StreamChat logo" width="72" height="72">
-<span class="companion-text"><b>Floppa StreamChat</b><span>Chat from Twitch, YouTube, Kick, TikTok and Instagram in one window, with its own chat overlay for your stream. Made to go with Floppa Studio.</span></span>
+<span class="companion-text"><b>Floppa StreamChat</b><span>Chat from Twitch, YouTube, Kick, TikTok and Instagram in one window. Its chat and your alerts show in Floppa Studio as native sources, no browser source needed. Made to go with Floppa Studio.</span></span>
 <span class="btn-line">Get Floppa StreamChat</span>
 </a></div>
 <div class="wrap"><div class="support">
@@ -375,8 +385,30 @@ def features():
 <p>Send your stream to Twitch, YouTube, Kick, TikTok and any other RTMP service at the same time, from one app. Each output gets its own encoder, bitrate and resolution, for example AV1 at 1440p for YouTube and H.264 at 720p for Kick. Outputs can share one encoder where the settings allow it, which saves work on the graphics card.</p>
 <h2 id="vertical">Vertical canvas</h2>
 <p>A second 9:16 canvas with its own scenes and sources, next to your normal 16:9 stream. Stream it to TikTok, Instagram Live or YouTube Shorts while the main stream runs, or record it for clips.</p>
+<h2 id="native">Floppa Native: alerts and chat without browser sources</h2>
+<p>Alerts and chat are usually browser sources in OBS: each one runs a hidden web browser while you play, which costs CPU and memory. Floppa Native sources are drawn by Floppa Studio itself, written in Rust, so no browser runs for them.</p>
+<ul class="ticks">
+<li><b>Stream alerts</b><span>Subs, gift subs, raids, bits, follows, Super Chats, memberships and TikTok gifts, with the platform's icon. Settings, Stream alerts has everything in one place: seconds on screen, font, volume, 9 built-in sounds or your own file per alert type, a test alert, and Export and Import as a .txt file. Every alerts source in every scene uses that one setup.</span></li>
+<li><b>Chat on stream</b><span>Your chat from Twitch, YouTube, Kick, TikTok and Instagram together, with platform icons, badges and emotes (animated ones too), set up like a ChatIS link: size, font, shadow, outline, fade-out time, hide bots and !commands. Deleted messages, timeouts and bans disappear from it too.</span></li>
+<li><b>FINALS DATA pop-ups</b><span>The FINALS DATA app's rank pop-ups and lobby ranks panel, drawn by Floppa Studio instead of a browser source.</span></li>
+</ul>
+<p>Alerts and chat come from <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a> running on the same PC. Both apps also work fully on their own.</p>
 <h2 id="instagram">Instagram Live</h2>
-<p>Instagram Live from a PC needs a public professional account with at least 1,000 followers and the Live Producer on instagram.com, and it gives a new stream key every time. Floppa Studio adds a remote request for that: <code>set_output_target</code> sets the server and key of a stream output and can start it right away (Aitum's obs-websocket requests). <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a> uses it: on its Instagram Live page, paste the stream URL and key from Live Producer and press Go live, and the Instagram comments show in its chat. End the live on Instagram first, then press Stop.</p>
+<p>Instagram Live from a PC needs a public professional account with at least 1,000 followers and the Live Producer on instagram.com, and it gives a new stream key every time. Floppa Studio sets up the rest by itself every time the Instagram output starts: the whole 16:9 game turned to 9:16 (switchable live to an upright middle crop), a constant bitrate (CBR, which Instagram needs to keep the picture from freezing or going gray), 30 fps as Instagram recommends, and audio Instagram takes. In the Add Stream Output list, Instagram has a guided page with links to where the stream URL and key are.</p>
+<p>With <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a>, paste the stream URL and key from Live Producer on its Instagram Live page and press Go live: Floppa Studio starts the output (through the <code>set_output_target</code> request it adds to obs-websocket), and the Instagram comments show in StreamChat's chat. End the live on Instagram first, then press Stop.</p>
+<h2 id="status">Live status for every platform</h2>
+<p>Every stream output in the Outputs dock has a dot that shows what is really happening: green when the platform took your stream key and receives the video (the tooltip shows the speed in kbps), yellow while it connects or the stream delay fills, and while it ends, red while it reconnects or nothing was sent for 2 seconds. Before you go live, it reminds you which outputs still need their details or a fresh stream key (Instagram gives a new one for every live).</p>
+<h2 id="long-streams">Made for long streams</h2>
+<ul class="ticks">
+<li><b>Never stops reconnecting</b><span>After a drop, the main stream and every platform keep trying again, at least every 10 seconds, for as long as it takes. OBS stops after 25 tries.</span></li>
+<li><b>Low disk space warning</b><span>When the drive you record to has less than 100 GB left during a recording, a warning shows once, without stopping anything or getting in the way of the game.</span></li>
+<li><b>Stream delay always shown</b><span>With a stream delay on, the bottom bar always shows it (for example "Delay (15 sec)"), not only while live.</span></li>
+<li><b>OLED style by default</b><span>Windows, panels, docks and the preview background are true black, so an OLED screen switches those pixels off. Buttons, borders and text use dark grey steps so everything stays readable.</span></li>
+</ul>
+<h2 id="encoder">AMD encoder settings that set themselves</h2>
+<p>Keyframes every 2 seconds as Twitch, YouTube and Kick ask for, the best preset (the encoder steps down by itself if your graphics card can't keep up), H.264 profile High, B-frames where they make the picture sharper, and Pre-Analysis off because it costs game FPS for a very small gain. Stream outputs only offer the constant-bitrate modes platforms want (CBR and HQCBR). Settings, Advanced, "Show expert encoder options" brings every field back.</p>
+<h2 id="updates">Updates that don't interrupt your game</h2>
+<p>Check For Updates answers with a small overlay in the corner of the screen with a sound. It never takes the focus or brings Floppa Studio to the front, so a game keeps running. When an update is out, Floppa Studio asks UPDATE NOW or SKIP VERSION at its next start, downloads with a progress window and starts the new version by itself.</p>
 <h2 id="spout">Spout2 output built in</h2>
 <p>Share the Floppa Studio picture with other apps on the same PC over Spout2, with no delay and no extra encoding, for example for a VTuber app, a second program or a projector tool. It's the official Off World Live plugin {SPOUT_VER}, signed by them and checked during every build. Tools &gt; Spout Output Settings.</p>
 <h2 id="input-overlay">Input overlay built in</h2>
@@ -387,7 +419,7 @@ def features():
 <h2>What stays</h2>
 <ul class="ticks">{kept}</ul>
 <h2>Chat</h2>
-<p>Floppa Studio has no chat built in: Aitum's chat docks are left out, and the Twitch and YouTube chat docks aren't included. Chat from Twitch, YouTube, Kick, TikTok and Instagram in one window, with its own overlay for your stream, is what <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a> does.</p>
+<p>Reading and answering chat happens in <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a>: Twitch, YouTube, Kick, TikTok and Instagram in one window. Floppa Studio shows that chat on stream with its native <a href="#native">StreamChat chat source</a>. Aitum's online chat docks and the Twitch and YouTube chat docks aren't included.</p>
 <h2>Good to know</h2>
 <ul class="ticks">
 <li><b>Windows 10 and 11, 64-bit</b><span>Built and tested for gaming PCs with an AMD graphics card; x264 works on any PC.</span></li>
@@ -462,6 +494,9 @@ def vs_obs():
 <li><b>One place to go live</b><span>The Outputs dock lists only the platforms, and Start All starts every one that has a stream key. No Studio Mode, no built-in rows to mix up.</span></li>
 <li><b>Fewer ways to break a stream</b><span>Settings that only exist for old PCs, TV gear or to get around platform limits are gone, so they can't be picked by mistake.</span></li>
 <li><b>Nothing in the background</b><span>No uploads, no install ID, no hidden online pages. The only request is reading the newest version number from this site.</span></li>
+<li><b>Alerts and chat without a hidden browser</b><span>Native sources draw your alerts and your chat, instead of browser sources that each run a web browser while you play (<a href="/features/#native">details</a>).</span></li>
+<li><b>Never stops reconnecting</b><span>After a drop, the main stream and every platform keep trying, at least every 10 seconds, for as long as it takes. OBS stops after 25 tries.</span></li>
+<li><b>Updates that don't interrupt your game</b><span>Update checks answer with a small overlay in the corner of the screen that never takes the focus, so your game keeps running.</span></li>
 <li><b>Small updates you can watch</b><span>Updates come inside the app with a progress window, and when the browser engine hasn't changed the download is {upd} instead of the whole app.</span></li>
 <li><b>Same game capture</b><span>The official, signed OBS capture files of the same version, so anti-cheats treat it like OBS (<a href="/anti-cheat/">details</a>).</span></li>
 </ul>
