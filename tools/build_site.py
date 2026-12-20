@@ -416,23 +416,23 @@ BIG_NUMBERS = [
 REMOVED_TOTAL = 42
 
 VS_GROUPS = [
-    ("Made for PCs from the Windows 7 era", "Every PC that streams today has Direct3D 11 and Windows Graphics Capture. These only kept OBS starting on very old PCs.",
-     ["OpenGL renderer", "BitBlt window capture and the old display capture", "Windows 7 and 8 code",
-      "Game capture's SLI/Crossfire mode", "Safe Mode after a crash"]),
-    ("Made for TV and broadcast studios", "Interlaced video, TV frame rates and studio capture cards never come up on a stream.",
-     ["Deinterlacing (8 modes)", "TV and film frame rates (29.97, 59.94 and others)", "44.1 kHz audio",
-      "AJA and DeckLink capture cards", "SRT and RIST streaming"]),
-    ("Hardware an AMD gaming PC doesn't have", "Built for AMD graphics cards. The AMD encoders (H.264, HEVC, AV1) and x264 stay.",
-     ["NVIDIA NVENC and NVIDIA effects", "Intel QuickSync"]),
-    ("Things that send data in the background", "Floppa Studio sends nothing. The only request is reading the newest version number at start.",
-     ["Log and crash log upload", "OBS's updater and the What's New window", "Aitum's version check (install ID and partner ads)",
-      "Aitum's online docks (each one a hidden browser page)", "Service and capture list downloads"]),
-    ("Options that only make a stream fail", "A stream that goes over a platform's limit gets refused.",
-     ["Ignore streaming service recommendations", "Audio bitrates under 128 kbps"]),
-    ("Whole systems most streamers never open", "Each one is a second way to do the same thing, or something you set up once and forget.",
-     ["Studio Mode", "The Auto-Configuration Wizard", "Lua and Python scripts", "Virtual camera",
-      "VLC source, VST plugins and WebRTC output", "Twitch and YouTube account login (stream keys work as usual)",
-      "Automatic Scene Switcher and Captions"]),
+    ("Old-PC leftovers", "Every PC that streams today has Direct3D 11 and Windows Graphics Capture. These only kept OBS starting on very old PCs.",
+     ["OpenGL renderer", "BitBlt capture", "Windows 7 and 8 code",
+      "SLI/Crossfire mode", "Safe Mode"]),
+    ("TV studio gear", "Interlaced video, TV frame rates and studio capture cards never come up on a stream.",
+     ["Deinterlacing", "29.97 and 59.94 FPS", "44.1 kHz audio",
+      "AJA and DeckLink cards", "SRT and RIST"]),
+    ("Other hardware", "Built for AMD graphics cards. The AMD encoders (H.264, HEVC, AV1) and x264 stay.",
+     ["NVIDIA NVENC and effects", "Intel QuickSync"]),
+    ("Background data", "Floppa Studio sends nothing. The only request is reading the newest version number at start.",
+     ["Log uploads", "OBS updater, What's New", "Aitum check and ads",
+      "Aitum online docks", "List downloads"]),
+    ("Stream breakers", "A stream that goes over a platform's limit gets refused.",
+     ["Ignore platform limits", "Audio under 128 kbps"]),
+    ("Rarely used extras", "Each one is a second way to do the same thing, or something you set up once and forget.",
+     ["Studio Mode", "Setup wizard", "Lua and Python scripts", "Virtual camera",
+      "VLC, VST and WebRTC", "Account login",
+      "Scene Switcher, Captions"]),
 ]
 
 
@@ -445,7 +445,7 @@ def big_numbers(link=False):
 
 
 def vs_obs():
-    groups = "".join(f'<h3>{e(t)}</h3><p>{e(why)}</p><ul class="chips">' + "".join(f"<li>{e(i)}</li>" for i in items) + "</ul>" for t, why, items in VS_GROUPS)
+    groups = '<div class="outgrid">' + "".join(f'<div class="outcard"><b>{len(items)}</b><h3>{e(t)}</h3><ul>' + "".join(f"<li>{e(i)}</li>" for i in items) + "</ul></div>" for t, why, items in VS_GROUPS) + "</div>"
     kept = ", ".join(KEPT)
     upd = f"about {REL['updateSizeMB']:.0f} MB" if REL and REL.get("updateSizeMB") else "small"
     main = f"""<div class="wrap narrow prose">
@@ -464,7 +464,7 @@ def vs_obs():
 </ul>
 <p>They update together with the app, so a new version never leaves a plugin behind.</p>
 <h2 id="taken-out">Taken out, and why</h2>
-<p>Removed from the code, not just hidden.</p>
+<p>Removed from the code, not just hidden: parts for old PCs, TV studios and other hardware, anything that sends data, and settings that only make a stream fail.</p>
 {groups}
 <p>Plus {REMOVED_TOTAL - sum(len(i) for _, _, i in VS_GROUPS)} smaller ones, like extra text and image formats and example files, in the <a href="/patch-notes/">patch notes</a>.</p>
 <p class="small">Every change, version by version, is in the <a href="/patch-notes/">patch notes</a>; the source code and every build log are on <a href="{GITHUB}" rel="noopener">GitHub</a>.</p>
