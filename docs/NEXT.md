@@ -12,4 +12,4 @@ Ask Kian one at a time. Nothing here is approved yet.
 6. Code signing for FloppaStudio-Setup.exe (SmartScreen "unknown publisher"): research the cheapest certificate.
 7. Multistream settings as a tab inside Settings (rebuild Aitum's settings window in the OBS settings dialog).
 
-Kian's advice given 2026-12-16: don't do long streams on Floppa Studio before the test round.
+Advice given to Kian 2026-12-16: no long streams on Floppa Studio before the test round.
