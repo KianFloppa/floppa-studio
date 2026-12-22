@@ -1,42 +1,42 @@
 {
  "/": {
   "date": "2026-12-22",
-  "hash": "666e49cf287a8d27adbd72b711e46178c74d0171ad283d79e516ae54b3495b2c"
+  "hash": "d473c7cc39db2397f859216b67dfacb49168fc216ff10068925fead128c2c585"
  },
  "/anti-cheat/": {
   "date": "2026-12-22",
-  "hash": "c03045ec835cdcdc688d6cd320945b0d937660da6c1196a1fe67468b59b929ff"
+  "hash": "6a20008a9d6e07b69263720f96c6757bd731ee4ceb159d1edb1d82444d8d524a"
  },
  "/contact/": {
   "date": "2026-12-22",
-  "hash": "a95cb0f34437c9199c3522b1e14bd7abc4151522f48732f71b9f1ad386a48c11"
+  "hash": "b1169e909f76aa1a014e70d678e80073585dff29a54e3115641068c983f6efed"
  },
  "/download/": {
   "date": "2026-12-22",
-  "hash": "078e00bad9ae626469690826e6ead3cf7f402b511355c52ce8acd4d86312d41a"
+  "hash": "3a12a86937e974b79e076c675e3a21e5e7f7b23784953a86f2e39d331ae4d0e8"
  },
  "/features/": {
   "date": "2026-12-22",
-  "hash": "7d2692954168e6fe9e86928066a05bbd17dc54bac482e28d97c6e276e7f59aa7"
+  "hash": "a3090d18941e7b555e716bcd8eac12c8b9f10459ab6537692b23b218453ee0d5"
  },
  "/legal/": {
   "date": "2026-12-22",
-  "hash": "17101f66e4384ada810388a33f1b1faa7c7860b5e58ec7d326e8dc35716843d5"
+  "hash": "83201e3821412470a1bd8199957c39a50ae1504cabf7d1600cfb07e124a9d9fc"
  },
  "/patch-notes/": {
   "date": "2026-12-22",
-  "hash": "e81bd17c05a8a4ca85c36e7a6192b8dcab25a2cec9f0a2a07f532c4231638973"
+  "hash": "2e4f41e3f7773369a2236db8f028719e5b6aad28b271c6e320093fd38a20dd2b"
  },
  "/privacy/": {
   "date": "2026-12-22",
-  "hash": "90c7822b0caf103edd74dd3fe30e0bffe2e5ed34a49917981e543fa9e2c04f8c"
+  "hash": "bc154bac418bc2ed5f0025d6b422ad82f7fbe6f8ba1b3a17374cec5a718d13e8"
  },
  "/questions/": {
   "date": "2026-12-22",
-  "hash": "bb8187c8c4ce656b6e2481f769523c5ad4d2b7e40d258c4aaf224b3b7df54f85"
+  "hash": "ceb833ecc1680dd1473c07f769d4726cd4fc53b8c611ac37c1db379868d6c331"
  },
  "/vs-obs/": {
   "date": "2026-12-22",
-  "hash": "f6a2b3bad2df754456ab629f8153dd869aa092d7630180777da457bce97a8a2c"
+  "hash": "f17554b67434fc02b575a35d0a52551f5d55c14f3799cca956484923c6933d7a"
  }
 }
