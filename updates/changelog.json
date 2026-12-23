@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.8.0-beta.1",
+    "notes": "Beta: new built-in sources: Input overlay (native) with key layouts, mouse and pressed colors, and Talking picture (native) that moves your own character's mouth while you talk.",
+    "date": "2026-12-23"
+  },
+  {
     "version": "0.7.5",
     "notes": "Stream alerts: the platform icon on the alert card instead of the TW / YT text (text as the fallback).",
     "date": "2026-12-16"
