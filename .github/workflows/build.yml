@@ -145,7 +145,7 @@ jobs:
       - name: Packages
         run: |
           pacman -Syu --noconfirm --needed base-devel git cmake ninja ccache rust python curl pkgconf file \
-            qt6-base qt6-svg qt6-wayland ffmpeg x264 jansson mbedtls zlib freetype2 fontconfig libfdk-aac \
+            qt6-base qt6-svg qt6-wayland ffmpeg x264 jansson mbedtls3 zlib freetype2 fontconfig libfdk-aac \
             libx11 libxcb libxcomposite libxdamage libxext libxfixes libxinerama libxkbcommon libxkbfile libxrandr libxss \
             pipewire libpipewire libpulse alsa-lib jack2 sndio speexdsp rnnoise v4l-utils libva libdrm libglvnd mesa \
             pciutils systemd-libs util-linux-libs glib2 wayland wayland-protocols extra-cmake-modules \
