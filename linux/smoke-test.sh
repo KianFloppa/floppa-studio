@@ -56,7 +56,19 @@ mkdir -p /tmp/shots /tmp/shots-sw && chown tester /tmp/shots /tmp/shots-sw /tmp/
 su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots" || true
 cp /tmp/shots/* "$OUT"/ || true
 cp "$C"/logs/*.txt "$OUT"/app-log.txt || true
-sed -i 's/^\[General\]$/[General]\nBrowserHWAccel=false/' "$C/user.ini"
+# second run with browser hardware acceleration off (a setting in global.ini)
+python - "$C/global.ini" <<'PY'
+import configparser, sys
+c = configparser.ConfigParser(interpolation=None, strict=False)
+c.optionxform = str
+c.read(sys.argv[1], encoding='utf-8-sig')
+if not c.has_section('General'):
+    c.add_section('General')
+c.set('General', 'BrowserHWAccel', 'false')
+with open(sys.argv[1], 'w', encoding='utf-8') as f:
+    c.write(f, space_around_delimiters=False)
+PY
+chown -R tester "$H"
 su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots-sw" || true
 cp /tmp/shots-sw/idle.png "$OUT"/idle-no-hwaccel.png || true
 echo "----- app log"; cat "$OUT"/app-log.txt || cat "$OUT"/stdout.txt
@@ -66,3 +78,7 @@ test -f "$OUT/alive.txt"
 for m in aitum-stream-suite obs-browser floppa-native linux-pipewire linux-pulseaudio; do
   grep -q "    $m.so" "$OUT/app-log.txt" || { echo "NOT LOADED: $m"; exit 1; }
 done
+# the browser source (a red page) must be on screen with hardware acceleration off
+RED=$(magick "$OUT/idle-no-hwaccel.png" -fill black +opaque '#ff0000' -fill white -opaque '#ff0000' -format '%[fx:int(mean*w*h)]' info:)
+echo "red pixels of the browser source: $RED"
+test "$RED" -gt 5000
