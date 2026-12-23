@@ -5,6 +5,7 @@
     python3 tools/build_site.py
 
 release.json is what the download page, the setup script floppa_studio.bat and the app's update notice read.
+A Linux build (build-info-linux.json) writes updates/linux.json and linux-beta.json.
 A beta (version like 0.6.0-beta.2) writes updates/beta.json instead: only apps with "Get beta versions" on read it,
 the download page and release.json stay on the stable version.
 """
@@ -20,8 +21,19 @@ rel = {"version": info["version"], "date": date, "sha256": info["sha256"], "size
        "obs": info["obs"], "aitum": info["aitum"],
        **({"base": info["base"], "updateSha256": info["updateSha256"], "updateSizeMB": info["updateSizeMB"]} if info.get("base") else {}),
        **({"setupSha256": info["setupSha256"], "setupSizeMB": info["setupSizeMB"]} if info.get("setupSha256") else {})}
-name = "beta.json" if "-beta." in info["version"] else "release.json"
-(ROOT / "updates" / name).write_text(json.dumps(rel, indent=1) + "\n", encoding="utf-8")
+beta = "-beta." in info["version"]
+if info.get("platform") == "linux":
+    # its own files. While there is no stable Linux version, linux.json names the newest test version too:
+    # the app always reads it
+    stable = ROOT / "updates" / "linux.json"
+    names = ["linux-beta.json"]
+    if not beta or not stable.exists() or "-beta." in json.loads(stable.read_text(encoding="utf-8"))["version"]:
+        names.append("linux.json")
+else:
+    names = ["beta.json" if beta else "release.json"]
+for name in names:
+    (ROOT / "updates" / name).write_text(json.dumps(rel, indent=1) + "\n", encoding="utf-8")
+name = names[0]
 log = json.loads((ROOT / "updates" / "changelog.json").read_text(encoding="utf-8"))
 for x in log:
     if x["version"] == info["version"] and not x.get("date"):

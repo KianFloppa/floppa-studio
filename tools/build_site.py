@@ -68,7 +68,7 @@ def _ver_key(v):
 
 
 _BETA_PATH = OUT / "beta.json"
-_OUT_VERS = [json.loads(p.read_text(encoding="utf-8"))["version"] for p in (REL_PATH, _BETA_PATH) if p.exists()]
+_OUT_VERS = [json.loads(p.read_text(encoding="utf-8"))["version"] for p in (REL_PATH, _BETA_PATH, OUT / "linux-beta.json") if p.exists()]
 if _OUT_VERS:
     _newest = max(_OUT_VERS, key=_ver_key)
     LOG = [x for x in LOG if _ver_key(x["version"]) <= _ver_key(_newest)]
@@ -282,6 +282,23 @@ def install_steps():
 </ol>"""
 
 
+def linux_download():
+    path = OUT / "linux-beta.json"
+    if not path.exists():
+        return ""
+    rel = json.loads(path.read_text(encoding="utf-8"))
+    v = rel["version"]
+    pkg = "floppa-studio-linux-x86_64.pkg.tar.zst"
+    test = " test version" if "-beta." in v else ""
+    return f"""<h2 class="sub" id="linux">Linux (Arch, CachyOS){test}</h2>
+<p>Version {e(v)}, updated {nice_date(rel["date"])}, {rel["sizeMB"]:.0f} MB. It has not been tried on real hardware yet.</p>
+<a class="btn-line" href="{GITHUB}/releases/download/linux-{e(v)}/{pkg}" rel="noopener">Download for Linux</a>
+<p>Install it from the folder you saved it to:</p>
+<p><code class="hash">sudo pacman -Syu &amp;&amp; sudo pacman -U {pkg}</code></p>
+<p class="small">SHA-256: <code class="hash">{rel["sha256"]}</code></p>
+<p class="small">How to bring your setup over from Windows and what is different: <a href="{GITHUB}/blob/linux/docs/LINUX.md" rel="noopener">Floppa Studio on Linux</a>.</p>"""
+
+
 def download():
     if REL and HAS_SETUP:
         card = f"""<a class="btn-dl" href="{SETUP_URL}">{WIN_SVG}Download {SETUP}</a>
@@ -318,6 +335,7 @@ def download():
 </ol>
 </div>
 {install_steps()}
+{linux_download()}
 <h2 class="sub" id="move">Bring your OBS setup over</h2>
 <ol class="steps">
 <li>In OBS: <b>Profile &gt; Export</b> and <b>Scene Collection &gt; Export</b>, each into a folder of your choice.</li>
@@ -585,7 +603,7 @@ def privacy():
 <h2>3. The download</h2>
 <p>The zip file is too big for this website, so it is delivered by GitHub, Inc. (San Francisco, USA) from the project's GitHub releases. GitHub then processes your IP address and request in the same way, under its own privacy statement.</p>
 <h2>4. The app</h2>
-<p>Floppa Studio runs on your PC and keeps its settings, scenes, stream keys and logs in its own folder. The built-in input overlay reads your keyboard, mouse and controller only on your PC, to draw them on your stream; nothing of it leaves your PC except in the picture you stream. It has no telemetry and no crash or log uploads. Once per start it reads the newest version number from this website (the file release.json), sends nothing about you, and tells you when a new version is out. Otherwise it connects to the internet only for what you set up: the streaming services you send to, browser sources and docks you add, and the bandwidth test if you run it. When you open <b>Help &gt; About</b>, it loads the list of OBS supporters from obsproject.com, like OBS Studio does.</p>
+<p>Floppa Studio runs on your PC and keeps its settings, scenes, stream keys and logs in its own folder. The built-in input overlay reads your keyboard, mouse and controller only on your PC, to draw them on your stream; nothing of it leaves your PC except in the picture you stream. It has no telemetry and no crash or log uploads. Once per start it reads the newest version number from this website (the file release.json, on Linux linux.json), sends nothing about you, and tells you when a new version is out. Otherwise it connects to the internet only for what you set up: the streaming services you send to, browser sources and docks you add, and the bandwidth test if you run it. When you open <b>Help &gt; About</b>, it loads the list of OBS supporters from obsproject.com, like OBS Studio does.</p>
 <h2>5. Links to other sites</h2>
 <p>Links to GitHub, Patreon, Discord, my other sites and the imprint provider send nothing until you click them. Then their own privacy policies apply.</p>
 <h2>6. Email</h2>
@@ -715,6 +733,10 @@ HEADERS = """# Security headers (same rules as the other KianFloppa sites: SECUR
   X-Permitted-Cross-Domain-Policies: none
 
 /release.json
+  Cache-Control: no-cache, no-store, must-revalidate
+/linux.json
+  Cache-Control: no-cache, no-store, must-revalidate
+/linux-beta.json
   Cache-Control: no-cache, no-store, must-revalidate
 /floppa_studio.bat
   Cache-Control: no-cache

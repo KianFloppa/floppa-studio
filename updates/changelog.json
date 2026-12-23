@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.8.0-beta.3",
+    "notes": "Beta, and the first Linux version (Arch and CachyOS, not tried on real hardware yet): the app with multistream, browser sources, the input overlay and the other built-in sources, AMD encoding through VAAPI, and an importer for a setup from a Windows drive.",
+    "date": "2026-12-23"
+  },
+  {
     "version": "0.8.0-beta.2",
     "notes": "Beta: scrolling shows in the native input overlay, search and filter (all, Floppa Studio extras, standard) in the Add Source window, Talking PNG / PNGTuber (native) is easier to find, right colors in the settings previews of the native sources.",
     "date": "2026-12-23"
