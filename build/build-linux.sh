@@ -45,8 +45,12 @@ curl -fsSL -o "$WORK/$CEF_FILE" "https://cdn-fastly.obsproject.com/downloads/$CE
 echo "$CEF_SHA  $WORK/$CEF_FILE" | sha256sum -c -
 mkdir "$WORK/cef"
 tar -xf "$WORK/$CEF_FILE" -C "$WORK/cef" --strip-components=1
-cmake -S "$WORK/cef" -B "$WORK/cef/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 >/dev/null
-cmake --build "$WORK/cef/build" --target libcef_dll_wrapper
+# the OBS Project ships the C++ wrapper already built in their file; build it only if it is missing
+if [ ! -f "$WORK/cef/build/libcef_dll_wrapper/libcef_dll_wrapper.a" ]; then
+  rm -rf "$WORK/cef/build"
+  cmake -S "$WORK/cef" -B "$WORK/cef/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 >/dev/null
+  cmake --build "$WORK/cef/build" --target libcef_dll_wrapper
+fi
 echo "::endgroup::"
 
 echo "::group::Configure"
