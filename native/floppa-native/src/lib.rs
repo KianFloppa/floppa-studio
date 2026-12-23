@@ -563,6 +563,10 @@ fn render(s: &Source) {
         }
         let effect = (api.obs_get_base_effect)(obs::OBS_EFFECT_DEFAULT);
         let image = (api.gs_effect_get_param_by_name)(effect, c"image".as_ptr());
+        // our pictures already hold screen colors: without this, windows that draw in linear light (the preview in a
+        // source's settings) show them washed out
+        let srgb = (api.gs_framebuffer_srgb_enabled)();
+        (api.gs_enable_framebuffer_srgb)(false);
         (api.gs_blend_state_push)();
         (api.gs_enable_blending)(true);
         // the pictures have premultiplied alpha
@@ -600,6 +604,7 @@ fn render(s: &Source) {
             draw_one(&mut pn.tex, &mut pn.pm, x - pad, y - pad, 1.0);
         }
         (api.gs_blend_state_pop)();
+        (api.gs_enable_framebuffer_srgb)(srgb);
     }
 }
 
@@ -644,6 +649,10 @@ pub(crate) unsafe fn draw_texture(t: &Tex, x: f32, y: f32) {
     let api = obs::api();
     let effect = (api.obs_get_base_effect)(obs::OBS_EFFECT_DEFAULT);
     let image = (api.gs_effect_get_param_by_name)(effect, c"image".as_ptr());
+    // our pictures already hold screen colors: without this, windows that draw in linear light (the preview in a
+    // source's settings) show them washed out
+    let srgb = (api.gs_framebuffer_srgb_enabled)();
+    (api.gs_enable_framebuffer_srgb)(false);
     (api.gs_blend_state_push)();
     (api.gs_enable_blending)(true);
     (api.gs_blend_function)(obs::GS_BLEND_ONE, obs::GS_BLEND_INVSRCALPHA);
@@ -655,4 +664,5 @@ pub(crate) unsafe fn draw_texture(t: &Tex, x: f32, y: f32) {
     }
     (api.gs_matrix_pop)();
     (api.gs_blend_state_pop)();
+    (api.gs_enable_framebuffer_srgb)(srgb);
 }

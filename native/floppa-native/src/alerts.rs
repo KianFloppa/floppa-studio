@@ -979,6 +979,10 @@ fn render(s: &Source) {
         } + sh.slide;
         let effect = (api.obs_get_base_effect)(obs::OBS_EFFECT_DEFAULT);
         let image = (api.gs_effect_get_param_by_name)(effect, c"image".as_ptr());
+        // our pictures already hold screen colors: without this, windows that draw in linear light (the preview in a
+        // source's settings) show them washed out
+        let srgb = (api.gs_framebuffer_srgb_enabled)();
+        (api.gs_enable_framebuffer_srgb)(false);
         (api.gs_blend_state_push)();
         (api.gs_enable_blending)(true);
         (api.gs_blend_function)(obs::GS_BLEND_ONE, obs::GS_BLEND_INVSRCALPHA);
@@ -990,6 +994,7 @@ fn render(s: &Source) {
         }
         (api.gs_matrix_pop)();
         (api.gs_blend_state_pop)();
+        (api.gs_enable_framebuffer_srgb)(srgb);
     }
 }
 

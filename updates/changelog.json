@@ -1,7 +1,7 @@
 [
   {
     "version": "0.8.0-beta.2",
-    "notes": "Beta: scrolling shows in the native input overlay, search and filter (all, Floppa Studio extras, standard) in the Add Source window, Talking PNG / PNGTuber (native) is easier to find."
+    "notes": "Beta: scrolling shows in the native input overlay, search and filter (all, Floppa Studio extras, standard) in the Add Source window, Talking PNG / PNGTuber (native) is easier to find, right colors in the settings previews of the native sources."
   },
   {
     "version": "0.8.0-beta.1",

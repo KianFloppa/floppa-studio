@@ -161,6 +161,8 @@ api! {
     gs_matrix_scale3f: fn(f32, f32, f32);
     gs_blend_state_push: fn();
     gs_blend_state_pop: fn();
+    gs_framebuffer_srgb_enabled: fn() -> bool;
+    gs_enable_framebuffer_srgb: fn(bool);
     gs_blend_function: fn(c_int, c_int);
     gs_enable_blending: fn(bool);
     obs_properties_create: fn() -> *mut obs_properties_t;
