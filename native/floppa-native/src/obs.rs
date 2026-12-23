@@ -46,6 +46,18 @@ pub const OBS_SOURCE_TYPE_INPUT: c_int = 0;
 pub const OBS_SOURCE_VIDEO: u32 = 1 << 0;
 pub const OBS_SOURCE_CUSTOM_DRAW: u32 = 1 << 3;
 pub const OBS_ICON_TYPE_BROWSER: c_int = 12;
+pub const OBS_ICON_TYPE_IMAGE: c_int = 1;
+pub const OBS_COMBO_FORMAT_STRING: c_int = 3;
+pub const OBS_PATH_FILE: c_int = 0;
+/// struct audio_data (media-io/audio-io.h): float planes
+#[repr(C)]
+pub struct audio_data {
+    pub data: [*const u8; 8],
+    pub frames: u32,
+    pub timestamp: u64,
+}
+pub type AudioCb = unsafe extern "C" fn(*mut c_void, *mut obs_source_t, *const audio_data, bool);
+pub type EnumCb = unsafe extern "C" fn(*mut c_void, *mut obs_source_t) -> bool;
 pub const LOG_INFO: c_int = 300;
 /// MAKE_SEMANTIC_VERSION(33, 0, 3): the libobs this module is made for
 pub const LIBOBS_API_VER: u32 = (33 << 24) | 3;
@@ -175,6 +187,20 @@ api! {
     obs_properties_add_text: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int) -> *mut obs_property_t;
     obs_source_output_audio: fn(*mut obs_source_t, *const obs_source_audio);
     os_gettime_ns: fn() -> u64;
+    obs_properties_add_path: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int, *const c_char, *const c_char) -> *mut obs_property_t;
+    obs_property_list_add_string: fn(*mut obs_property_t, *const c_char, *const c_char) -> usize;
+    obs_enum_sources: fn(EnumCb, *mut c_void);
+    obs_source_get_output_flags: fn(*const obs_source_t) -> u32;
+    obs_source_get_name: fn(*const obs_source_t) -> *const c_char;
+    obs_source_get_id: fn(*const obs_source_t) -> *const c_char;
+    obs_get_source_by_name: fn(*const c_char) -> *mut obs_source_t;
+    obs_source_release: fn(*mut obs_source_t);
+    obs_source_get_weak_source: fn(*mut obs_source_t) -> *mut c_void;
+    obs_weak_source_get_source: fn(*mut c_void) -> *mut obs_source_t;
+    obs_weak_source_references_source: fn(*mut c_void, *mut obs_source_t) -> bool;
+    obs_weak_source_release: fn(*mut c_void);
+    obs_source_add_audio_capture_callback: fn(*mut obs_source_t, AudioCb, *mut c_void);
+    obs_source_remove_audio_capture_callback: fn(*mut obs_source_t, AudioCb, *mut c_void);
 }
 
 /// blog(level, format, ...) is variadic, so it is looked up on its own

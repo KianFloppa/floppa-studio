@@ -130,3 +130,11 @@ Each message: one texture for its text, labels and tag (laid out again when the 
 picture's size arrives); emotes and image badges are shared textures per animation frame drawn on top; a fading
 message is drawn into one picture with its pictures and faded in 16 steps (OBS's default effect can't fade alpha).
 
+
+0.8.0 (branch input-overlay, 2026-12-23): sources "Input overlay (native)" (`floppa_input_overlay`, src/overlay.rs, src/input.rs) and
+"Talking picture (native)" (`floppa_talking_picture`, src/talker.rs). The overlay has univrsal's slanted layouts and pictures
+built in (overlay/, CREDITS.txt); keys are asked for once per frame (GetAsyncKeyState), wheel and movement come from raw input,
+only once a mouse is shown. Drawn again only when something changes. Preview: `cargo run --example overlay_preview -- folder`.
+On Linux the overlay draws but reads no keys yet (the plugin does). The talking picture listens to a microphone source through a
+weak reference. It ships without a character: Boykisser (the cat in Kian's Shorts) is Mauzymice's character and no permission from
+the artist was found (2026-12-23); Kian finds the white Floppa cat "too corny" for this.

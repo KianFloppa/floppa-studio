@@ -13,6 +13,9 @@ pub mod alerts;
 pub mod chat;
 pub mod draw;
 pub mod events;
+pub mod input;
+pub mod overlay;
+pub mod talker;
 mod obs;
 pub mod text;
 
@@ -109,6 +112,8 @@ pub extern "C" fn obs_module_load() -> bool {
         unsafe { (obs::api().obs_register_source_s)(&info, std::mem::size_of::<obs::obs_source_info>()) };
         alerts::register();
         chat::register();
+        overlay::register();
+        talker::register();
         obs::log(obs::LOG_INFO, &format!("loaded version {}", env!("CARGO_PKG_VERSION")));
         true
     })
@@ -596,4 +601,58 @@ fn render(s: &Source) {
         }
         (api.gs_blend_state_pop)();
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// shared by the simple sources (input overlay, talking picture)
+
+pub(crate) struct Calls {
+    pub name: unsafe extern "C" fn(*mut c_void) -> *const c_char,
+    pub create: unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void,
+    pub destroy: unsafe extern "C" fn(*mut c_void),
+    pub width: unsafe extern "C" fn(*mut c_void) -> u32,
+    pub height: unsafe extern "C" fn(*mut c_void) -> u32,
+    pub defaults: unsafe extern "C" fn(*mut c_void),
+    pub properties: unsafe extern "C" fn(*mut c_void) -> *mut c_void,
+    pub update: unsafe extern "C" fn(*mut c_void, *mut c_void),
+    pub tick: unsafe extern "C" fn(*mut c_void, f32),
+    pub render: unsafe extern "C" fn(*mut c_void, *mut c_void),
+}
+
+pub(crate) fn register_source(id: &'static std::ffi::CStr, icon: std::ffi::c_int, c: Calls) {
+    // every other field of obs_source_info is an empty pointer or zero
+    let mut info: obs::obs_source_info = unsafe { std::mem::zeroed() };
+    info.id = id.as_ptr();
+    info.type_ = obs::OBS_SOURCE_TYPE_INPUT;
+    info.output_flags = obs::OBS_SOURCE_VIDEO | obs::OBS_SOURCE_CUSTOM_DRAW;
+    info.get_name = Some(c.name);
+    info.create = Some(c.create);
+    info.destroy = Some(c.destroy);
+    info.get_width = Some(c.width);
+    info.get_height = Some(c.height);
+    info.get_defaults = Some(c.defaults);
+    info.get_properties = Some(c.properties);
+    info.update = Some(c.update);
+    info.video_tick = Some(c.tick);
+    info.video_render = Some(c.render);
+    info.icon_type = icon;
+    unsafe { (obs::api().obs_register_source_s)(&info, std::mem::size_of::<obs::obs_source_info>()) };
+}
+
+/// One picture with premultiplied alpha at x, y (call from video_render)
+pub(crate) unsafe fn draw_texture(t: &Tex, x: f32, y: f32) {
+    let api = obs::api();
+    let effect = (api.obs_get_base_effect)(obs::OBS_EFFECT_DEFAULT);
+    let image = (api.gs_effect_get_param_by_name)(effect, c"image".as_ptr());
+    (api.gs_blend_state_push)();
+    (api.gs_enable_blending)(true);
+    (api.gs_blend_function)(obs::GS_BLEND_ONE, obs::GS_BLEND_INVSRCALPHA);
+    (api.gs_matrix_push)();
+    (api.gs_matrix_translate3f)(x, y, 0.0);
+    (api.gs_effect_set_texture)(image, t.tex);
+    while (api.gs_effect_loop)(effect, c"Draw".as_ptr()) {
+        (api.gs_draw_sprite)(t.tex, 0, t.w, t.h);
+    }
+    (api.gs_matrix_pop)();
+    (api.gs_blend_state_pop)();
 }
