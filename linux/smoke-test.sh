@@ -22,8 +22,8 @@ ours = [src('Keys', 'floppa_input_overlay', {'mouse': 1}), src('Talking', 'flopp
         src('Chat', 'floppa_streamchat_chat'), src('Alerts', 'floppa_stream_alerts'),
         {'name': 'Text', 'id': 'text_ft2_source', 'versioned_id': 'text_ft2_source_v2',
          'settings': {'text': 'FLOPPA TEXT', 'font': {'face': 'DejaVu Sans', 'size': 96, 'style': 'Bold', 'flags': 1}}},
-        src('Web', 'browser_source', {'url': 'https://floppastudio.pages.dev', 'width': 900, 'height': 500})]
-places = [(40, 700), (900, 700), (40, 40), (900, 40), (500, 40), (500, 250)]
+        src('Web', 'browser_source', {'url': 'data:text/html,<body style="margin:0;background:red;color:white;font-size:90px">BROWSER WORKS</body>', 'width': 600, 'height': 300})]
+places = [(20, 640), (900, 700), (20, 20), (900, 20), (20, 140), (20, 300)]
 items = [{'name': s['name'], 'id': i + 1, 'visible': True, 'pos': {'x': p[0], 'y': p[1]}} for i, (s, p) in enumerate(zip(ours, places))]
 scene = src('Scene', 'scene', {'items': items, 'id_counter': len(items)})
 json.dump({'name': 'Test', 'current_scene': 'Scene', 'current_program_scene': 'Scene', 'scene_order': [{'name': 'Scene'}],
@@ -52,10 +52,17 @@ kill -0 $APP && echo "still running after 35 s" > "$1/alive.txt"
 kill $APP; sleep 5; kill -9 $APP 2>/dev/null || true
 kill $WM $XVFB
 RUN
-mkdir -p /tmp/shots && chown tester /tmp/shots /tmp/run.sh
+mkdir -p /tmp/shots /tmp/shots-sw && chown tester /tmp/shots /tmp/shots-sw /tmp/run.sh
 su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots" || true
 cp /tmp/shots/* "$OUT"/ || true
 cp "$C"/logs/*.txt "$OUT"/app-log.txt || true
+sed -i 's/^\[General\]$/[General]\nBrowserHWAccel=false/' "$C/user.ini"
+su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots-sw" || true
+cp /tmp/shots-sw/idle.png "$OUT"/idle-no-hwaccel.png || true
 echo "----- app log"; cat "$OUT"/app-log.txt || cat "$OUT"/stdout.txt
 echo "----- output"; tail -40 "$OUT"/stdout.txt || true
 test -f "$OUT/alive.txt"
+# the built-in parts that must be there
+for m in aitum-stream-suite obs-browser floppa-native linux-pipewire linux-pulseaudio; do
+  grep -q "    $m.so" "$OUT/app-log.txt" || { echo "NOT LOADED: $m"; exit 1; }
+done

@@ -198,3 +198,16 @@ index 7f9afd2..f2e7df7 100644
  #endif
  
  	if (source) {
+diff --git a/plugins/CMakeLists.txt b/plugins/CMakeLists.txt
+index 87850a9..97f0daf 100644
+--- a/plugins/CMakeLists.txt
++++ b/plugins/CMakeLists.txt
+@@ -50,7 +50,7 @@ add_core_module(
+ )
+ add_core_module(aja-output-ui PLATFORMS WINDOWS MACOS LINUX WITH_MESSAGE)
+ # Floppa Studio: Aitum Stream Suite (multistream + vertical canvas) built in, source copied to plugins/aitum-stream-suite
+-add_core_module(aitum-stream-suite PLATFORMS WINDOWS)
++add_core_module(aitum-stream-suite PLATFORMS WINDOWS LINUX)
+ add_core_module(coreaudio-encoder PLATFORMS WINDOWS MACOS)
+ add_core_module(
+     decklink
