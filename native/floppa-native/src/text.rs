@@ -50,8 +50,14 @@ fn fonts() -> &'static Fonts {
                 }
             }
         }
+        // Linux: Arch and CachyOS paths first, then Debian's; the CJK font covers Japanese, Korean and Chinese names
         #[cfg(not(windows))]
-        for f in ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", "/usr/share/fonts/noto/NotoSans-Bold.ttf"] {
+        for f in [
+            "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+            "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        ] {
             if let Ok(bytes) = std::fs::read(f) {
                 if let Ok(font) = Font::from_bytes(bytes, FontSettings::default()) {
                     fallback.push(font);

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Floppa Studio
+GenericName=Streaming and Recording
+Comment=Stream and record your games
+Exec=floppa-studio
+Icon=io.github.kianfloppa.FloppaStudio
+Terminal=false
+Categories=AudioVideo;Recorder;
+StartupNotify=true
+StartupWMClass=obs

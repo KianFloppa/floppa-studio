@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Cloud test (build.yml, fresh archlinux container): installs the package, starts Floppa Studio on a virtual X screen
+# with one of each of our sources, holds W and D, and keeps screenshots and the log in test-out/.
+# It does not test real hardware: no AMD encoder, no PipeWire screen capture, no /dev/input.
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+OUT=$ROOT/test-out
+mkdir -p "$OUT"
+pacman -Syu --noconfirm --needed xorg-server-xvfb xorg-xauth mesa imagemagick xdotool openbox dbus ttf-dejavu noto-fonts >/dev/null
+pacman -U --noconfirm "$ROOT"/dist/floppa-studio-linux-x86_64.pkg.tar.zst
+useradd -m tester
+H=/home/tester
+C=$H/.config/floppa-studio/obs-studio
+mkdir -p "$C/basic/scenes" "$C/basic/profiles/Untitled"
+printf '[General]\nFirstRun=true\nEnableAutoUpdates=false\n[Basic]\nProfile=Untitled\nProfileDir=Untitled\nSceneCollection=Test\nSceneCollectionFile=Test\n[BasicWindow]\ngeometry=\n' > "$C/user.ini"
+printf '[General]\nName=Untitled\n' > "$C/basic/profiles/Untitled/basic.ini"
+python - "$C/basic/scenes/Test.json" <<'PY'
+import json, sys
+def src(name, kind, settings=None):
+    return {'name': name, 'id': kind, 'versioned_id': kind, 'settings': settings or {}}
+ours = [src('Keys', 'floppa_input_overlay', {'mouse': 1}), src('Talking', 'floppa_talking_picture'),
+        src('Chat', 'floppa_streamchat_chat'), src('Alerts', 'floppa_stream_alerts'),
+        {'name': 'Text', 'id': 'text_ft2_source', 'versioned_id': 'text_ft2_source_v2',
+         'settings': {'text': 'FLOPPA TEXT', 'font': {'face': 'DejaVu Sans', 'size': 96, 'style': 'Bold', 'flags': 1}}},
+        src('Web', 'browser_source', {'url': 'https://floppastudio.pages.dev', 'width': 900, 'height': 500})]
+places = [(40, 700), (900, 700), (40, 40), (900, 40), (500, 40), (500, 250)]
+items = [{'name': s['name'], 'id': i + 1, 'visible': True, 'pos': {'x': p[0], 'y': p[1]}} for i, (s, p) in enumerate(zip(ours, places))]
+scene = src('Scene', 'scene', {'items': items, 'id_counter': len(items)})
+json.dump({'name': 'Test', 'current_scene': 'Scene', 'current_program_scene': 'Scene', 'scene_order': [{'name': 'Scene'}],
+           'sources': ours + [scene]}, open(sys.argv[1], 'w'))
+PY
+chown -R tester "$H"
+cat > /tmp/run.sh <<'RUN'
+export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 XDG_SESSION_TYPE=x11 QT_QPA_PLATFORM=xcb
+Xvfb :99 -screen 0 1920x1080x24 >/dev/null 2>&1 &
+XVFB=$!
+sleep 2
+openbox >/dev/null 2>&1 &
+WM=$!
+floppa-studio > "$1/stdout.txt" 2>&1 &
+APP=$!
+sleep 30
+W=$(xdotool search --name "Floppa Studio" | head -1 || true)
+[ -n "$W" ] && xdotool windowsize "$W" 1920 1080 windowmove "$W" 0 0
+sleep 3
+import -window root "$1/idle.png"
+xdotool keydown w keydown d
+sleep 2
+import -window root "$1/keys-held.png"
+xdotool keyup w keyup d
+kill -0 $APP && echo "still running after 35 s" > "$1/alive.txt"
+kill $APP; sleep 5; kill -9 $APP 2>/dev/null || true
+kill $WM $XVFB
+RUN
+mkdir -p /tmp/shots && chown tester /tmp/shots /tmp/run.sh
+su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots" || true
+cp /tmp/shots/* "$OUT"/ || true
+cp "$C"/logs/*.txt "$OUT"/app-log.txt || true
+echo "----- app log"; cat "$OUT"/app-log.txt || cat "$OUT"/stdout.txt
+echo "----- output"; tail -40 "$OUT"/stdout.txt || true
+test -f "$OUT/alive.txt"

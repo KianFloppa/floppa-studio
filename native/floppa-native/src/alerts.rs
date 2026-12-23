@@ -538,6 +538,17 @@ fn sounds_dir() -> std::path::PathBuf {
             }
         }
     }
+    #[cfg(not(windows))]
+    {
+        // the folder of this module's own .so file
+        let mut info: libc::Dl_info = unsafe { std::mem::zeroed() };
+        if unsafe { libc::dladdr(sounds_dir as *const c_void, &mut info) } != 0 && !info.dli_fname.is_null() {
+            let so = unsafe { std::ffi::CStr::from_ptr(info.dli_fname) }.to_string_lossy().into_owned();
+            if let Some(dir) = std::path::Path::new(&so).parent() {
+                return dir.join("floppa-native-sounds");
+            }
+        }
+    }
     std::path::PathBuf::from("floppa-native-sounds")
 }
 

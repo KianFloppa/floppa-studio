@@ -1,0 +1,3 @@
+#!/bin/sh
+# Starts Floppa Studio (installed in /opt/floppa-studio; settings in ~/.config/floppa-studio)
+cd /opt/floppa-studio/bin && exec ./obs "$@"

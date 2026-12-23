@@ -1,0 +1,200 @@
+diff --git a/frontend/OBSApp.cpp b/frontend/OBSApp.cpp
+index 299c6b7..b04b964 100644
+--- a/frontend/OBSApp.cpp
++++ b/frontend/OBSApp.cpp
+@@ -830,10 +830,10 @@ OBSApp::OBSApp(int &argc, char **argv, profiler_name_store_t *store)
+ 	sleepInhibitor = os_inhibit_sleep_create("OBS Video/audio");
+ 
+ #ifndef __APPLE__
+-	setWindowIcon(QIcon::fromTheme("obs", QIcon(":/res/images/obs.png")));
++	setWindowIcon(QIcon(":/res/images/obs.png"));
+ #endif
+ 
+-	setDesktopFileName("com.obsproject.Studio");
++	setDesktopFileName("io.github.kianfloppa.FloppaStudio");
+ 
+ 	pluginManager_ = std::make_unique<OBS::PluginManager>();
+ }
+@@ -1550,6 +1550,17 @@ vector<pair<string, string>> GetLocaleNames()
+ #define ALLOW_PORTABLE_MODE 0
+ #endif
+ 
++#if ALLOW_PORTABLE_MODE
++#define FLOPPA_CONFIG_NAME(name) name
++#else
++/* Floppa Studio on Linux: ~/.config/floppa-studio/obs-studio, so a normal OBS Studio keeps its own settings */
++static std::string FloppaConfigName(const char *name)
++{
++	return name && *name ? std::string("floppa-studio/") + name : std::string("floppa-studio");
++}
++#define FLOPPA_CONFIG_NAME(name) FloppaConfigName(name).c_str()
++#endif
++
+ int GetAppConfigPath(char *path, size_t size, const char *name)
+ {
+ #if ALLOW_PORTABLE_MODE
+@@ -1560,10 +1571,10 @@ int GetAppConfigPath(char *path, size_t size, const char *name)
+ 			return snprintf(path, size, CONFIG_PATH);
+ 		}
+ 	} else {
+-		return os_get_config_path(path, size, name);
++		return os_get_config_path(path, size, FLOPPA_CONFIG_NAME(name));
+ 	}
+ #else
+-	return os_get_config_path(path, size, name);
++	return os_get_config_path(path, size, FLOPPA_CONFIG_NAME(name));
+ #endif
+ }
+ 
+@@ -1579,10 +1590,10 @@ char *GetAppConfigPathPtr(const char *name)
+ 			return NULL;
+ 		}
+ 	} else {
+-		return os_get_config_path_ptr(name);
++		return os_get_config_path_ptr(FLOPPA_CONFIG_NAME(name));
+ 	}
+ #else
+-	return os_get_config_path_ptr(name);
++	return os_get_config_path_ptr(FLOPPA_CONFIG_NAME(name));
+ #endif
+ }
+ 
+diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
+index 03d280f..c3265bc 100644
+--- a/frontend/widgets/OBSBasic.cpp
++++ b/frontend/widgets/OBSBasic.cpp
+@@ -813,6 +813,14 @@ void OBSBasic::InitBasicConfigDefaults2()
+ 	if (useAMD)
+ 		config_set_default_string(activeConfiguration, "AdvOut", "Encoder", "h264_texture_amf");
+ 
++#if !defined(_WIN32) && !defined(__APPLE__)
++	/* Floppa Studio on Linux: AMD cards encode through VAAPI, which only the Advanced output mode offers */
++	if (EncoderAvailable("ffmpeg_vaapi_tex") && !oldEncDefaults) {
++		config_set_default_string(activeConfiguration, "Output", "Mode", "Advanced");
++		config_set_default_string(activeConfiguration, "AdvOut", "Encoder", "ffmpeg_vaapi_tex");
++	}
++#endif
++
+ 	const char *aac_default = "ffmpeg_aac";
+ 	if (EncoderAvailable("CoreAudio_AAC")) {
+ 		aac_default = "CoreAudio_AAC";
+diff --git a/frontend/widgets/OBSBasicStats.cpp b/frontend/widgets/OBSBasicStats.cpp
+index e63b9f4..26c53d7 100644
+--- a/frontend/widgets/OBSBasicStats.cpp
++++ b/frontend/widgets/OBSBasicStats.cpp
+@@ -173,7 +173,7 @@ OBSBasicStats::OBSBasicStats(QWidget *parent, bool closable)
+ 
+ 	setWindowTitle(QTStr("Basic.Stats"));
+ #ifndef __APPLE__
+-	setWindowIcon(QIcon::fromTheme("obs", QIcon(":/res/images/obs.png")));
++	setWindowIcon(QIcon(":/res/images/obs.png"));
+ #endif
+ 
+ 	setWindowModality(Qt::NonModal);
+diff --git a/frontend/widgets/OBSBasic_Recording.cpp b/frontend/widgets/OBSBasic_Recording.cpp
+index 3350fbb..05c9a53 100644
+--- a/frontend/widgets/OBSBasic_Recording.cpp
++++ b/frontend/widgets/OBSBasic_Recording.cpp
+@@ -314,7 +314,7 @@ void OBSBasic::PauseRecording()
+ #else
+ 			QIcon trayIconFile = QIcon(":/res/images/obs_paused.png");
+ #endif
+-			trayIcon->setIcon(QIcon::fromTheme("obs-tray-paused", trayIconFile));
++			trayIcon->setIcon(trayIconFile);
+ 		}
+ 
+ 		OnEvent(OBS_FRONTEND_EVENT_RECORDING_PAUSED);
+@@ -349,7 +349,7 @@ void OBSBasic::UnpauseRecording()
+ #else
+ 			QIcon trayIconFile = QIcon(":/res/images/tray_active.png");
+ #endif
+-			trayIcon->setIcon(QIcon::fromTheme("obs-tray-active", trayIconFile));
++			trayIcon->setIcon(trayIconFile);
+ 		}
+ 
+ 		OnEvent(OBS_FRONTEND_EVENT_RECORDING_UNPAUSED);
+diff --git a/frontend/widgets/OBSBasic_SysTray.cpp b/frontend/widgets/OBSBasic_SysTray.cpp
+index 08fcaa0..60af141 100644
+--- a/frontend/widgets/OBSBasic_SysTray.cpp
++++ b/frontend/widgets/OBSBasic_SysTray.cpp
+@@ -30,7 +30,7 @@ void OBSBasic::SystemTrayInit()
+ #else
+ 	QIcon trayIconFile = QIcon(":/res/images/obs.png");
+ #endif
+-	trayIcon = new QSystemTrayIcon(QIcon::fromTheme("obs-tray", trayIconFile), this);
++	trayIcon = new QSystemTrayIcon(trayIconFile, this);
+ 	trayIcon->setToolTip("Floppa Studio");
+ 
+ 	trayMenu = new QMenu(this);
+diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
+index ca00145..d38673c 100644
+--- a/frontend/widgets/OBSBasic_Updater.cpp
++++ b/frontend/widgets/OBSBasic_Updater.cpp
+@@ -119,11 +119,17 @@ static bool FloppaStartUpdate(const std::string &version, const std::string &sha
+ 		[](QProcess::CreateProcessArguments *args) { args->flags |= CREATE_NO_WINDOW; });
+ 	return p.startDetached();
+ #else
+-	UNUSED_PARAMETER(version);
+-	UNUSED_PARAMETER(sha256);
++	/* Linux: floppa-update.sh waits for Floppa Studio to close, downloads the package, checks its SHA-256 and
++	   installs it with pacman (the system asks for the password), then starts Floppa Studio again. */
+ 	UNUSED_PARAMETER(base);
+ 	UNUSED_PARAMETER(updateSha256);
+-	return false;
++	const QString script = QDir::cleanPath(QCoreApplication::applicationDirPath() +
++					       QStringLiteral("/../share/floppa-studio/floppa-update.sh"));
++	if (!QFile::exists(script))
++		return false;
++	return QProcess::startDetached(QStringLiteral("bash"),
++				       {script, QString::fromStdString(version), QString::fromStdString(sha256).toLower(),
++					QString::number(QCoreApplication::applicationPid())});
+ #endif
+ }
+ 
+@@ -175,6 +181,15 @@ void FloppaUpdateSound();
+ /* Asks floppastudio.pages.dev/release.json once per start (nothing is sent) and waits up to 4 seconds for the
+  * answer, so a new version is offered before Floppa Studio is used. "Check for updates on startup" in Settings,
+  * General switches it off; "Skip version" stops asking for that version. */
++#ifdef _WIN32
++#define FLOPPA_RELEASE_JSON "https://floppastudio.pages.dev/release.json"
++#define FLOPPA_BETA_JSON "https://floppastudio.pages.dev/beta.json"
++#else
++/* Linux has its own version files: a release for one system never offers itself to the other */
++#define FLOPPA_RELEASE_JSON "https://floppastudio.pages.dev/linux.json"
++#define FLOPPA_BETA_JSON "https://floppastudio.pages.dev/linux-beta.json"
++#endif
++
+ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+ {
+ 	if (!manual && !config_get_bool(App()->GetAppConfig(), "General", "EnableAutoUpdates"))
+@@ -182,7 +197,7 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+ 	/* Beta channel (Help, Get beta versions): beta.json is read too, only when it is switched on */
+ 	const bool betaChannel = config_get_bool(App()->GetAppConfig(), "FloppaStudio", "BetaChannel");
+ 	std::string latest, sha, base, upSha;
+-	if (!FloppaFetchRelease("https://floppastudio.pages.dev/release.json", latest, sha, base, upSha)) {
++	if (!FloppaFetchRelease(FLOPPA_RELEASE_JSON, latest, sha, base, upSha)) {
+ 		/* Floppa Studio: a corner overlay instead of a window that has to be clicked away */
+ 		if (manual)
+ 			FloppaToastFailed();
+@@ -192,7 +207,7 @@ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+ 	bool betaNewer = false;
+ 	if (betaChannel) {
+ 		std::string bv, bs, bb, bu;
+-		if (FloppaFetchRelease("https://floppastudio.pages.dev/beta.json", bv, bs, bb, bu) &&
++		if (FloppaFetchRelease(FLOPPA_BETA_JSON, bv, bs, bb, bu) &&
+ 		    FloppaVersionParts(bv) > FloppaVersionParts(latest)) {
+ 			latest = bv;
+ 			sha = bs;
+diff --git a/frontend/widgets/OBSProjector.cpp b/frontend/widgets/OBSProjector.cpp
+index 7f9afd2..f2e7df7 100644
+--- a/frontend/widgets/OBSProjector.cpp
++++ b/frontend/widgets/OBSProjector.cpp
+@@ -44,7 +44,7 @@ OBSProjector::OBSProjector(QWidget *widget, obs_source_t *source_, int monitor,
+ 
+ 	type = type_;
+ #ifndef __APPLE__
+-	setWindowIcon(QIcon::fromTheme("obs", QIcon(":/res/images/obs.png")));
++	setWindowIcon(QIcon(":/res/images/obs.png"));
+ #endif
+ 
+ 	if (source) {

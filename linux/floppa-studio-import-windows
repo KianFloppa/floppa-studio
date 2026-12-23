@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Brings the Floppa Studio setup from a Windows drive over to Linux: scenes, profiles, multistream outputs.
+
+  floppa-studio-import-windows                     looks for the Windows drive by itself
+  floppa-studio-import-windows /path/to/obs-studio the folder ...\\AppData\\Local\\Programs\\FloppaStudio\\config\\obs-studio
+
+Windows-only sources become their Linux versions; pictures and sounds are copied along. The Windows drive is only
+read. An existing Linux setup is moved to a backup folder first. Close Floppa Studio before running it.
+"""
+import glob
+import json
+import os
+import re
+import shutil
+import sys
+import time
+
+CONFIG = os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config'), 'floppa-studio', 'obs-studio')
+
+# Windows source type -> (Linux type, keep the settings?)
+SOURCES = {
+    'game_capture': ('pipewire-screen-capture-source', False),
+    'monitor_capture': ('pipewire-screen-capture-source', False),
+    'window_capture': ('pipewire-window-capture-source', False),
+    'dshow_input': ('v4l2_input', False),
+    'wasapi_output_capture': ('pulse_output_capture', False),
+    'wasapi_input_capture': ('pulse_input_capture', False),
+    'input-overlay': ('floppa_input_overlay', False),
+}
+NEEDS_PICK = {'game_capture', 'monitor_capture', 'window_capture', 'dshow_input'}
+ENCODERS = [('h264_texture_amf', 'ffmpeg_vaapi_tex'), ('h265_texture_amf', 'hevc_ffmpeg_vaapi_tex'),
+            ('av1_texture_amf', 'av1_ffmpeg_vaapi_tex'), ('h264_fallback_amf', 'ffmpeg_vaapi'),
+            ('h265_fallback_amf', 'hevc_ffmpeg_vaapi'), ('av1_fallback_amf', 'av1_ffmpeg_vaapi'),
+            ('HQCBR', 'CBR')]
+WINDOWS_PATH = re.compile(r'^[A-Za-z]:[\\/]')
+
+
+def find_windows_setup():
+    tail = 'Users/*/AppData/Local/Programs/FloppaStudio/config/obs-studio'
+    user = os.environ.get('USER', '*')
+    for root in (f'/run/media/{user}/*', f'/media/{user}/*', '/mnt', '/mnt/*'):
+        hits = sorted(glob.glob(os.path.join(root, tail)))
+        if hits:
+            return hits[0]
+    return None
+
+
+class Files:
+    """Copies every file a source points at from the Windows drive and gives its new path."""
+
+    def __init__(self, drive, into):
+        self.drive, self.into, self.done, self.missing = drive, into, {}, []
+
+    def fix(self, value):
+        if isinstance(value, dict):
+            return {k: self.fix(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self.fix(v) for v in value]
+        if not isinstance(value, str) or not WINDOWS_PATH.match(value):
+            return value
+        if value in self.done:
+            return self.done[value]
+        parts = value[3:].replace('\\', '/').split('/')
+        found = self.drive
+        for part in parts:  # Windows ignores upper and lower case, Linux does not
+            names = os.listdir(found) if os.path.isdir(found) else []
+            match = next((n for n in names if n == part), None) or next((n for n in names if n.lower() == part.lower()), None)
+            found = os.path.join(found, match or part)
+        if not os.path.isfile(found):
+            self.missing.append(value)
+            return value
+        target = os.path.join(self.into, f'{len(self.done):03d}-{os.path.basename(found)}')
+        os.makedirs(self.into, exist_ok=True)
+        shutil.copy2(found, target)
+        self.done[value] = target
+        return target
+
+
+def convert_text(settings):
+    out = {'text': settings.get('text', ''), 'font': settings.get('font', {})}
+    color = 0xFF000000 | (int(settings.get('color', 0xFFFFFF)) & 0xFFFFFF)
+    out['color1'] = out['color2'] = color
+    out['outline'] = bool(settings.get('outline', False))
+    if settings.get('read_from_file'):
+        out['from_file'] = True
+        out['text_file'] = settings.get('file', '')
+    return out
+
+
+def convert_scenes(data, files):
+    pick, gone = [], []
+
+    def source(s):
+        kind = s.get('id', '')
+        if kind.startswith('text_gdiplus'):
+            s['id'], s['versioned_id'] = 'text_ft2_source', 'text_ft2_source_v2'
+            s['settings'] = convert_text(s.get('settings', {}))
+        elif kind == 'wasapi_process_output_capture':
+            gone.append(s.get('name', ''))
+        elif kind in SOURCES:
+            new, keep = SOURCES[kind]
+            s['id'] = s['versioned_id'] = new
+            if not keep:
+                s['settings'] = {'device_id': 'default'} if new.startswith('pulse') else {}
+            if kind in NEEDS_PICK:
+                pick.append(s.get('name', ''))
+        s['settings'] = files.fix(s.get('settings', {}))
+        for f in s.get('filters', []):
+            f['settings'] = files.fix(f.get('settings', {}))
+
+    for s in data.get('sources', []):
+        source(s)
+    for key, value in data.items():
+        if key.startswith(('DesktopAudioDevice', 'AuxAudioDevice')) and isinstance(value, dict):
+            source(value)
+    if 'transitions' in data:
+        data['transitions'] = files.fix(data['transitions'])
+    return pick, gone
+
+
+def convert_encoders(path):
+    with open(path, encoding='utf-8-sig', errors='surrogateescape') as f:
+        text = f.read()
+    for old, new in ENCODERS:
+        text = text.replace(old, new)
+    with open(path, 'w', encoding='utf-8', errors='surrogateescape') as f:
+        f.write(text)
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] in ('-h', '--help'):
+        print(__doc__)
+        return 0
+    old = sys.argv[1] if len(sys.argv) > 1 else find_windows_setup()
+    if not old or not os.path.isdir(os.path.join(old, 'basic')):
+        print('No Windows setup found. Open your Windows drive in the file manager once, then run this again,\n'
+              'or give the folder: floppa-studio-import-windows <...>/FloppaStudio/config/obs-studio')
+        return 1
+    old = os.path.abspath(old)
+    # the drive's root: what "C:/" meant
+    drive = old.split('/Users/')[0] if '/Users/' in old else old
+    if os.path.isdir(CONFIG):
+        backup = f'{CONFIG}.backup-{time.strftime("%Y%m%d-%H%M%S")}'
+        shutil.move(CONFIG, backup)
+        print(f'Your existing Linux setup was moved to {backup}')
+    os.makedirs(CONFIG)
+    for name in ('basic', 'plugin_config/obs-websocket'):
+        if os.path.isdir(os.path.join(old, name)):
+            shutil.copytree(os.path.join(old, name), os.path.join(CONFIG, name))
+    if os.path.isfile(os.path.join(old, 'user.ini')):
+        names = {}
+        with open(os.path.join(old, 'user.ini'), encoding='utf-8-sig', errors='replace') as f:
+            for line in f:
+                key, _, value = line.strip().partition('=')
+                if key in ('Profile', 'ProfileDir', 'SceneCollection', 'SceneCollectionFile') and value:
+                    names.setdefault(key, value)
+        with open(os.path.join(CONFIG, 'user.ini'), 'w', encoding='utf-8') as f:
+            f.write('[General]\nFirstRun=true\n[Basic]\n' + ''.join(f'{k}={v}\n' for k, v in names.items()))
+    files = Files(drive, os.path.join(CONFIG, 'imported-files'))
+    pick, gone = [], []
+    for path in glob.glob(os.path.join(CONFIG, 'basic', 'scenes', '*.json')):
+        with open(path, encoding='utf-8-sig') as f:
+            data = json.load(f)
+        p, g = convert_scenes(data, files)
+        pick += p
+        gone += g
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(data, f, indent=4)
+    for path in glob.glob(os.path.join(CONFIG, 'basic', 'profiles', '*', '*')):
+        if path.endswith(('.json', '.ini')):
+            convert_encoders(path)
+    print(f'Done. Scenes and profiles are in {CONFIG}')
+    print(f'{len(files.done)} pictures, sounds and videos copied.')
+    if pick:
+        print('Open these sources once and pick the screen, window or camera:', ', '.join(dict.fromkeys(pick)))
+    if gone:
+        print('Per-app audio capture has no Linux version here, add these again:', ', '.join(gone))
+    if files.missing:
+        print('Files not found on the Windows drive:', *files.missing, sep='\n  ')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -13,12 +13,18 @@ on:
         description: Publish the zip as a GitHub release (Kian approved)
         type: boolean
         default: false
+      platform:
+        description: Which system to build for
+        type: choice
+        options: [windows, linux]
+        default: windows
 
 permissions:
   contents: read
 
 jobs:
   windows:
+    if: ${{ inputs.platform == 'windows' }}
     runs-on: windows-2025
     timeout-minutes: 180
     defaults:
@@ -101,7 +107,7 @@ jobs:
           compression-level: 0
 
   release:
-    if: ${{ inputs.release }}
+    if: ${{ inputs.release && inputs.platform == 'windows' }}
     needs: windows
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -129,3 +135,83 @@ jobs:
           gh release create "v$VERSION" dist/FloppaStudio-windows-x64.zip dist/FloppaStudio-windows-x64.zip.sha256 \
             dist/FloppaStudio-windows-x64-update.zip dist/FloppaStudio-Setup.exe \
             --title "$TITLE" --notes-file "$NOTES_FILE" --target "$GITHUB_SHA" $KIND
+
+  linux:
+    if: ${{ inputs.platform == 'linux' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    container: archlinux:latest
+    steps:
+      - name: Packages
+        run: |
+          pacman -Syu --noconfirm --needed base-devel git cmake ninja ccache rust python curl pkgconf file \
+            qt6-base qt6-svg qt6-wayland ffmpeg x264 jansson mbedtls zlib freetype2 fontconfig libfdk-aac \
+            libx11 libxcb libxcomposite libxdamage libxext libxfixes libxinerama libxkbcommon libxkbfile libxrandr libxss \
+            pipewire libpipewire libpulse alsa-lib jack2 sndio speexdsp rnnoise v4l-utils libva libdrm libglvnd mesa \
+            pciutils systemd-libs util-linux-libs glib2 wayland wayland-protocols extra-cmake-modules \
+            uthash simde nlohmann-json websocketpp asio qrcodegencpp-cmake swig \
+            nss nspr at-spi2-core libcups gtk3 pango cairo dbus expat
+      - uses: actions/checkout@v7
+      - name: Restore compile cache
+        uses: actions/cache@v6
+        with:
+          path: /tmp/ccache
+          key: linux-ccache-${{ github.run_id }}
+          restore-keys: linux-ccache-
+      - name: Build
+        env:
+          CCACHE_DIR: /tmp/ccache
+          CCACHE_MAXSIZE: 3G
+        run: ./build/build-linux.sh
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: FloppaStudio-linux-x86_64
+          path: dist/
+          retention-days: 14
+          compression-level: 0
+
+  linux-test:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: FloppaStudio-linux-x86_64
+          path: dist
+      - name: Install and start it
+        run: bash linux/smoke-test.sh
+      - name: Upload screenshots and log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-test
+          path: test-out/
+          retention-days: 14
+
+  linux-release:
+    if: ${{ inputs.release && inputs.platform == 'linux' }}
+    needs: [linux, linux-test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: FloppaStudio-linux-x86_64
+          path: dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(python3 -c "import json;print(json.load(open('floppa.json'))['version'])")
+          # always a pre-release: the Windows download page follows "latest" and must never land on a Linux one
+          gh release create "linux-$VERSION" dist/floppa-studio-linux-x86_64.pkg.tar.zst \
+            dist/floppa-studio-linux-x86_64.pkg.tar.zst.sha256 \
+            --title "Floppa Studio $VERSION for Linux (Arch, CachyOS)" --notes-file "notes/$VERSION.md" \
+            --target "$GITHUB_SHA" --prerelease
