@@ -1,4 +1,4 @@
-//! "Talking picture (native)": your own character that opens its mouth while you talk. You pick the pictures
+//! "Talking PNG / PNGTuber (native)": your own character that opens its mouth while you talk. You pick the pictures
 //! (quiet, talking, and if you like a second talking one); the source listens to a microphone source's level.
 use crate::{obs, Tex};
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -129,7 +129,7 @@ impl Mic {
 }
 
 unsafe extern "C" fn name(_: *mut c_void) -> *const c_char {
-    c"Talking picture (native)".as_ptr()
+    c"Talking PNG / PNGTuber (native)".as_ptr()
 }
 unsafe extern "C" fn create(settings: *mut c_void, _: *mut c_void) -> *mut c_void {
     catch_unwind(AssertUnwindSafe(|| {

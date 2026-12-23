@@ -1,0 +1,146 @@
+diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
+index fa196ca..85b168a 100644
+--- a/frontend/data/locale/en-US.ini
++++ b/frontend/data/locale/en-US.ini
+@@ -1711,3 +1711,8 @@ Floppa.ImportObs.Title="Import from OBS Studio"
+ Floppa.ImportObs.Go="Import and restart"
+ Floppa.ImportObs.NoObs="No OBS Studio settings were found on this PC."
+ Floppa.ImportObs.Text="This import is only for people who used OBS Studio with the Aitum Stream Suite plugin.\n\nIt copies your OBS scene collections and profiles into Floppa Studio, including the outputs of Aitum Stream Suite with their stream keys. Your OBS built-in stream (for example Twitch) becomes an output next to them. The obs-websocket and input overlay settings come along too.\n\nYour current Floppa Studio scenes and profiles are backed up first, and OBS Studio itself is not changed. Sources from plugins Floppa Studio doesn't have will show up as missing.\n\nFloppa Studio closes, imports and opens again."
++Floppa.SourceFilter.Name="Which sources to show"
++Floppa.SourceFilter.Search="Search sources"
++Floppa.SourceFilter.All="All sources"
++Floppa.SourceFilter.Extras="Floppa Studio extras"
++Floppa.SourceFilter.Standard="Standard sources"
+diff --git a/frontend/dialogs/OBSBasicSourceSelect.cpp b/frontend/dialogs/OBSBasicSourceSelect.cpp
+index a3b883c..a15e380 100644
+--- a/frontend/dialogs/OBSBasicSourceSelect.cpp
++++ b/frontend/dialogs/OBSBasicSourceSelect.cpp
+@@ -274,6 +274,8 @@ OBSBasicSourceSelect::OBSBasicSourceSelect(OBSBasic *parent, undo_stack &undo_s)
+ 	connect(ui->sourceTypeList, &QListWidget::currentItemChanged, this, &OBSBasicSourceSelect::sourceTypeSelected);
+ 	connect(ui->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
+ 
++	addFloppaFilter();
++
+ 	connect(ui->addExistingButton, &QAbstractButton::clicked, this, &OBSBasicSourceSelect::addSelectedSources);
+ 	connect(this, &OBSBasicSourceSelect::selectedItemsChanged, this, [this]() {
+ 		ui->addExistingButton->setEnabled(selectedItems.size() > 0);
+@@ -572,6 +574,92 @@ void OBSBasicSourceSelect::rebuildSourceTypeList()
+ 	ui->sourceTypeList->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Preferred);
+ }
+ 
++/* Floppa Studio: a search box and a filter (all, Floppa Studio extras, standard) above the list of source types.
++ * Extras are the sources a normal OBS doesn't have: our native ones and the built-in input overlay plugin. */
++void OBSBasicSourceSelect::addFloppaFilter()
++{
++	floppaSearch = new QLineEdit(ui->selectTypeFrame);
++	floppaSearch->setPlaceholderText(QTStr("Floppa.SourceFilter.Search"));
++	floppaSearch->setClearButtonEnabled(true);
++
++	floppaFilter = new QComboBox(ui->selectTypeFrame);
++	floppaFilter->addItem(QTStr("Floppa.SourceFilter.All"));
++	floppaFilter->addItem(QTStr("Floppa.SourceFilter.Extras"));
++	floppaFilter->addItem(QTStr("Floppa.SourceFilter.Standard"));
++	floppaFilter->setAccessibleName(QTStr("Floppa.SourceFilter.Name"));
++
++	QVBoxLayout *box = new QVBoxLayout();
++	box->setContentsMargins(6, 6, 6, 6);
++	box->setSpacing(6);
++	box->addWidget(floppaSearch);
++	box->addWidget(floppaFilter);
++	ui->verticalLayout->insertLayout(0, box);
++
++	/* Enter in the search adds the selected type; it must not press Close */
++	for (QPushButton *button : findChildren<QPushButton *>()) {
++		button->setAutoDefault(false);
++	}
++
++	config_t *config = App()->GetUserConfig();
++	int last = (int)config_get_int(config, "BasicWindow", "FloppaSourceFilter");
++	floppaFilter->setCurrentIndex(last >= 0 && last < floppaFilter->count() ? last : 0);
++
++	connect(floppaSearch, &QLineEdit::textChanged, this, &OBSBasicSourceSelect::applyFloppaFilter);
++	connect(floppaSearch, &QLineEdit::returnPressed, this, &OBSBasicSourceSelect::createNew);
++	connect(floppaFilter, &QComboBox::currentIndexChanged, this, [this](int index) {
++		config_set_int(App()->GetUserConfig(), "BasicWindow", "FloppaSourceFilter", index);
++		applyFloppaFilter();
++	});
++
++	applyFloppaFilter();
++	floppaSearch->setFocus();
++}
++
++void OBSBasicSourceSelect::applyFloppaFilter()
++{
++	const QString search = floppaSearch->text().trimmed();
++	const int filter = floppaFilter->currentIndex();
++
++	QListWidgetItem *first = nullptr;
++	QListWidgetItem *deprecatedTitle = nullptr;
++	bool anyDeprecated = false;
++
++	for (int i = 0; i < ui->sourceTypeList->count(); ++i) {
++		QListWidgetItem *item = ui->sourceTypeList->item(i);
++		const QString id = item->data(kUnversionedIdRole).toString();
++
++		if (id.isEmpty()) {
++			deprecatedTitle = item;
++			continue;
++		}
++
++		const bool extra = id.startsWith("floppa_") || id.startsWith("input-overlay");
++		bool show = search.isEmpty() || item->text().contains(search, Qt::CaseInsensitive);
++		if (id == kRecentTypeId) {
++			show = search.isEmpty();
++		} else if (filter != 0 && extra != (filter == 1)) {
++			show = false;
++		}
++
++		item->setHidden(!show);
++		if (show && !first) {
++			first = item;
++		}
++		if (show && item->data(kDeprecatedRole).toBool()) {
++			anyDeprecated = true;
++		}
++	}
++
++	if (deprecatedTitle) {
++		deprecatedTitle->setHidden(!anyDeprecated);
++	}
++
++	QListWidgetItem *current = ui->sourceTypeList->currentItem();
++	if (first && (!current || current->isHidden())) {
++		ui->sourceTypeList->setCurrentItem(first);
++	}
++}
++
+ void OBSBasicSourceSelect::sourceButtonToggled(QAbstractButton *button, bool checked)
+ {
+ 	SourceSelectButton *sourceButton = dynamic_cast<SourceSelectButton *>(button);
+diff --git a/frontend/dialogs/OBSBasicSourceSelect.hpp b/frontend/dialogs/OBSBasicSourceSelect.hpp
+index ee39fb0..5cee3d0 100644
+--- a/frontend/dialogs/OBSBasicSourceSelect.hpp
++++ b/frontend/dialogs/OBSBasicSourceSelect.hpp
+@@ -27,7 +27,9 @@
+ #include <widgets/OBSBasic.hpp>
+ 
+ #include <QButtonGroup>
++#include <QComboBox>
+ #include <QDialog>
++#include <QLineEdit>
+ 
+ class OBSBasicSourceSelect : public QDialog {
+ 	Q_OBJECT
+@@ -65,6 +67,12 @@ private:
+ 
+ 	void rebuildSourceTypeList();
+ 
++	/* Floppa Studio: search and filter above the source types */
++	QPointer<QLineEdit> floppaSearch;
++	QPointer<QComboBox> floppaFilter;
++	void addFloppaFilter();
++	void applyFloppaFilter();
++
+ 	int lastSelectedIndex = -1;
+ 	std::vector<std::string> selectedItems;
+ 	void addSelectedItem(const std::string &uuid);

@@ -58,7 +58,7 @@ mod os {
                         if got != u32::MAX && *p.cast::<u32>() == 0 {
                             let r = p.add(header as usize);
                             let flags = *r.add(4).cast::<u16>();
-                            if flags & 0x0800 != 0 {
+                            if flags & 0x0400 != 0 { // RI_MOUSE_WHEEL (0x0800 is sideways)
                                 WHEEL_DIR.store((*r.add(6).cast::<i16>()).signum() as i32, Ordering::Relaxed);
                                 WHEEL_AT.store(now_ms(), Ordering::Relaxed);
                             }

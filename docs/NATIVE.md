@@ -138,3 +138,6 @@ only once a mouse is shown. Drawn again only when something changes. Preview: `c
 On Linux the overlay draws but reads no keys yet (the plugin does). The talking picture listens to a microphone source through a
 weak reference. It ships without a character: Boykisser (the cat in Kian's Shorts) is Mauzymice's character and no permission from
 the artist was found (2026-12-23); Kian finds the white Floppa cat "too corny" for this.
+
+0.8.0-beta.2 (2026-12-23): wheel fixed (RI_MOUSE_WHEEL is 0x0400), Add Source search and filter (patches/obs/0029), the talking
+picture is called "Talking PNG / PNGTuber (native)". A drawn caracal as built-in character was rejected by Kian; it ships without one.

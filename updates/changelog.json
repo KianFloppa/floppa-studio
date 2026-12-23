@@ -1,7 +1,12 @@
 [
   {
+    "version": "0.8.0-beta.2",
+    "notes": "Beta: scrolling shows in the native input overlay, search and filter (all, Floppa Studio extras, standard) in the Add Source window, Talking PNG / PNGTuber (native) is easier to find."
+  },
+  {
     "version": "0.8.0-beta.1",
-    "notes": "Beta: new built-in sources: Input overlay (native) with key layouts, mouse and pressed colors, and Talking picture (native) that moves your own character's mouth while you talk."
+    "notes": "Beta: new built-in sources: Input overlay (native) with key layouts, mouse and pressed colors, and Talking picture (native) that moves your own character's mouth while you talk.",
+    "date": "2026-12-23"
   },
   {
     "version": "0.7.5",
