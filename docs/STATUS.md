@@ -1,6 +1,6 @@
 # Floppa Studio status (handoff, 2026-12-23)
 
-**Beta running: 0.8.0-beta.1** (2026-12-23, branch `input-overlay`, Build run 51365651727; Kian OK'd the beta): sources "Input overlay
+**Beta running: 0.8.0-beta.2** (2026-12-23, branch `input-overlay`, Build run 51374306076; Kian OK'd the beta): sources "Input overlay
 (native)" and "Talking picture (native)", docs/NATIVE.md on that branch. Not tried in the real app before release. When Kian says both
 work: merge the branch, version 0.8.0, stable. Stable is still 0.7.5; the lines below are from before the beta.
 
