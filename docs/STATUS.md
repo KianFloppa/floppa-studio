@@ -56,3 +56,9 @@ WebSocket this-PC-only by default; StreamChat item (bottom bar, Tools, Help); be
 6. Search indexing of the .pages.dev sites: undecided (daily requests, links from the .com sites, or own domains).
 7. Actions on their Node 24 versions since 2026-12-16 (checkout v7, upload-artifact v7, download-artifact v8, cache v6);
    0.7.5 built and published with them.
+
+## Linux (2026-12-23)
+First Linux test version 0.8.0-beta.3 (Arch, CachyOS) is out: GitHub pre-release `linux-0.8.0-beta.3`, download
+section and `linux.json` on floppastudio.pages.dev. Code is on branch `linux` (not merged into main yet).
+Details and what is untested: docs/LINUX.md. Waiting for Kian's first run on his PC: AMD encoding, screen capture,
+audio, webcam, input overlay. Website rebuilds from main already know the Linux files.
