@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.8.3",
+    "notes": "The sponsor banner shows the new address finals-data.app. Banners you already use change by themselves with this update."
+  },
+  {
     "version": "0.8.2",
     "notes": "Linux: no more permission question for your screens on KDE. A screen source shows your main screen right away, others are in a list. Windows are picked with a button and no longer asked for one after the other at the start.",
     "date": "2026-12-26"

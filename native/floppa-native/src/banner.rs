@@ -1,5 +1,5 @@
 //! "Banner: sponsor or reminder (native)": a short strip for below the camera that takes turns between messages, for example
-//! "Sponsored by finals-data.gg" and "Don't forget to drop a sub", with a smooth change between them. Only there when it is added
+//! "Sponsored by finals-data.app" and "Don't forget to drop a sub", with a smooth change between them. Only there when it is added
 //! as a source. Each message is one picture, drawn once; new pictures are only made while two messages change places.
 use crate::draw::rrect;
 use crate::text::{self, Face, Style};
@@ -26,7 +26,7 @@ const ADS: [(&CStr, &str); 5] = [(c"No label", ""), (c"Ad", "AD"), (c"Anzeige", 
 fn presets() -> [(&'static CStr, &'static CStr, Message); 4] {
     let m = |small: &str, big: &str, color, icon, ad| Message { small: small.into(), big: big.into(), color, icon, picture: String::new(), ad };
     [
-        (c"p_sponsor", c"Sponsored by finals-data.gg", m("Sponsored by", "finals-data.gg", RED, Icon::Board, true)),
+        (c"p_sponsor", c"Sponsored by finals-data.app", m("Sponsored by", "finals-data.app", RED, Icon::Board, true)),
         (c"p_sub", c"Don't forget to drop a sub", m("Enjoying the stream?", "Don't forget to drop a sub", PURPLE, Icon::Star, false)),
         (c"p_follow", c"New here? Drop a follow", m("New here?", "Drop a follow, it's free", 0x3ddc84, Icon::Heart, false)),
         (c"p_like", c"Watching on YouTube? Leave a like", m("Watching on YouTube?", "Leave a like", RED, Icon::Heart, false)),
@@ -718,7 +718,7 @@ mod tests {
             let c = cards(&e, look.1, "AD", 640, Shape::Fit, 0.0);
             assert!(c.iter().all(|p| (p.width(), p.height()) == (c[0].width(), 102)));
             let w: Vec<u32> = c.iter().map(|p| { let f = filled(p); f.1 - f.0 }).collect();
-            assert!(w[3] < w[0] && w[0] < w[1] && w[1] < 640, "{w:?}"); // "Leave a like" < "finals-data.gg" < "Don't forget to drop a sub"
+            assert!(w[3] < w[0] && w[0] < w[1] && w[1] < 640, "{w:?}"); // "Leave a like" < "finals-data.app" < "Don't forget to drop a sub"
             let right = cards(&e, look.1, "AD", 640, Shape::Fit, 1.0);
             assert!(filled(&right[3]).0 > filled(&c[3]).0 + 50, "stands on the right");
         }
