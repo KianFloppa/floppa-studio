@@ -1,0 +1,20 @@
+# Only the KDE part of the Linux test (linux/kde-test.sh), with the package of an earlier build: minutes instead of a whole build.
+name: kde-test
+on:
+  push: {branches: [kde-test]}
+  workflow_dispatch: {}
+permissions: {contents: read, actions: read}
+jobs:
+  kde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: FloppaStudio-linux-x86_64
+          path: dist
+          run-id: ${{ vars.KDE_TEST_RUN || '52012070366' }}
+          github-token: ${{ github.token }}
+      - run: bash linux/kde-test.sh
