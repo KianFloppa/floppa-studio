@@ -95,6 +95,7 @@ cargo build --release --locked --manifest-path "$ROOT/import/Cargo.toml" --targe
 install -Dm755 "$WORK/import-target/release/floppa-import" "$STAGE/usr/bin/floppa-studio-import-windows"
 install -Dm755 "$ROOT/linux/floppa-studio" "$STAGE/usr/bin/floppa-studio"
 install -Dm644 "$ROOT/linux/io.github.kianfloppa.FloppaStudio.desktop" "$STAGE/usr/share/applications/io.github.kianfloppa.FloppaStudio.desktop"
+install -Dm644 -t "$STAGE/usr/share/applications" "$ROOT/linux/io.github.kianfloppa.FloppaStudio.screens.desktop"
 install -Dm644 "$ROOT/assets/icon256.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/io.github.kianfloppa.FloppaStudio.png"
 install -Dm644 "$ROOT/LICENSE" "$STAGE/usr/share/licenses/floppa-studio/LICENSE"
 CEF_LOCALES=$(find "$APP" -type d -name locales -path '*obs-browser*' -o -type d -name locales -path '*obs-plugins*' | head -1)

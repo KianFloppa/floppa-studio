@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Floppa Studio (screens)
+Comment=Lets Floppa Studio see the screens without asking each time
+# KWin looks for the program itself, not for the start script in the menu's entry
+Exec=/opt/floppa-studio/bin/obs
+X-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1
+Icon=io.github.kianfloppa.FloppaStudio
+Terminal=false
+NoDisplay=true

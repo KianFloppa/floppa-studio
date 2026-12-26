@@ -299,8 +299,8 @@ impl Files {
 
 /// (on Windows, here, does somebody have to pick the screen, window or camera again?)
 const SOURCES: [(&str, &str, bool); 7] = [
-    ("game_capture", "pipewire-screen-capture-source", true),
-    ("monitor_capture", "pipewire-screen-capture-source", true),
+    ("game_capture", "pipewire-screen-capture-source", false),
+    ("monitor_capture", "pipewire-screen-capture-source", false),
     ("window_capture", "pipewire-window-capture-source", true),
     ("dshow_input", "v4l2_input", true),
     ("wasapi_output_capture", "pulse_output_capture", false),
@@ -324,7 +324,7 @@ fn plain_filter(id: &str) -> &str {
 }
 
 #[derive(Default, Debug)]
-struct Report { scenes: usize, profiles: usize, outputs: usize, pick: BTreeSet<String>, gone: BTreeSet<String>, filters: BTreeSet<String>, fonts: BTreeSet<String> }
+struct Report { scenes: usize, profiles: usize, outputs: usize, screens: BTreeSet<String>, pick: BTreeSet<String>, gone: BTreeSet<String>, filters: BTreeSet<String>, fonts: BTreeSet<String> }
 
 fn text_source(old: &Value) -> Value {
     let color = 0xFF00_0000u32 | (old["color"].as_u64().unwrap_or(0xFF_FFFF) as u32 & 0xFF_FFFF);
@@ -354,6 +354,8 @@ fn source(s: &mut Value, files: &mut Files, r: &mut Report) {
         s["settings"] = if new.starts_with("pulse") { json!({"device_id": "default"}) } else { json!({}) };
         if *pick {
             r.pick.insert(name.clone());
+        } else if *new == "pipewire-screen-capture-source" {
+            r.screens.insert(name.clone());
         }
     }
     if let Some(v) = s.get_mut("settings") {
@@ -536,7 +538,8 @@ fn summary(r: &Report, f: &Files, backup: Option<&PathBuf>) -> String {
     let list = |v: &BTreeSet<String>| v.iter().take(12).cloned().collect::<Vec<_>>().join(", ") + if v.len() > 12 { ", ..." } else { "" };
     let mut t = format!("Your setup is here.\n\nScene collections: {}\nProfiles: {}\nStreaming outputs, with their keys: {}\nPictures, sounds and videos: {}", r.scenes, r.profiles, r.outputs, f.copied);
     let mut add = |head: &str, v: &BTreeSet<String>| if !v.is_empty() { t.push_str(&format!("\n\n{head}\n{}", list(v))) };
-    add("Open these once and pick the screen, window or camera again:", &r.pick);
+    add("These show your main screen now. For another one: double-click it, Screen:", &r.screens);
+    add("Double-click these once and pick the window or camera again:", &r.pick);
     add("Sound of a single app works differently on Linux. Add these again:", &r.gone);
     add("These filters came from a Windows plugin and do nothing here:", &r.filters);
     add("These fonts are not on this PC, another one is shown:", &r.fonts);
@@ -705,7 +708,7 @@ mod tests {
         assert!(backup.unwrap().join("basic/scenes/Untitled.json").is_file());
         assert_eq!((r.scenes, r.profiles, r.outputs, f.copied), (1, 1, 1, 4));
         assert_eq!(f.missing.iter().collect::<Vec<_>>(), ["C:/nope.mp4"]);
-        assert!(r.pick.contains("Game") && r.filters.contains("Move on Logo") && r.filters.len() == 1 && r.fonts.contains("No Such Font"));
+        assert!(r.screens.contains("Game") && r.filters.contains("Move on Logo") && r.filters.len() == 1 && r.fonts.contains("No Such Font"));
         let s = read_json(&here.join("basic/scenes/Main.json")).unwrap();
         assert_eq!(s["sources"][0]["id"], "pipewire-screen-capture-source");
         let logo = s["sources"][1]["settings"]["file"].as_str().unwrap();

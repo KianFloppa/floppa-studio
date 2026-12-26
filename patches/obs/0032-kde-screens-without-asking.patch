@@ -1,0 +1,898 @@
+Floppa Studio: whole screens on KDE without the question which screen may be seen (kwin-screencast.c), "" is the main one
+
+diff --git a/plugins/linux-pipewire/CMakeLists.txt b/plugins/linux-pipewire/CMakeLists.txt
+index baf367d..978199b 100644
+--- a/plugins/linux-pipewire/CMakeLists.txt
++++ b/plugins/linux-pipewire/CMakeLists.txt
+@@ -27,6 +27,8 @@ target_sources(
+     $<$<BOOL:${_HAS_PIPEWIRE_CAMERA}>:camera-portal.h>
+     formats.c
+     formats.h
++    kwin-screencast.c
++    kwin-screencast.h
+     linux-pipewire.c
+     pipewire.c
+     pipewire.h
+@@ -38,6 +40,25 @@ target_sources(
+ 
+ target_include_directories(linux-pipewire PRIVATE ${libdrm_include_directories})
+ 
++# Floppa Studio: whole screens straight from KWin (kwin-screencast.c)
++find_package(PkgConfig REQUIRED)
++pkg_check_modules(WaylandClient REQUIRED IMPORTED_TARGET wayland-client)
++find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
++foreach(protocol zkde-screencast-unstable-v1 kde-output-order-v1)
++  set(xml "${CMAKE_CURRENT_SOURCE_DIR}/protocols/${protocol}.xml")
++  set(out "${CMAKE_CURRENT_BINARY_DIR}/${protocol}")
++  add_custom_command(
++    OUTPUT "${out}-client.h" "${out}.c"
++    COMMAND ${WAYLAND_SCANNER} client-header "${xml}" "${out}-client.h"
++    COMMAND ${WAYLAND_SCANNER} private-code "${xml}" "${out}.c"
++    DEPENDS "${xml}"
++    VERBATIM
++  )
++  target_sources(linux-pipewire PRIVATE "${out}-client.h" "${out}.c")
++endforeach()
++target_include_directories(linux-pipewire PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
++target_link_libraries(linux-pipewire PRIVATE PkgConfig::WaylandClient)
++
+ target_link_libraries(linux-pipewire PRIVATE OBS::libobs OBS::glad PipeWire::PipeWire gio::gio)
+ 
+ set_target_properties_obs(linux-pipewire PROPERTIES FOLDER plugins PREFIX "")
+diff --git a/plugins/linux-pipewire/data/locale/de-DE.ini b/plugins/linux-pipewire/data/locale/de-DE.ini
+index 627cf59..6a8567f 100644
+--- a/plugins/linux-pipewire/data/locale/de-DE.ini
++++ b/plugins/linux-pipewire/data/locale/de-DE.ini
+@@ -9,3 +9,6 @@ PipeWireWindowCapture="Fensteraufname (PipeWire)"
+ PipeWireSelectScreenCast="Auswahl öffnen"
+ ShowCursor="Mauszeiger anzeigen"
+ VideoFormat="Videoformat"
++FloppaScreen="Bildschirm"
++FloppaScreen.Main="Hauptbildschirm"
++FloppaScreen.Pick="Etwas anderes (ein Fenster oder ein Teil)"
+diff --git a/plugins/linux-pipewire/data/locale/en-US.ini b/plugins/linux-pipewire/data/locale/en-US.ini
+index a7eedd1..bdb4600 100644
+--- a/plugins/linux-pipewire/data/locale/en-US.ini
++++ b/plugins/linux-pipewire/data/locale/en-US.ini
+@@ -9,3 +9,6 @@ PipeWireWindowCapture="Window Capture (PipeWire)"
+ PipeWireSelectScreenCast="Open Selector"
+ ShowCursor="Show Cursor"
+ VideoFormat="Video Format"
++FloppaScreen="Screen"
++FloppaScreen.Main="Main screen"
++FloppaScreen.Pick="Something else (a window or a part)"
+diff --git a/plugins/linux-pipewire/kwin-screencast.c b/plugins/linux-pipewire/kwin-screencast.c
+new file mode 100644
+index 0000000..6540b0b
+--- /dev/null
++++ b/plugins/linux-pipewire/kwin-screencast.c
+@@ -0,0 +1,298 @@
++/* Floppa Studio, see kwin-screencast.h. SPDX-License-Identifier: GPL-2.0-or-later */
++#include "kwin-screencast.h"
++
++#include <obs-module.h>
++
++#include <glib-unix.h>
++#include <poll.h>
++#include <stdlib.h>
++#include <string.h>
++#include <wayland-client.h>
++
++#include "kde-output-order-v1-client.h"
++#include "zkde-screencast-unstable-v1-client.h"
++
++#define MOST_SCREENS 16
++
++struct output {
++	struct wl_output *output;
++	uint32_t global;
++	char *name, *description;
++};
++
++struct kwin_screencast {
++	struct wl_display *display;
++	struct wl_registry *registry;
++	struct zkde_screencast_unstable_v1 *casts;
++	struct zkde_screencast_stream_unstable_v1 *stream;
++	struct kde_output_order_v1 *order;
++	struct output outputs[MOST_SCREENS];
++	int count;
++	char *first; /* the main screen */
++	uint32_t node;
++	bool created, failed;
++	guint watch;
++	void (*closed)(void *);
++	void *user_data;
++};
++
++/* ---- the screens ---- */
++
++static void out_geometry(void *d, struct wl_output *o, int32_t x, int32_t y, int32_t w, int32_t h, int32_t s, const char *make,
++			 const char *model, int32_t t)
++{
++	(void)d, (void)o, (void)x, (void)y, (void)w, (void)h, (void)s, (void)make, (void)model, (void)t;
++}
++static void out_mode(void *d, struct wl_output *o, uint32_t f, int32_t w, int32_t h, int32_t r)
++{
++	(void)d, (void)o, (void)f, (void)w, (void)h, (void)r;
++}
++static void out_done(void *d, struct wl_output *o)
++{
++	(void)d, (void)o;
++}
++static void out_scale(void *d, struct wl_output *o, int32_t s)
++{
++	(void)d, (void)o, (void)s;
++}
++static void out_name(void *d, struct wl_output *o, const char *name)
++{
++	struct output *out = d;
++	(void)o;
++	free(out->name);
++	out->name = strdup(name);
++}
++static void out_description(void *d, struct wl_output *o, const char *description)
++{
++	struct output *out = d;
++	(void)o;
++	free(out->description);
++	out->description = strdup(description);
++}
++static const struct wl_output_listener output_listener = {
++	.geometry = out_geometry,
++	.mode = out_mode,
++	.done = out_done,
++	.scale = out_scale,
++	.name = out_name,
++	.description = out_description,
++};
++
++/* names come in their order, then "done"; only the very first one matters here */
++static void order_output(void *d, struct kde_output_order_v1 *o, const char *name)
++{
++	kwin_screencast *c = d;
++	(void)o;
++	if (!c->first)
++		c->first = strdup(name);
++}
++static void order_done(void *d, struct kde_output_order_v1 *o)
++{
++	(void)d, (void)o;
++}
++static const struct kde_output_order_v1_listener order_listener = {.output = order_output, .done = order_done};
++
++static void global_added(void *d, struct wl_registry *r, uint32_t name, const char *interface, uint32_t version)
++{
++	kwin_screencast *c = d;
++
++	if (strcmp(interface, wl_output_interface.name) == 0 && version >= 4 && c->count < MOST_SCREENS) {
++		struct output *o = &c->outputs[c->count++];
++		o->global = name;
++		o->output = wl_registry_bind(r, name, &wl_output_interface, 4);
++		wl_output_add_listener(o->output, &output_listener, o);
++	} else if (strcmp(interface, zkde_screencast_unstable_v1_interface.name) == 0) {
++		/* up to 5: from 6 on "created" is on its way out */
++		c->casts = wl_registry_bind(r, name, &zkde_screencast_unstable_v1_interface, version < 5 ? version : 5);
++	} else if (strcmp(interface, kde_output_order_v1_interface.name) == 0) {
++		c->order = wl_registry_bind(r, name, &kde_output_order_v1_interface, 1);
++		kde_output_order_v1_add_listener(c->order, &order_listener, c);
++	}
++}
++static void global_removed(void *d, struct wl_registry *r, uint32_t name)
++{
++	(void)d, (void)r, (void)name;
++}
++static const struct wl_registry_listener registry_listener = {.global = global_added, .global_remove = global_removed};
++
++/* ---- the picture of one screen ---- */
++
++static void stream_closed(void *d, struct zkde_screencast_stream_unstable_v1 *s)
++{
++	kwin_screencast *c = d;
++	(void)s;
++	c->failed = true;
++}
++static void stream_created(void *d, struct zkde_screencast_stream_unstable_v1 *s, uint32_t node)
++{
++	kwin_screencast *c = d;
++	(void)s;
++	c->node = node;
++	c->created = true;
++}
++static void stream_failed(void *d, struct zkde_screencast_stream_unstable_v1 *s, const char *error)
++{
++	kwin_screencast *c = d;
++	(void)s;
++	blog(LOG_WARNING, "[kwin] No picture of the screen: %s", error);
++	c->failed = true;
++}
++static void stream_serial(void *d, struct zkde_screencast_stream_unstable_v1 *s, uint32_t hi, uint32_t low)
++{
++	(void)d, (void)s, (void)hi, (void)low;
++}
++static const struct zkde_screencast_stream_unstable_v1_listener stream_listener = {
++	.closed = stream_closed,
++	.created = stream_created,
++	.failed = stream_failed,
++	.serial = stream_serial,
++};
++
++/* a connection of its own: the app itself may run through XWayland */
++static kwin_screencast *kwin_connect(void)
++{
++	struct wl_display *display = wl_display_connect(NULL);
++	kwin_screencast *c;
++
++	if (!display)
++		return NULL;
++	c = bzalloc(sizeof(*c));
++	c->display = display;
++	c->registry = wl_display_get_registry(display);
++	wl_registry_add_listener(c->registry, &registry_listener, c);
++	/* once for what there is, once for its names */
++	if (wl_display_roundtrip(display) < 0 || !c->casts || !c->count || wl_display_roundtrip(display) < 0) {
++		kwin_screencast_free(c);
++		return NULL;
++	}
++	return c;
++}
++
++void kwin_screencast_free(kwin_screencast *c)
++{
++	if (!c)
++		return;
++	if (c->watch)
++		g_source_remove(c->watch);
++	if (c->stream)
++		zkde_screencast_stream_unstable_v1_close(c->stream);
++	if (c->casts)
++		zkde_screencast_unstable_v1_destroy(c->casts);
++	if (c->order)
++		kde_output_order_v1_destroy(c->order);
++	for (int i = 0; i < c->count; i++) {
++		wl_output_release(c->outputs[i].output);
++		free(c->outputs[i].name);
++		free(c->outputs[i].description);
++	}
++	free(c->first);
++	wl_registry_destroy(c->registry);
++	wl_display_flush(c->display);
++	wl_display_disconnect(c->display);
++	bfree(c);
++}
++
++static int main_screen(const kwin_screencast *c)
++{
++	for (int i = 0; c->first && i < c->count; i++)
++		if (c->outputs[i].name && strcmp(c->outputs[i].name, c->first) == 0)
++			return i;
++	return 0;
++}
++
++int kwin_screens(struct kwin_screen **screens)
++{
++	kwin_screencast *c = kwin_connect();
++	struct kwin_screen *s;
++	int count, first;
++
++	*screens = NULL;
++	if (!c)
++		return 0;
++	first = main_screen(c);
++	count = c->count;
++	s = bzalloc(sizeof(*s) * count);
++	for (int i = 0; i < count; i++) {
++		struct output *o = &c->outputs[i == 0 ? first : i <= first ? i - 1 : i];
++		s[i].name = bstrdup(o->name ? o->name : "");
++		s[i].description = bstrdup(o->description ? o->description : "");
++	}
++	kwin_screencast_free(c);
++	*screens = s;
++	return count;
++}
++
++void kwin_screens_free(struct kwin_screen *screens, int count)
++{
++	for (int i = 0; i < count; i++) {
++		bfree(screens[i].name);
++		bfree(screens[i].description);
++	}
++	bfree(screens);
++}
++
++static gboolean kwin_says(gint fd, GIOCondition condition, gpointer data)
++{
++	kwin_screencast *c = data;
++	bool lost = (condition & (G_IO_HUP | G_IO_ERR)) != 0;
++
++	(void)fd;
++	if (!lost && wl_display_dispatch(c->display) < 0)
++		lost = true;
++	if (!lost && !c->failed)
++		return G_SOURCE_CONTINUE;
++	c->watch = 0;
++	c->closed(c->user_data);
++	return G_SOURCE_REMOVE;
++}
++
++/* like wl_display_roundtrip(), but never longer than two seconds: this runs while the app starts */
++static bool wait_for_node(kwin_screencast *c)
++{
++	const gint64 end = g_get_monotonic_time() + 2 * G_USEC_PER_SEC;
++
++	while (!c->created && !c->failed) {
++		struct pollfd p = {.fd = wl_display_get_fd(c->display), .events = POLLIN};
++		gint64 left = (end - g_get_monotonic_time()) / 1000;
++
++		while (wl_display_prepare_read(c->display) != 0)
++			if (wl_display_dispatch_pending(c->display) < 0)
++				return false;
++		wl_display_flush(c->display);
++		if (c->created || c->failed || left <= 0 || poll(&p, 1, (int)left) <= 0) {
++			wl_display_cancel_read(c->display);
++			break;
++		}
++		if (wl_display_read_events(c->display) < 0 || wl_display_dispatch_pending(c->display) < 0)
++			return false;
++	}
++	return c->created && !c->failed;
++}
++
++kwin_screencast *kwin_screencast_new(const char *screen, uint32_t *node, void (*closed)(void *), void *user_data)
++{
++	kwin_screencast *c = kwin_connect();
++	int which;
++
++	if (!c)
++		return NULL;
++	which = main_screen(c);
++	for (int i = 0; screen && *screen && i < c->count; i++)
++		if (c->outputs[i].name && strcmp(c->outputs[i].name, screen) == 0)
++			which = i;
++
++	/* the pointer as extra data: whether it is drawn is then the source's own setting */
++	c->stream = zkde_screencast_unstable_v1_stream_output(c->casts, c->outputs[which].output,
++							      ZKDE_SCREENCAST_UNSTABLE_V1_POINTER_METADATA);
++	zkde_screencast_stream_unstable_v1_add_listener(c->stream, &stream_listener, c);
++	if (!wait_for_node(c)) {
++		kwin_screencast_free(c);
++		return NULL;
++	}
++	*node = c->node;
++	c->closed = closed;
++	c->user_data = user_data;
++	c->watch = g_unix_fd_add(wl_display_get_fd(c->display), G_IO_IN | G_IO_HUP | G_IO_ERR, kwin_says, c);
++	blog(LOG_INFO, "[kwin] Screen %s without asking, PipeWire node %u", c->outputs[which].name, c->node);
++	return c;
++}
+diff --git a/plugins/linux-pipewire/kwin-screencast.h b/plugins/linux-pipewire/kwin-screencast.h
+new file mode 100644
+index 0000000..187a867
+--- /dev/null
++++ b/plugins/linux-pipewire/kwin-screencast.h
+@@ -0,0 +1,26 @@
++/* Floppa Studio: whole screens straight from KDE's KWin, without the question which screen may be seen.
++ *
++ * KWin only lets programs do that whose menu entry asks for it (X-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1), as KDE's own
++ * Spectacle does. On other desktops kwin_screencast_new() returns NULL and the portal asks as always.
++ *
++ * SPDX-License-Identifier: GPL-2.0-or-later */
++#pragma once
++
++#include <stdbool.h>
++#include <stdint.h>
++
++typedef struct kwin_screencast kwin_screencast;
++
++struct kwin_screen {
++	char *name;        /* "DP-1" */
++	char *description; /* "ASUS VG27A" */
++};
++
++/* The screens, the main one first; the number of them, 0 when KWin doesn't let us. Free with kwin_screens_free(). */
++int kwin_screens(struct kwin_screen **screens);
++void kwin_screens_free(struct kwin_screen *screens, int count);
++
++/* Shows this screen ("" or NULL, or one that isn't there: the main one). node: where PipeWire has the picture.
++ * closed is called from the main loop when KWin ends it (screen switched off or unplugged); then free it. */
++kwin_screencast *kwin_screencast_new(const char *screen, uint32_t *node, void (*closed)(void *), void *user_data);
++void kwin_screencast_free(kwin_screencast *cast);
+diff --git a/plugins/linux-pipewire/pipewire.c b/plugins/linux-pipewire/pipewire.c
+index d312a18..f563fb1 100644
+--- a/plugins/linux-pipewire/pipewire.c
++++ b/plugins/linux-pipewire/pipewire.c
+@@ -1132,7 +1132,12 @@ obs_pipewire *obs_pipewire_connect_fd(int pipewire_fd, const struct pw_registry_
+ 	pw_thread_loop_lock(obs_pw->thread_loop);
+ 
+ 	/* Core */
+-	obs_pw->core = pw_context_connect_fd(obs_pw->context, fcntl(obs_pw->pipewire_fd, F_DUPFD_CLOEXEC, 5), NULL, 0);
++	/* Floppa Studio: below 0 the user's own PipeWire (kwin-screencast.c), not one that the portal hands over */
++	if (pipewire_fd < 0)
++		obs_pw->core = pw_context_connect(obs_pw->context, NULL, 0);
++	else
++		obs_pw->core = pw_context_connect_fd(obs_pw->context, fcntl(obs_pw->pipewire_fd, F_DUPFD_CLOEXEC, 5),
++						     NULL, 0);
+ 	if (!obs_pw->core) {
+ 		blog(LOG_WARNING, "Error creating PipeWire core: %m");
+ 		pw_thread_loop_unlock(obs_pw->thread_loop);
+diff --git a/plugins/linux-pipewire/protocols/kde-output-order-v1.xml b/plugins/linux-pipewire/protocols/kde-output-order-v1.xml
+new file mode 100644
+index 0000000..c6fc7d2
+--- /dev/null
++++ b/plugins/linux-pipewire/protocols/kde-output-order-v1.xml
+@@ -0,0 +1,38 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<protocol name="kde_output_order_v1">
++  <copyright><![CDATA[
++    SPDX-FileCopyrightText: 2022 Xaver Hugl <xaver.hugl@gmail.com>
++
++    SPDX-License-Identifier: MIT-CMU
++    ]]></copyright>
++
++  <interface name="kde_output_order_v1" version="1">
++    <description summary="announce order of outputs">
++        Announce the order in which desktop environment components should be placed on outputs.
++        The compositor will send the list of outputs when the global is bound and whenever there is a change.
++
++        Warning! The protocol described in this file is a desktop environment
++        implementation detail. Regular clients must not use this protocol.
++        Backward incompatible changes may be added without bumping the major
++        version of the extension.
++    </description>
++
++    <event name="output">
++      <description summary="output name">
++        Specifies the output identified by their wl_output.name.
++      </description>
++      <arg name="output_name" type="string" summary="the name of the output"/>
++    </event>
++
++    <event name="done">
++      <description summary="done">
++        Specifies that the output list is complete. On the next output event, a new list begins.
++      </description>
++    </event>
++
++    <request name="destroy" type="destructor">
++      <description summary="Destroy the output order notifier."/>
++    </request>
++  </interface>
++
++</protocol>
+diff --git a/plugins/linux-pipewire/protocols/zkde-screencast-unstable-v1.xml b/plugins/linux-pipewire/protocols/zkde-screencast-unstable-v1.xml
+new file mode 100644
+index 0000000..aa32a91
+--- /dev/null
++++ b/plugins/linux-pipewire/protocols/zkde-screencast-unstable-v1.xml
+@@ -0,0 +1,105 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<protocol name="zkde_screencast_unstable_v1">
++  <copyright><![CDATA[
++      SPDX-FileCopyrightText: 2020-2021 Aleix Pol Gonzalez <aleixpol@kde.org>
++
++    SPDX-License-Identifier: LGPL-2.1-or-later
++  ]]></copyright>
++    <interface name="zkde_screencast_unstable_v1" version="6">
++        <description summary="Protocol for managing PipeWire feeds of the different displays and windows">
++            Warning! The protocol described in this file is a desktop environment
++            implementation detail. Regular clients must not use this protocol.
++            Backward incompatible changes may be added without bumping the major
++            version of the extension.
++        </description>
++
++        <enum name="pointer">
++            <description summary="Stream consumer attachment attributes" />
++            <entry name="hidden" value="1" summary="No cursor"/>
++            <entry name="embedded" value="2" summary="Render the cursor on the stream"/>
++            <entry name="metadata" value="4" summary="Send metadata about where the cursor is through PipeWire"/>
++        </enum>
++
++        <request name="stream_output">
++            <description summary="requests a feed from a given source"/>
++            <arg name="stream" type="new_id" interface="zkde_screencast_stream_unstable_v1"/>
++            <arg name="output" type="object" interface="wl_output"/>
++            <arg name="pointer" type="uint" summary="Requested pointer mode"/>
++        </request>
++        <request name="stream_window">
++            <description summary="requests a feed from a given source"/>
++            <arg name="stream" type="new_id" interface="zkde_screencast_stream_unstable_v1"/>
++            <arg name="window_uuid" type="string" summary="window Identifier"/>
++            <arg name="pointer" type="uint" summary="Requested pointer mode"/>
++        </request>
++
++        <request name="destroy" type="destructor">
++            <description summary="Destroy the zkde_screencast_unstable_v1">
++                Destroy the zkde_screencast_unstable_v1 object.
++            </description>
++        </request>
++
++        <request name="stream_virtual_output" since="2">
++            <description summary="requests a feed from a new virtual output"/>
++            <arg name="stream" type="new_id" interface="zkde_screencast_stream_unstable_v1"/>
++            <arg name="name" type="string" summary="name of the created output"/>
++            <arg name="width" type="int" summary="Logical width resolution"/>
++            <arg name="height" type="int" summary="Logical height resolution"/>
++            <arg name="scale" type="fixed" summary="Scaling factor of the display where it's to be displayed"/>
++            <arg name="pointer" type="uint" summary="Requested pointer mode"/>
++        </request>
++
++        <request name="stream_region" since="3">
++            <description summary="requests a feed from region in the workspace">
++                Since version 5, the compositor will choose the highest scale
++                factor for the region if the given scale is 0.0.
++            </description>
++            <arg name="stream" type="new_id" interface="zkde_screencast_stream_unstable_v1"/>
++
++            <arg name="x" type="int" summary="Logical left position"/>
++            <arg name="y" type="int" summary="Logical top position"/>
++            <arg name="width" type="uint" summary="Logical width resolution"/>
++            <arg name="height" type="uint" summary="Logical height resolution"/>
++            <arg name="scale" type="fixed" summary="Scaling factor of the output recording"/>
++            <arg name="pointer" type="uint" summary="Requested pointer mode"/>
++        </request>
++
++        <request name="stream_virtual_output_with_description" since="4">
++            <description summary="requests a feed from a new virtual output"/>
++            <arg name="stream" type="new_id" interface="zkde_screencast_stream_unstable_v1"/>
++            <arg name="name" type="string" summary="name of the created output"/>
++            <arg name="description" type="string" summary="user visible description of the created output"/>
++            <arg name="width" type="int" summary="Logical width resolution"/>
++            <arg name="height" type="int" summary="Logical height resolution"/>
++            <arg name="scale" type="fixed" summary="Scaling factor of the display where it's to be displayed"/>
++            <arg name="pointer" type="uint" summary="Requested pointer mode"/>
++        </request>
++    </interface>
++
++    <interface name="zkde_screencast_stream_unstable_v1" version="6">
++        <request name="close" type="destructor">
++            <description summary="Indicates we are done with the stream and the communication is over."/>
++        </request>
++        <event name="closed">
++            <description summary="Notifies that the server has stopped the stream. Clients should now call close."/>
++        </event>
++        <event name="created" deprecated-since="6">
++            <description summary="Notifies about a pipewire feed being created">
++                Deprecated since version 6, use the object serial from the serial event instead
++            </description>
++            <arg name="node" type="uint" summary="node of the pipewire buffer"/>
++        </event>
++        <event name="failed">
++            <description summary="Offers an error message so the client knows the created event will not arrive, and the client should close the resource."/>
++            <arg name="error" type="string" summary="A human readable translated error message."/>
++        </event>
++        <event name="serial" since="6">
++            <description summary="the pipewire object serial">
++                The pipewire object serial of the stream. Should be preferred over the node id which is prone to id reuse.
++                Will be sent before the created event.
++            </description>
++            <arg name="object_serial_hi" type="uint" summary="high bits of the pipewire object serial"/>
++            <arg name="object_serial_low" type="uint" summary="low bits of the pipewire object serial"/>
++        </event>
++    </interface>
++</protocol>
+diff --git a/plugins/linux-pipewire/screencast-portal.c b/plugins/linux-pipewire/screencast-portal.c
+index 2690aad..3d2dfd1 100644
+--- a/plugins/linux-pipewire/screencast-portal.c
++++ b/plugins/linux-pipewire/screencast-portal.c
+@@ -18,6 +18,7 @@
+  * SPDX-License-Identifier: GPL-2.0-or-later
+  */
+ 
++#include "kwin-screencast.h"
+ #include "pipewire.h"
+ #include "portal.h"
+ 
+@@ -57,8 +58,15 @@ struct screencast_portal_capture {
+ 
+ 	obs_pipewire *obs_pw;
+ 	obs_pipewire_stream *obs_pw_stream;
++
++	/* Floppa Studio: "" the main screen, "DP-1" this one, "portal" what was picked in the system's own window */
++	char *screen;
++	kwin_screencast *kwin;
++	guint again;
+ };
+ 
++static gint64 plugin_loaded;
++
+ /* ------------------------------------------------- */
+ 
+ static GDBusProxy *screencast_proxy = NULL;
+@@ -151,9 +159,67 @@ static const char *capture_type_to_string(enum obs_portal_capture_type capture_t
+ 
+ /* ------------------------------------------------- */
+ 
+-static void on_pipewire_remote_opened_cb(GObject *source, GAsyncResult *res, void *user_data)
++static void show_node(struct screencast_portal_capture *capture, int pipewire_fd)
+ {
+ 	struct obs_pipewire_connect_stream_info connect_info;
++
++	capture->obs_pw = obs_pipewire_connect_fd(pipewire_fd, NULL, NULL);
++
++	if (!capture->obs_pw)
++		return;
++
++	connect_info = (struct obs_pipewire_connect_stream_info){
++		.stream_name = "OBS Studio",
++		.stream_properties = pw_properties_new(PW_KEY_MEDIA_TYPE, "Video", PW_KEY_MEDIA_CATEGORY, "Capture",
++						       PW_KEY_MEDIA_ROLE, "Screen", NULL),
++		.screencast =
++			{
++				.cursor_visible = capture->cursor_visible,
++			},
++	};
++
++	capture->obs_pw_stream =
++		obs_pipewire_connect_stream(capture->obs_pw, capture->source, capture->pipewire_node, &connect_info);
++}
++
++/* A whole screen straight from KDE, nobody is asked. false: not possible here, or something else was picked */
++static bool show_screen_directly(struct screencast_portal_capture *capture);
++
++static gboolean screen_again_cb(gpointer data)
++{
++	struct screencast_portal_capture *capture = data;
++
++	if (!show_screen_directly(capture))
++		return G_SOURCE_CONTINUE;
++	capture->again = 0;
++	return G_SOURCE_REMOVE;
++}
++
++/* the screen was switched off or unplugged: look for it until it is back */
++static void screen_closed_cb(void *data)
++{
++	struct screencast_portal_capture *capture = data;
++
++	g_clear_pointer(&capture->obs_pw_stream, obs_pipewire_stream_destroy);
++	g_clear_pointer(&capture->obs_pw, obs_pipewire_destroy);
++	g_clear_pointer(&capture->kwin, kwin_screencast_free);
++	if (!capture->again)
++		capture->again = g_timeout_add_seconds(2, screen_again_cb, capture);
++}
++
++static bool show_screen_directly(struct screencast_portal_capture *capture)
++{
++	if (capture->capture_type == OBS_PORTAL_CAPTURE_TYPE_WINDOW || g_strcmp0(capture->screen, "portal") == 0)
++		return false;
++	capture->kwin = kwin_screencast_new(capture->screen, &capture->pipewire_node, screen_closed_cb, capture);
++	if (!capture->kwin)
++		return false;
++	show_node(capture, -1);
++	return true;
++}
++
++static void on_pipewire_remote_opened_cb(GObject *source, GAsyncResult *res, void *user_data)
++{
+ 	struct screencast_portal_capture *capture;
+ 	g_autoptr(GUnixFDList) fd_list = NULL;
+ 	g_autoptr(GVariant) result = NULL;
+@@ -178,23 +244,7 @@ static void on_pipewire_remote_opened_cb(GObject *source, GAsyncResult *res, voi
+ 		return;
+ 	}
+ 
+-	capture->obs_pw = obs_pipewire_connect_fd(pipewire_fd, NULL, NULL);
+-
+-	if (!capture->obs_pw)
+-		return;
+-
+-	connect_info = (struct obs_pipewire_connect_stream_info){
+-		.stream_name = "OBS Studio",
+-		.stream_properties = pw_properties_new(PW_KEY_MEDIA_TYPE, "Video", PW_KEY_MEDIA_CATEGORY, "Capture",
+-						       PW_KEY_MEDIA_ROLE, "Screen", NULL),
+-		.screencast =
+-			{
+-				.cursor_visible = capture->cursor_visible,
+-			},
+-	};
+-
+-	capture->obs_pw_stream =
+-		obs_pipewire_connect_stream(capture->obs_pw, capture->source, capture->pipewire_node, &connect_info);
++	show_node(capture, pipewire_fd);
+ }
+ 
+ static void open_pipewire_remote(struct screencast_portal_capture *capture)
+@@ -455,6 +505,22 @@ static gboolean init_screencast_capture(struct screencast_portal_capture *captur
+ 	GDBusConnection *connection;
+ 	GDBusProxy *proxy;
+ 
++	if (show_screen_directly(capture))
++		return TRUE;
++
++	/* A window from a saved scene that was never picked here (a setup from Windows): not one question after the other while
++	 * the app starts. The button in the source's properties asks. */
++	if (capture->capture_type == OBS_PORTAL_CAPTURE_TYPE_WINDOW && !(capture->restore_token && *capture->restore_token) &&
++	    g_get_monotonic_time() - plugin_loaded < 20 * G_USEC_PER_SEC) {
++		blog(LOG_INFO, "[pipewire] '%s' has no window yet: pick one in its properties",
++		     obs_source_get_name(capture->source));
++		return TRUE;
++	}
++
++	if (capture->cancellable) {
++		g_cancellable_cancel(capture->cancellable);
++		g_clear_object(&capture->cancellable);
++	}
+ 	capture->cancellable = g_cancellable_new();
+ 	connection = portal_get_dbus_connection();
+ 	if (!connection)
+@@ -470,16 +536,15 @@ static gboolean init_screencast_capture(struct screencast_portal_capture *captur
+ 	return TRUE;
+ }
+ 
+-static bool reload_session_cb(obs_properties_t *properties, obs_property_t *property, void *data)
++static void stop_capture(struct screencast_portal_capture *capture)
+ {
+-	UNUSED_PARAMETER(properties);
+-	UNUSED_PARAMETER(property);
+-
+-	struct screencast_portal_capture *capture = data;
+-
+-	g_clear_pointer(&capture->restore_token, bfree);
++	if (capture->again) {
++		g_source_remove(capture->again);
++		capture->again = 0;
++	}
+ 	g_clear_pointer(&capture->obs_pw_stream, obs_pipewire_stream_destroy);
+ 	g_clear_pointer(&capture->obs_pw, obs_pipewire_destroy);
++	g_clear_pointer(&capture->kwin, kwin_screencast_free);
+ 
+ 	if (capture->session_handle) {
+ 		blog(LOG_DEBUG, "[pipewire] Cleaning previous session %s", capture->session_handle);
+@@ -489,12 +554,32 @@ static bool reload_session_cb(obs_properties_t *properties, obs_property_t *prop
+ 
+ 		g_clear_pointer(&capture->session_handle, g_free);
+ 	}
++}
+ 
++static bool reload_session_cb(obs_properties_t *properties, obs_property_t *property, void *data)
++{
++	UNUSED_PARAMETER(properties);
++	UNUSED_PARAMETER(property);
++
++	struct screencast_portal_capture *capture = data;
++
++	g_clear_pointer(&capture->restore_token, bfree);
++	stop_capture(capture);
++	plugin_loaded = 0; /* somebody asks for it */
+ 	init_screencast_capture(capture);
+ 
+ 	return false;
+ }
+ 
++/* the button for the system's own window is only needed when that was chosen */
++static bool screen_modified_cb(obs_properties_t *properties, obs_property_t *property, obs_data_t *settings)
++{
++	UNUSED_PARAMETER(property);
++	obs_property_set_visible(obs_properties_get(properties, "Reload"),
++				 strcmp(obs_data_get_string(settings, "FloppaScreen"), "portal") == 0);
++	return true;
++}
++
+ /* obs_source_info methods */
+ 
+ static const char *screencast_portal_desktop_capture_get_name(void *data)
+@@ -517,6 +602,10 @@ static void *screencast_portal_desktop_capture_create(obs_data_t *settings, obs_
+ 	capture->capture_type = OBS_PORTAL_CAPTURE_TYPE_MONITOR;
+ 	capture->cursor_visible = obs_data_get_bool(settings, "ShowCursor");
+ 	capture->restore_token = bstrdup(obs_data_get_string(settings, "RestoreToken"));
++	/* picked in the system's window before Floppa Studio 0.8.2: stays as it is */
++	if (!obs_data_has_user_value(settings, "FloppaScreen") && *obs_data_get_string(settings, "RestoreToken"))
++		obs_data_set_string(settings, "FloppaScreen", "portal");
++	capture->screen = bstrdup(obs_data_get_string(settings, "FloppaScreen"));
+ 	capture->source = source;
+ 
+ 	init_screencast_capture(capture);
+@@ -531,6 +620,10 @@ static void *screencast_portal_window_capture_create(obs_data_t *settings, obs_s
+ 	capture->capture_type = OBS_PORTAL_CAPTURE_TYPE_WINDOW;
+ 	capture->cursor_visible = obs_data_get_bool(settings, "ShowCursor");
+ 	capture->restore_token = bstrdup(obs_data_get_string(settings, "RestoreToken"));
++	/* picked in the system's window before Floppa Studio 0.8.2: stays as it is */
++	if (!obs_data_has_user_value(settings, "FloppaScreen") && *obs_data_get_string(settings, "RestoreToken"))
++		obs_data_set_string(settings, "FloppaScreen", "portal");
++	capture->screen = bstrdup(obs_data_get_string(settings, "FloppaScreen"));
+ 	capture->source = source;
+ 
+ 	init_screencast_capture(capture);
+@@ -546,6 +639,10 @@ static void *screencast_portal_capture_create(obs_data_t *settings, obs_source_t
+ 	capture->capture_type = OBS_PORTAL_CAPTURE_TYPE_UNIFIED;
+ 	capture->cursor_visible = obs_data_get_bool(settings, "ShowCursor");
+ 	capture->restore_token = bstrdup(obs_data_get_string(settings, "RestoreToken"));
++	/* picked in the system's window before Floppa Studio 0.8.2: stays as it is */
++	if (!obs_data_has_user_value(settings, "FloppaScreen") && *obs_data_get_string(settings, "RestoreToken"))
++		obs_data_set_string(settings, "FloppaScreen", "portal");
++	capture->screen = bstrdup(obs_data_get_string(settings, "FloppaScreen"));
+ 	capture->source = source;
+ 
+ 	init_screencast_capture(capture);
+@@ -560,19 +657,11 @@ static void screencast_portal_capture_destroy(void *data)
+ 	if (!capture)
+ 		return;
+ 
+-	if (capture->session_handle) {
+-		g_dbus_connection_call(portal_get_dbus_connection(), "org.freedesktop.portal.Desktop",
+-				       capture->session_handle, "org.freedesktop.portal.Session", "Close", NULL, NULL,
+-				       G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
+-
+-		g_clear_pointer(&capture->session_handle, g_free);
+-	}
+-
++	stop_capture(capture);
+ 	g_clear_pointer(&capture->restore_token, bfree);
+-
+-	g_clear_pointer(&capture->obs_pw_stream, obs_pipewire_stream_destroy);
+-	obs_pipewire_destroy(capture->obs_pw);
+-	g_cancellable_cancel(capture->cancellable);
++	g_clear_pointer(&capture->screen, bfree);
++	if (capture->cancellable)
++		g_cancellable_cancel(capture->cancellable);
+ 	g_clear_object(&capture->cancellable);
+ 	bfree(capture);
+ }
+@@ -588,6 +677,7 @@ static void screencast_portal_capture_get_defaults(obs_data_t *settings)
+ {
+ 	obs_data_set_default_bool(settings, "ShowCursor", true);
+ 	obs_data_set_default_string(settings, "RestoreToken", NULL);
++	obs_data_set_default_string(settings, "FloppaScreen", "");
+ }
+ 
+ static obs_properties_t *screencast_portal_capture_get_properties(void *data)
+@@ -611,6 +701,25 @@ static obs_properties_t *screencast_portal_capture_get_properties(void *data)
+ 	}
+ 
+ 	properties = obs_properties_create();
++	if (capture->capture_type != OBS_PORTAL_CAPTURE_TYPE_WINDOW) {
++		struct kwin_screen *screens;
++		int count = kwin_screens(&screens);
++
++		if (count > 0) {
++			obs_property_t *list = obs_properties_add_list(properties, "FloppaScreen",
++								       obs_module_text("FloppaScreen"),
++								       OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
++			obs_property_list_add_string(list, obs_module_text("FloppaScreen.Main"), "");
++			for (int i = 0; i < count; i++) {
++				char *text = g_strdup_printf("%s (%s)", screens[i].description, screens[i].name);
++				obs_property_list_add_string(list, text, screens[i].name);
++				g_free(text);
++			}
++			obs_property_list_add_string(list, obs_module_text("FloppaScreen.Pick"), "portal");
++			obs_property_set_modified_callback(list, screen_modified_cb);
++		}
++		kwin_screens_free(screens, count);
++	}
+ 	obs_properties_add_button2(properties, "Reload", obs_module_text(reload_string_id), reload_session_cb, capture);
+ 	obs_properties_add_bool(properties, "ShowCursor", obs_module_text("ShowCursor"));
+ 
+@@ -623,6 +732,13 @@ static void screencast_portal_capture_update(void *data, obs_data_t *settings)
+ 
+ 	capture->cursor_visible = obs_data_get_bool(settings, "ShowCursor");
+ 
++	if (g_strcmp0(capture->screen, obs_data_get_string(settings, "FloppaScreen")) != 0) {
++		bfree(capture->screen);
++		capture->screen = bstrdup(obs_data_get_string(settings, "FloppaScreen"));
++		stop_capture(capture);
++		init_screencast_capture(capture);
++	}
++
+ 	if (capture->obs_pw_stream)
+ 		obs_pipewire_stream_set_cursor_visible(capture->obs_pw_stream, capture->cursor_visible);
+ }
+@@ -673,11 +789,18 @@ static void screencast_portal_capture_video_render(void *data, gs_effect_t *effe
+ 
+ void screencast_portal_load(void)
+ {
++	plugin_loaded = g_get_monotonic_time();
+ 	uint32_t available_capture_types = get_available_capture_types();
+ 	bool desktop_capture_available = (available_capture_types & PORTAL_CAPTURE_TYPE_MONITOR) != 0;
+ 	bool window_capture_available = (available_capture_types & PORTAL_CAPTURE_TYPE_WINDOW) != 0;
+ 
+-	if (available_capture_types == 0) {
++	struct kwin_screen *screens;
++	int kwin = kwin_screens(&screens);
++	kwin_screens_free(screens, kwin);
++	if (kwin > 0)
++		blog(LOG_INFO, "[kwin] KDE shows %d screen(s) without asking", kwin);
++
++	if (available_capture_types == 0 && kwin == 0) {
+ 		blog(LOG_INFO, "[pipewire] No capture sources available");
+ 		return;
+ 	}
