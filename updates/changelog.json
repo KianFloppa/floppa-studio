@@ -1,7 +1,12 @@
 [
   {
+    "version": "0.8.0",
+    "notes": "For Windows and Linux: new built-in sources Input overlay (keys and mouse), Talking PNG / PNGTuber and Banner (sponsor, sub, follow, like and your own messages with transitions, for below the camera), search and filter in the Add Source window, right colors in the previews of the native sources. First stable Linux version (Arch, CachyOS, FloppaOS)."
+  },
+  {
     "version": "0.8.0-beta.4",
-    "notes": "Beta: new source Banner: sponsor or reminder (native), a short strip for below the camera that takes turns between messages (sponsor, sub, follow, like, two of your own) with six transitions, four looks and an optional Ad label."
+    "notes": "Beta: new source Banner: sponsor or reminder (native), a short strip for below the camera that takes turns between messages (sponsor, sub, follow, like, two of your own) with six transitions, four looks and an optional Ad label.",
+    "date": "2026-12-26"
   },
   {
     "version": "0.8.0-beta.3",

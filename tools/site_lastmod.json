@@ -1,42 +1,42 @@
 {
  "/": {
-  "date": "2026-12-22",
-  "hash": "d473c7cc39db2397f859216b67dfacb49168fc216ff10068925fead128c2c585"
+  "date": "2026-12-26",
+  "hash": "409ca621089a8ab08243af0e4ae8c1072514463ed7a6e04ca7a942d1c3cbda62"
  },
  "/anti-cheat/": {
-  "date": "2026-12-22",
-  "hash": "6a20008a9d6e07b69263720f96c6757bd731ee4ceb159d1edb1d82444d8d524a"
+  "date": "2026-12-26",
+  "hash": "a5b23e08f29132009bd98829e63e3e215a81a3dd87167b8a41b71e2cd560b68f"
  },
  "/contact/": {
-  "date": "2026-12-22",
-  "hash": "b1169e909f76aa1a014e70d678e80073585dff29a54e3115641068c983f6efed"
+  "date": "2026-12-26",
+  "hash": "70a59c1b66f09872d2f9c23296a4ab1dcfbd1042e8ef9932adde23f9de7dea6e"
  },
  "/download/": {
-  "date": "2026-12-23",
-  "hash": "89f2e6659e7a8bdee76e6bca6e24fda132e0791e0d883656b5a02c94f338df5a"
+  "date": "2026-12-26",
+  "hash": "adafdfc63dfe164f9bd2fdffb04f3b10bfa6e79ea692acaae170f5852f88049e"
  },
  "/features/": {
-  "date": "2026-12-22",
-  "hash": "a3090d18941e7b555e716bcd8eac12c8b9f10459ab6537692b23b218453ee0d5"
+  "date": "2026-12-26",
+  "hash": "098bc937e34f30f206736440387e07782a479b023de2ea170cbcf5338c7e3cf7"
  },
  "/legal/": {
-  "date": "2026-12-22",
-  "hash": "83201e3821412470a1bd8199957c39a50ae1504cabf7d1600cfb07e124a9d9fc"
+  "date": "2026-12-26",
+  "hash": "4eb91f92d7c41cd90c5c2acd3873367c6536ba00f79f100c3ea316d565db57ba"
  },
  "/patch-notes/": {
-  "date": "2026-12-23",
-  "hash": "fb05434c3c52cf56f19ec33713c93b3925bf77028dfb62cb523bc39a10574d4f"
+  "date": "2026-12-26",
+  "hash": "5ab2c1681d00a692b8ae61653500de4a459b98441f96de54889b31764f1c5b93"
  },
  "/privacy/": {
-  "date": "2026-12-23",
-  "hash": "c46e99e6ad8751803179b1cfaf25eedccc8fa87ba34df1882fcc295becf728f3"
+  "date": "2026-12-26",
+  "hash": "c6eebb94ffdb10ff7c4bd0d3d00b7d2c56632e87436acf0062af947218b3fde6"
  },
  "/questions/": {
-  "date": "2026-12-22",
-  "hash": "ceb833ecc1680dd1473c07f769d4726cd4fc53b8c611ac37c1db379868d6c331"
+  "date": "2026-12-26",
+  "hash": "4b82c4f7ee9ca2b51b9cc5ca528852e31ef6810386a6764335118e1aa63dbad6"
  },
  "/vs-obs/": {
-  "date": "2026-12-22",
-  "hash": "f17554b67434fc02b575a35d0a52551f5d55c14f3799cca956484923c6933d7a"
+  "date": "2026-12-26",
+  "hash": "f2ae829dc1fd642adb9639ad5f940fb28c8d4b28b5579b746043c09c682d7c15"
  }
 }
