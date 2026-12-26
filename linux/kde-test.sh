@@ -27,10 +27,12 @@ cat > /tmp/kde.sh <<'RUN'
 export XDG_RUNTIME_DIR=$(mktemp -d) LIBGL_ALWAYS_SOFTWARE=1 XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM=wayland
 pipewire & sleep 1; wireplumber & sleep 1
 printf '#!/bin/sh\n/opt/floppa-studio/bin/obs > /tmp/kde-app.txt 2>&1 &\nsleep 25; kill $!; sleep 3; kill -9 $!\n' > /tmp/kde-in.sh; chmod +x /tmp/kde-in.sh
-cd /opt/floppa-studio/bin; QT_QPA_PLATFORM= timeout -k 5 60 /usr/bin/kwin_wayland --virtual --width 1280 --height 720 --no-lockscreen --no-global-shortcuts --exit-with-session /tmp/kde-in.sh
+cd /opt/floppa-studio/bin; [ -e /dev/dri/card0 ] || [ -e /dev/dri/renderD128 ] && export KWIN_COMPOSE=O2
+QT_QPA_PLATFORM= timeout -k 5 60 /usr/bin/kwin_wayland --virtual --width 1280 --height 720 --no-lockscreen --no-global-shortcuts --exit-with-session /tmp/kde-in.sh
 kill $(jobs -p)
 RUN
 su tester -c "cd ~ && dbus-run-session bash /tmp/kde.sh" > "$OUT/kde.txt" 2>&1 || true
 cp "$C"/logs/*.txt "$OUT"/kde-log.txt || true
-echo "----- KDE"; tail -15 "$OUT/kde.txt"; grep -i "kwin\|pipewire" "$OUT/kde-log.txt" | head -30
+echo "----- KDE"; tail -15 "$OUT/kde.txt"; grep -i "kwin\|pipewire" "$OUT/kde-log.txt" | head -40
+ls -l /dev/dri 2>/dev/null || true
 grep -q "KDE shows 1 screen(s) without asking" "$OUT/kde-log.txt" || { echo "FAIL: KDE doesn't let us see the screens"; exit 1; }

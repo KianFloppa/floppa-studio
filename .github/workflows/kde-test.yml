@@ -8,7 +8,6 @@ jobs:
   kde:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    container: archlinux:latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -17,4 +16,8 @@ jobs:
           path: dist
           run-id: ${{ vars.KDE_TEST_RUN || '52012070366' }}
           github-token: ${{ github.token }}
-      - run: bash linux/kde-test.sh
+      # a pretend graphics card, so KWin draws with OpenGL: only then it hands out pictures of the screen
+      - run: |
+          sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" >/dev/null 2>&1 || true
+          sudo modprobe vkms || sudo modprobe vgem || true; ls -l /dev/dri || true; sudo chmod a+rw /dev/dri/* || true
+          docker run --rm --privileged -v /dev/dri:/dev/dri -v "$PWD:/repo" archlinux:latest bash /repo/linux/kde-test.sh
