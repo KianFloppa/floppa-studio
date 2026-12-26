@@ -1,7 +1,8 @@
 [
   {
     "version": "0.8.1",
-    "notes": "Banner: new shapes. Dynamic (the new default) is only as wide as its text, Compact has two lines, Tall puts everything under each other; the wide one is still there. Linux: Floppa Studio finds your Floppa Studio or OBS setup on the Windows drive by itself and copies it over (scenes, sources, pictures, sounds, alerts, stream keys), also in the menu Tools."
+    "notes": "Banner: new shapes. Dynamic (the new default) is only as wide as its text, Compact has two lines, Tall puts everything under each other; the wide one is still there. Linux: Floppa Studio finds your Floppa Studio or OBS setup on the Windows drive by itself and copies it over (scenes, sources, pictures, sounds, alerts, stream keys), also in the menu Tools.",
+    "date": "2026-12-26"
   },
   {
     "version": "0.8.0",
