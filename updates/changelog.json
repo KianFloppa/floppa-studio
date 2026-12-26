@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.8.0-beta.4",
+    "notes": "Beta: new source Banner: sponsor or reminder (native), a short strip for below the camera that takes turns between messages (sponsor, sub, follow, like, two of your own) with six transitions, four looks and an optional Ad label.",
+    "date": "2026-12-26"
+  },
+  {
     "version": "0.8.0-beta.3",
     "notes": "Beta, and the first Linux version (Arch and CachyOS, not tried on real hardware yet): the app with multistream, browser sources, the input overlay and the other built-in sources, AMD encoding through VAAPI, and an importer for a setup from a Windows drive.",
     "date": "2026-12-23"
