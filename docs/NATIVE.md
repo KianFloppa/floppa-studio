@@ -141,3 +141,7 @@ the artist was found (2026-12-23); Kian finds the white Floppa cat "too corny" f
 
 0.8.0-beta.2 (2026-12-23): wheel fixed (RI_MOUSE_WHEEL is 0x0400), Add Source search and filter (patches/obs/0029), the talking
 picture is called "Talking PNG / PNGTuber (native)". A drawn caracal as built-in character was rejected by Kian; it ships without one.
+
+0.8.0-beta.4 (2026-12-26): source "Banner: sponsor or reminder (native)" (`floppa_banner`, src/banner.rs). Messages, looks and transitions are plain tables at
+its top. One picture per message; transitions are put together on the processor (640 x 102 pixels) only while they run. Preview:
+`cargo run --example banner_preview -- folder`.

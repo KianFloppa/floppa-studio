@@ -24,6 +24,8 @@ pub const OBS_COMBO_FORMAT_INT: c_int = 1;
 pub const SPEAKERS_STEREO: c_int = 2;
 pub const AUDIO_FORMAT_FLOAT: c_int = 4;
 pub const OBS_TEXT_INFO: c_int = 3;
+pub const OBS_TEXT_DEFAULT: c_int = 0;
+pub const OBS_ICON_TYPE_TEXT: c_int = 8;
 
 /// struct obs_source_audio (obs.h), MAX_AV_PLANES = 8
 #[repr(C)]

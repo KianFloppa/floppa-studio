@@ -10,6 +10,7 @@
 
 pub mod alert_setup;
 pub mod alerts;
+pub mod banner;
 pub mod chat;
 pub mod draw;
 pub mod events;
@@ -114,6 +115,7 @@ pub extern "C" fn obs_module_load() -> bool {
         chat::register();
         overlay::register();
         talker::register();
+        banner::register();
         obs::log(obs::LOG_INFO, &format!("loaded version {}", env!("CARGO_PKG_VERSION")));
         true
     })
