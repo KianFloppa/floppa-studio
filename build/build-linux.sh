@@ -89,7 +89,10 @@ APP=$STAGE$PREFIX
 # nothing of OBS's own menu entry or icons, and no development files
 rm -rf "$APP"/share/applications "$APP"/share/metainfo "$APP"/share/icons "$APP"/include "$APP"/lib/cmake "$APP"/lib/pkgconfig
 install -Dm755 "$ROOT/linux/floppa-update.sh" "$APP/share/floppa-studio/floppa-update.sh"
-install -Dm755 "$ROOT/linux/floppa-studio-import-windows" "$STAGE/usr/bin/floppa-studio-import-windows"
+# the setup from a Windows drive (import/src/drive.rs)
+cargo test --release --locked --manifest-path "$ROOT/import/Cargo.toml" --target-dir "$WORK/import-target"
+cargo build --release --locked --manifest-path "$ROOT/import/Cargo.toml" --target-dir "$WORK/import-target"
+install -Dm755 "$WORK/import-target/release/floppa-import" "$STAGE/usr/bin/floppa-studio-import-windows"
 install -Dm755 "$ROOT/linux/floppa-studio" "$STAGE/usr/bin/floppa-studio"
 install -Dm644 "$ROOT/linux/io.github.kianfloppa.FloppaStudio.desktop" "$STAGE/usr/share/applications/io.github.kianfloppa.FloppaStudio.desktop"
 install -Dm644 "$ROOT/assets/icon256.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/io.github.kianfloppa.FloppaStudio.png"
@@ -125,6 +128,8 @@ license=(GPL-2.0-or-later)
 depends=($(echo $DEPENDS | tr ' ' '\n' | sort -u | tr '\n' ' '))
 optdepends=('pipewire-pulse: desktop and mic audio'
             'xdg-desktop-portal: screen capture'
+            'udisks2: opens the Windows drive for "Copy my setup from Windows"'
+            'kdialog: its windows (or zenity)'
             'libva-mesa-driver: AMD hardware encoding'
             'noto-fonts-cjk: Japanese, Korean and Chinese names in chat')
 options=(!strip !debug)

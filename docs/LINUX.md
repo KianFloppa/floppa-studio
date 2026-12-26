@@ -1,6 +1,6 @@
 # Floppa Studio on Linux (Arch, CachyOS)
 
-A test version. Built and tested in the cloud on plain Arch (branch `linux`).
+Built and tested in the cloud on plain Arch (branch `linux`).
 
 ## Install
 
@@ -14,13 +14,12 @@ or from the app menu, and keeps its settings in `~/.config/floppa-studio` (a nor
 
 ## Bring your setup over from Windows
 
-Open the Windows drive once in the file manager so it is mounted, close Floppa Studio, then:
-
-    floppa-studio-import-windows
-
-It copies scenes, profiles, multistream outputs and the pictures and sounds they use. The Windows drive is only
-read. An existing Linux setup is moved to a backup folder first. Stream keys are part of the profiles and outputs,
-so they come along. Afterwards open each screen, window and camera source once and pick it again.
+Floppa Studio asks at its first start, later it is in the menu Tools (or a right click on the app's icon):
+`floppa-studio-import-windows` (Rust, `import/src/drive.rs`) looks on every Windows drive, also closed ones, for Floppa
+Studio (installed or unpacked) and OBS Studio, and copies the chosen one: scenes, sources, pictures, sounds, videos, stream
+alerts, profiles and outputs with their stream keys. The Windows drive is opened read only. The setup that was here before is
+kept as `~/.config/floppa-studio/obs-studio.backup-...`. Screens, windows and cameras have to be picked once again; what else
+could not come along is listed at the end and in `import-report.txt`.
 
 ## What is different from Windows
 
@@ -51,8 +50,7 @@ Turn off Settings, Advanced, Sources, browser hardware acceleration, then restar
 
 The app reads `floppastudio.pages.dev/linux.json` (and `linux-beta.json` with beta versions on), downloads the
 package from the GitHub release `linux-<version>`, checks its SHA-256 and installs it with pacman, which asks for
-your password. There is no stable Linux version yet, so both files name the newest test version. From the first
-stable Linux version on, test versions go only to `linux-beta.json`.
+your password. Test versions go only to `linux-beta.json`.
 
 ## Not tested on real hardware yet
 

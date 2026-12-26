@@ -1,3 +1,5 @@
 #!/bin/sh
 # Starts Floppa Studio (installed in /opt/floppa-studio; settings in ~/.config/floppa-studio)
+# Once: is there a setup on a Windows drive that could be copied over?
+[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/floppa-studio/windows-asked" ] || floppa-studio-import-windows --offer
 cd /opt/floppa-studio/bin && exec ./obs "$@"

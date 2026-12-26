@@ -16,6 +16,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+#[cfg(target_os = "linux")]
+mod drive;
+
 struct Args {
     obs: PathBuf,
     floppa: PathBuf,
@@ -309,6 +312,11 @@ mod win {
 }
 
 fn main() {
+    // Linux: the setup comes from a Windows drive (drive.rs). With --obs it works as on Windows (used by nobody but the tests)
+    #[cfg(target_os = "linux")]
+    if !std::env::args().any(|a| a == "--obs") {
+        std::process::exit(drive::main());
+    }
     let args = match parse_args() {
         Ok(a) => a,
         Err(e) => {

@@ -10,3 +10,8 @@ Terminal=false
 Categories=AudioVideo;Recorder;
 StartupNotify=true
 StartupWMClass=obs
+Actions=import;
+
+[Desktop Action import]
+Name=Copy my setup from Windows
+Exec=floppa-studio-import-windows

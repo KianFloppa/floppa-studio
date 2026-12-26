@@ -1,0 +1,45 @@
+diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
+index 1d7b184..caea6e4 100644
+--- a/frontend/data/locale/de-DE.ini
++++ b/frontend/data/locale/de-DE.ini
+@@ -1360,6 +1360,7 @@ EncoderMissing.NVENC.Reason.SessionLimitExceeded="Kodierer-Sitzungslimit übersc
+ EncoderMissing.NVENC.Reason.AV1Unsupported="Die AV1-Kodierung wird von keiner installierten NVIDIA-Grafikkarte unterstützt"
+ 
+ # Floppa Studio: Import aus OBS Studio mit Aitum Stream Suite
++Floppa.FromWindows="Mein Setup von Windows kopieren..."
+ Floppa.ImportObs="Aus OBS Studio importieren (mit Aitum Stream Suite)..."
+ Floppa.ImportObs.Title="Aus OBS Studio importieren"
+ Floppa.ImportObs.Go="Importieren und neu starten"
+diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
+index 85b168a..0f17395 100644
+--- a/frontend/data/locale/en-US.ini
++++ b/frontend/data/locale/en-US.ini
+@@ -1706,6 +1706,7 @@ EncoderMissing.NVENC.Reason.SessionLimitExceeded="Encoder session limit exceeded
+ EncoderMissing.NVENC.Reason.AV1Unsupported="AV1 encoding is not supported by any of the system's NVIDIA GPUs"
+ 
+ # Floppa Studio: import from OBS Studio with Aitum Stream Suite
++Floppa.FromWindows="Copy my setup from Windows..."
+ Floppa.ImportObs="Import from OBS Studio (with Aitum Stream Suite)..."
+ Floppa.ImportObs.Title="Import from OBS Studio"
+ Floppa.ImportObs.Go="Import and restart"
+diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
+index c3265bc..25db63c 100644
+--- a/frontend/widgets/OBSBasic.cpp
++++ b/frontend/widgets/OBSBasic.cpp
+@@ -177,6 +177,16 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
+ 		});
+ 	}
+ #endif
++#ifdef __linux__
++	/* Floppa Studio: copies the setup from a Windows drive (import/src/drive.rs in the floppa-studio repo). It looks for it,
++	   asks, closes this program, and starts it again. */
++	QAction *fromWindows = new QAction(QTStr("Floppa.FromWindows"), this);
++	QAction *firstTool = ui->menuTools->actions().value(0, nullptr);
++	ui->menuTools->insertAction(firstTool, fromWindows);
++	ui->menuTools->insertSeparator(firstTool);
++	connect(fromWindows, &QAction::triggered, this,
++		[]() { QProcess::startDetached(QStringLiteral("floppa-studio-import-windows"), QStringList()); });
++#endif
+ 
+ 	/* Set up streaming connections */
+ 	connect(

@@ -52,7 +52,14 @@ kill -0 $APP && echo "still running after 35 s" > "$1/alive.txt"
 kill $APP; sleep 5; kill -9 $APP 2>/dev/null || true
 kill $WM $XVFB
 RUN
-mkdir -p /tmp/shots /tmp/shots-sw && chown tester /tmp/shots /tmp/shots-sw /tmp/run.sh
+# a setup from a (pretend) Windows drive goes in, and the real app loads it at the end of this test
+W=/tmp/win/Users/Tester/AppData/Local/Programs/FloppaStudio/config/obs-studio
+mkdir -p "$W/basic/scenes" "$W/basic/profiles/P"
+cp "$C/basic/scenes/Test.json" "$W/basic/scenes/FromWindows.json"
+sed -i 's/"name": "Test"/"name": "FromWindows"/; s/"text_ft2_source_v2"/"text_gdiplus_v3"/; s/"text_ft2_source"/"text_gdiplus"/' "$W/basic/scenes/FromWindows.json"
+printf '[General]\nName=P\n[AdvOut]\nRecFilePath=C:\\\\Users\\\\Tester\\\\Videos\n' > "$W/basic/profiles/P/basic.ini"
+printf '[Basic]\nProfile=P\nProfileDir=P\nSceneCollection=FromWindows\nSceneCollectionFile=FromWindows\n' > "$W/user.ini"
+mkdir -p /tmp/shots /tmp/shots-sw /tmp/shots-win && chown tester /tmp/shots /tmp/shots-sw /tmp/shots-win /tmp/run.sh
 su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots" || true
 cp /tmp/shots/* "$OUT"/ || true
 cp "$C"/logs/*.txt "$OUT"/app-log.txt || true
@@ -82,3 +89,12 @@ done
 RED=$(magick "$OUT/idle-no-hwaccel.png" -fill black +opaque '#ff0000' -fill white -opaque '#ff0000' -format '%[fx:int(mean*w*h)]' info:)
 echo "red pixels of the browser source: $RED"
 test "$RED" -gt 5000
+# the setup from Windows
+su tester -c "floppa-studio-import-windows $W" | tee "$OUT/import.txt"
+rm -f "$C"/logs/*.txt
+su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots-win" || true
+cp /tmp/shots-win/idle.png "$OUT"/from-windows.png || true
+cp "$C"/logs/*.txt "$OUT"/from-windows-log.txt
+grep -q "Switched to scene 'Scene'" "$OUT/from-windows-log.txt" && grep -q "text_ft2_source" "$OUT/from-windows-log.txt" || { echo "NOT LOADED: the setup from Windows"; exit 1; }
+! grep -q 'C:' "$C/basic/profiles/P/basic.ini"
+ls -d "$H"/.config/floppa-studio/obs-studio.backup-*
