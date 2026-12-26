@@ -117,7 +117,8 @@ def header(path):
 FOOTER = f"""<footer class="foot"><div class="wrap">
 <div id="kf-footer" data-by="Made by" data-links="Legal imprint|{IMPRINT};Privacy|/privacy/;Terms|/legal/;Floppa StreamChat|{STREAMCHAT};Source code|{GITHUB}" data-note="Only official download: floppastudio.pages.dev. Built from OBS Studio; not made by or connected with the OBS Project or Aitum."></div>
 </div></footer>
-<script src="/assets/kf-footer.js?v={asset_v('kf-footer.js')}" defer></script>"""
+<script src="/assets/kf-footer.js?v={asset_v('kf-footer.js')}" defer></script>
+<script src="/now/count.js" defer></script>"""
 
 
 def breadcrumbs(path, name):
@@ -595,11 +596,12 @@ def patch_notes():
 def privacy():
     main = f"""<div class="wrap narrow prose">
 <h1>Privacy policy</h1>
-<p class="lede">No cookies, no tracking, no ads, no accounts, and Floppa Studio sends nothing to me. Last updated 14 December 2026.</p>
+<p class="lede">No cookies, no tracking, no ads, no accounts, and Floppa Studio sends nothing to me. Last updated 26 December 2026.</p>
 <h2>1. Who is responsible</h2>
 <p>KianFloppa, with address and email in the <a href="{IMPRINT}" rel="noopener">legal imprint</a>. You can also write through the <a href="/contact/">contact page</a>.</p>
 <h2>2. This website</h2>
 <p>This website is hosted by Cloudflare, Inc. (San Francisco, USA) with Cloudflare Pages. To deliver a page, Cloudflare processes your IP address, the date and time, the requested address and your browser name. Legal basis: Art. 6(1)(f) GDPR (a working, secure website). Transfers to the USA rely on the EU-US Data Privacy Framework and standard contractual clauses.</p>
+<p>Live visitor counter: while a page is open, it keeps a connection to our counter, which holds your country (as Cloudflare reports it) and the page you are on, only in memory. To count each device once per day, a one-way code is made from your IP address, your browser name and a random value that changes every day; the codes are deleted every day at midnight UTC. Kept are only totals: visits per country and day for 30 days, and the most people online at once. No IP address, cookie or identifier is stored. Legal basis: Art. 6(1)(f) GDPR (visitor statistics without personal profiles); you can object under Art. 21 GDPR.</p>
 <h2>3. The download</h2>
 <p>The zip file is too big for this website, so it is delivered by GitHub, Inc. (San Francisco, USA) from the project's GitHub releases. GitHub then processes your IP address and request in the same way, under its own privacy statement.</p>
 <h2>4. The app</h2>
