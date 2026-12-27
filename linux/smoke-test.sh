@@ -29,6 +29,8 @@ scene = src('Scene', 'scene', {'items': items, 'id_counter': len(items)})
 json.dump({'name': 'Test', 'current_scene': 'Scene', 'current_program_scene': 'Scene', 'scene_order': [{'name': 'Scene'}],
            'sources': ours + [scene]}, open(sys.argv[1], 'w'))
 PY
+# StreamChat was started here before: the link file for it has to come (patches/obs-websocket/0002)
+mkdir -p "$H/.local/share/FloppaStreamChat"
 chown -R tester "$H"
 cat > /tmp/run.sh <<'RUN'
 export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 XDG_SESSION_TYPE=x11 QT_QPA_PLATFORM=xcb
@@ -44,6 +46,7 @@ W=$(xdotool search --name "Floppa Studio" | head -1 || true)
 [ -n "$W" ] && xdotool windowsize "$W" 1920 1080 windowmove "$W" 0 0
 sleep 3
 import -window root "$1/idle.png"
+stat -c "%a %n" ~/.config/FloppaStudio/streamchat-link.json > "$1/link.txt" 2>&1 || true
 xdotool keydown w keydown d
 sleep 2
 import -window root "$1/keys-held.png"
@@ -62,6 +65,7 @@ printf '[Basic]\nProfile=P\nProfileDir=P\nSceneCollection=FromWindows\nSceneColl
 mkdir -p /tmp/shots /tmp/shots-sw /tmp/shots-win && chown tester /tmp/shots /tmp/shots-sw /tmp/shots-win /tmp/run.sh
 su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots" || true
 cp /tmp/shots/* "$OUT"/ || true
+grep "^600 " "$OUT/link.txt" || { cat "$OUT/link.txt"; echo "FAIL: no link file for Floppa StreamChat, or others can read it"; exit 1; }
 cp "$C"/logs/*.txt "$OUT"/app-log.txt || true
 # second run with browser hardware acceleration off (a setting in global.ini)
 python - "$C/global.ini" <<'PY'

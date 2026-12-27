@@ -1,0 +1,59 @@
+Floppa Studio: the VAAPI encoder starts with settings that came from AMD's Windows encoder, and says what is wrong
+
+diff --git a/plugins/obs-ffmpeg/obs-ffmpeg-vaapi.c b/plugins/obs-ffmpeg/obs-ffmpeg-vaapi.c
+index 32d5f4f..581174a 100644
+--- a/plugins/obs-ffmpeg/obs-ffmpeg-vaapi.c
++++ b/plugins/obs-ffmpeg/obs-ffmpeg-vaapi.c
+@@ -147,6 +147,8 @@ static bool vaapi_init_codec(struct vaapi_encoder *enc, const char *path)
+ 	ret = av_hwdevice_ctx_create(&enc->vadevice_ref, AV_HWDEVICE_TYPE_VAAPI, path, NULL, 0);
+ 	if (ret < 0) {
+ 		warn("Failed to create VAAPI device context: %s", av_err2str(ret));
++		obs_encoder_set_last_error(enc->encoder, "The graphics card's video encoder can't be reached. Is its driver installed "
++							 "(AMD: package mesa)?");
+ 		return false;
+ 	}
+ 
+@@ -199,6 +201,8 @@ static bool vaapi_init_codec(struct vaapi_encoder *enc, const char *path)
+ 	ret = avcodec_open2(enc->context, enc->vaapi, NULL);
+ 	if (ret < 0) {
+ 		warn("Failed to open VAAPI codec: %s", av_err2str(ret));
++		obs_encoder_set_last_error(enc->encoder, "The graphics card did not take the encoder settings. Open the output's "
++							 "settings and set the encoder to Automatic (recommended).");
+ 		return false;
+ 	}
+ 
+@@ -235,10 +239,34 @@ static const rc_mode_t *get_rc_mode(const char *name)
+ 	return rc_mode ? rc_mode : RC_MODES;
+ }
+ 
++/* Floppa Studio: a setup from Windows brings the settings of AMD's Windows encoder along. What means something else here goes, so
++ * the default of this encoder counts again: the profile is a word there ("high") and a number here, and with 0 no card starts;
++ * rate controls that don't exist here (HQCBR, VBR_LAT, ...) become the nearest one. */
++static void vaapi_forget_foreign(obs_data_t *settings)
++{
++	const char *numbers[] = {"profile", "level", "bf", "qp", "maxrate", "bitrate", "keyint_sec"};
++	const char *rc = obs_data_get_string(settings, "rate_control");
++
++	for (size_t i = 0; i < sizeof(numbers) / sizeof(numbers[0]); i++) {
++		obs_data_item_t *item = obs_data_item_byname(settings, numbers[i]);
++		const bool foreign = item && obs_data_item_has_user_value(item) && obs_data_item_gettype(item) != OBS_DATA_NUMBER;
++		obs_data_item_release(&item);
++		if (foreign) {
++			blog(LOG_INFO, "VAAPI: '%s' came from another encoder, the default counts", numbers[i]);
++			obs_data_unset_user_value(settings, numbers[i]);
++		}
++	}
++	if (!get_rc_mode(rc)->name)
++		obs_data_set_string(settings, "rate_control",
++				    strstr(rc, "CBR") || !*rc ? "CBR" : strstr(rc, "QVBR") || strstr(rc, "HQVBR") ? "QVBR" : strstr(rc, "VBR") ? "VBR" : "CBR");
++}
++
+ static bool vaapi_update(void *data, obs_data_t *settings)
+ {
+ 	struct vaapi_encoder *enc = data;
+ 
++	vaapi_forget_foreign(settings);
++
+ 	const char *device = obs_data_get_string(settings, "vaapi_device");
+ 
+ 	const char *rate_control = obs_data_get_string(settings, "rate_control");

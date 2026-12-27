@@ -1,0 +1,324 @@
+Floppa Studio: finds and opens Floppa StreamChat on Linux, picks the graphics card's encoder there, and says why a stream doesn't start
+
+diff --git a/src/aitum-stream-suite.cpp b/src/aitum-stream-suite.cpp
+index c1d8313..9e3d41b 100644
+--- a/src/aitum-stream-suite.cpp
++++ b/src/aitum-stream-suite.cpp
+@@ -46,6 +46,7 @@
+ #include <QMessageBox>
+ #include <QPainter>
+ #include <QPlainTextEdit>
++#include <QProcess>
+ #include <QTabWidget>
+ #include <QToolBar>
+ #include <random>
+@@ -1836,18 +1837,39 @@ void open_config_dialog(int tab, const char *create_type);
+ 
+ extern std::atomic<int64_t> floppa_streamchat_last_hello;
+ 
++/* where StreamChat keeps its settings folder; on Linux the same rule as in obs-websocket's Floppa.h */
++static QString floppa_local_folder()
++{
++#ifdef _WIN32
++	return QString::fromLocal8Bit(qgetenv("LOCALAPPDATA"));
++#else
++	const QString set = QString::fromLocal8Bit(qgetenv("XDG_DATA_HOME"));
++	return QDir::isAbsolutePath(set) ? set : QDir::homePath() + "/.local/share";
++#endif
++}
++
+ static QString floppa_streamchat_exe()
+ {
+-	QFile f(QString::fromLocal8Bit(qgetenv("LOCALAPPDATA")) + "/FloppaStreamChat/app-path.txt");
++	QFile f(floppa_local_folder() + "/FloppaStreamChat/app-path.txt");
+ 	if (!f.open(QIODevice::ReadOnly))
+ 		return QString();
+ 	const QString exe = QString::fromUtf8(f.readAll()).trimmed();
+ 	return QFileInfo(exe).isFile() ? exe : QString();
+ }
+ 
++static void floppa_start(const QString &exe)
++{
++#ifdef _WIN32
++	QDesktopServices::openUrl(QUrl::fromLocalFile(exe));
++#else
++	/* a Linux desktop would ask what to open a program with */
++	QProcess::startDetached(exe, QStringList());
++#endif
++}
++
+ static bool floppa_streamchat_installed()
+ {
+-	const QString local = QString::fromLocal8Bit(qgetenv("LOCALAPPDATA"));
++	const QString local = floppa_local_folder();
+ 	return !local.isEmpty() && QDir(local + "/FloppaStreamChat").exists();
+ }
+ 
+@@ -1873,7 +1895,7 @@ static void floppa_streamchat_fill_menu(QMenu *menu)
+ 	const QString exe = floppa_streamchat_exe();
+ 	if (!exe.isEmpty()) {
+ 		QObject::connect(menu->addAction(QStringLiteral("Open Floppa StreamChat")), &QAction::triggered,
+-				 [exe] { QDesktopServices::openUrl(QUrl::fromLocalFile(exe)); });
++				 [exe] { floppa_start(exe); });
+ 	}
+ 	QObject::connect(menu->addAction(QStringLiteral("Floppa StreamChat website (opens your browser)")),
+ 			 &QAction::triggered,
+diff --git a/src/dialogs/config-dialog.cpp b/src/dialogs/config-dialog.cpp
+index 48e11fd..a3224fa 100644
+--- a/src/dialogs/config-dialog.cpp
++++ b/src/dialogs/config-dialog.cpp
+@@ -547,11 +547,19 @@ static QString floppa_bitrate_hint(const QString &platform, const char *codec)
+ /* Floppa Studio: the most efficient encoder each platform takes (AMD graphics card) */
+ static const char *floppa_recommended_encoder(const QString &platform)
+ {
++#ifdef _WIN32
+ 	if (platform == QStringLiteral("youtube"))
+ 		return "av1_texture_amf";
+ 	if (platform == QStringLiteral("tiktok"))
+ 		return "h265_texture_amf";
+ 	return "h264_texture_amf";
++#else
++	if (platform == QStringLiteral("youtube"))
++		return "av1_ffmpeg_vaapi_tex";
++	if (platform == QStringLiteral("tiktok"))
++		return "hevc_ffmpeg_vaapi_tex";
++	return "ffmpeg_vaapi_tex";
++#endif
+ }
+ 
+ QIcon OBSBasicSettings::GetHotkeysIcon() const
+diff --git a/src/docks/output-dock.cpp b/src/docks/output-dock.cpp
+index 41e5525..db7ebd6 100644
+--- a/src/docks/output-dock.cpp
++++ b/src/docks/output-dock.cpp
+@@ -782,6 +782,15 @@ void OutputDock::StartNextOutput()
+ 		if (outputStarting == startedAt) {
+ 			blog(LOG_WARNING, "[Aitum Stream Suite] went through all outputs and %zu could not be started",
+ 			     outputsToStart.size());
++			/* Floppa Studio: say it */
++			auto box = new QMessageBox(QMessageBox::Warning, QStringLiteral("Floppa Studio"),
++						   QStringLiteral("%1 of your outputs did not start. If one shares its encoder with another stream, that "
++								  "stream has to run first. Otherwise set its encoder to Automatic (recommended).")
++							   .arg(outputsToStart.size()),
++						   QMessageBox::Ok, this);
++			box->setAttribute(Qt::WA_DeleteOnClose);
++			box->setWindowModality(Qt::NonModal);
++			box->show();
+ 			outputsToStart.clear();
+ 			break;
+ 		}
+@@ -949,7 +958,15 @@ void OutputDock::StartAll(bool streamOnly, bool recordOnly)
+ 		}
+ 		outputsToStart.push_back([this, ow](std::function<void()> onStarted) { return ow->StartOutput(onStarted); });
+ 	}
+-	if (outputsToStart.empty()) {
++	/* Floppa Studio: nothing to start is said, not only written into the log */
++	bool anything = mainStreamEnabled || mainRecordEnabled || mainBacktrackEnabled || mainVirtualCamEnabled;
++	for (auto &ow : outputWidgets)
++		anything = anything || !ow->IsStream() || ow->HasKey();
++	if (outputsToStart.empty() || !anything) {
++		if (isVisible())
++			QMessageBox::information(this, QStringLiteral("Floppa Studio"),
++						 QStringLiteral("There is nothing to start yet. Put a server and a stream key into an output's settings first."));
++		outputsToStart.clear();
+ 		return;
+ 	}
+ 	blog(LOG_INFO, "[Aitum Stream Suite] Starting %zu outputs", outputsToStart.size());
+diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
+index 8b7ab3e..f597cd5 100644
+--- a/src/utils/widgets/output-widget.cpp
++++ b/src/utils/widgets/output-widget.cpp
+@@ -10,6 +10,7 @@
+ #include <QLabel>
+ #include <QMainWindow>
+ #include <QMessageBox>
++#include <QPointer>
+ #include <QRegularExpression>
+ #include <QTime>
+ #include <src/utils/color.hpp>
+@@ -466,6 +467,64 @@ void OutputWidget::replay_saved(void *data, calldata_t *calldata)
+ 
+ extern obs_websocket_vendor vendor;
+ 
++/* Floppa Studio: why an output didn't start or stopped by itself, in one window for all of them (Start All: several at once). It
++ * doesn't block anything, the other streams go on. */
++static void floppa_say_why(const QString &output, const QString &why)
++{
++	static QPointer<QMessageBox> box;
++	static QStringList lines;
++	if (!box) {
++		lines.clear();
++		box = new QMessageBox(QMessageBox::Warning, QStringLiteral("Floppa Studio"), QString(), QMessageBox::Ok,
++				      static_cast<QMainWindow *>(obs_frontend_get_main_window()));
++		box->setAttribute(Qt::WA_DeleteOnClose);
++		box->setWindowModality(Qt::NonModal);
++		box->setTextFormat(Qt::PlainText);
++	}
++	const QString line = output + QStringLiteral(": ") + why;
++	if (!lines.contains(line))
++		lines << line;
++	box->setText(lines.join(QStringLiteral("\n\n")));
++	box->show();
++	box->raise();
++}
++
++static QString floppa_reason(int code, const char *error)
++{
++	QString more = QString::fromUtf8(error ? error : "").trimmed();
++	QString why;
++	switch (code) {
++	case OBS_OUTPUT_BAD_PATH:
++		why = QStringLiteral("The server address or the folder is not valid.");
++		break;
++	case OBS_OUTPUT_CONNECT_FAILED:
++		why = QStringLiteral("The server can't be reached. Check your internet and the server in the output's settings.");
++		break;
++	case OBS_OUTPUT_INVALID_STREAM:
++		why = QStringLiteral("The platform did not take the stream key. Copy the current key into the output's settings.");
++		break;
++	case OBS_OUTPUT_DISCONNECTED:
++		why = QStringLiteral("The platform ended the connection. That is your internet, a wrong or used stream key, or the platform itself.");
++		break;
++	case OBS_OUTPUT_UNSUPPORTED:
++		why = QStringLiteral("The platform or file type doesn't take these encoder settings. Set the encoder to Automatic (recommended).");
++		break;
++	case OBS_OUTPUT_NO_SPACE:
++		why = QStringLiteral("The disk is full.");
++		break;
++	case OBS_OUTPUT_ENCODE_ERROR:
++		why = QStringLiteral("The video encoder stopped. Set the encoder to Automatic (recommended) in the output's settings.");
++		break;
++	default:
++		if (more.isEmpty())
++			why = QStringLiteral("It did not start. Set the encoder to Automatic (recommended) in the output's settings. "
++					     "The reason is in Help, Log Files, View Current Log.");
++	}
++	if (more.isEmpty())
++		return why;
++	return why.isEmpty() ? more : why + QStringLiteral("\n") + more;
++}
++
+ /* Floppa Studio: Stop was pressed; with a stream delay the output keeps sending its last seconds before it ends */
+ void OutputWidget::output_stopping(void *data, calldata_t *calldata)
+ {
+@@ -509,9 +568,12 @@ void OutputWidget::output_stop(void *data, calldata_t *calldata)
+ 			last_error = error;
+ 		}
+ 		auto code = calldata_int(calldata, "code");
++		const QString said_name = QString::fromUtf8(this_->settings ? obs_data_get_string(this_->settings, "name") : "");
+ 		QMetaObject::invokeMethod(
+ 			this_->outputButton,
+-			[this_, last_error, code] {
++			[this_, last_error, code, said_name] {
++				if (code != OBS_OUTPUT_SUCCESS)
++					floppa_say_why(said_name, floppa_reason((int)code, last_error.c_str()));
+ 				if (this_->output && strcmp(obs_output_get_id(this_->output), "virtualcam_output") == 0) {
+ 					obs_output_set_media(this_->output, obs_get_video(), obs_get_audio());
+ 				}
+@@ -649,6 +711,9 @@ bool OutputWidget::StartOutput(bool automated)
+ 				cb();
+ 				return true;
+ 			}
++			if (!automated)
++				floppa_say_why(QString::fromUtf8(obs_data_get_string(settings, "name")),
++					       QStringLiteral("There is no server or stream key yet. Put them into the output's settings."));
+ 			return false;
+ 		}
+ 	}
+@@ -1030,10 +1095,8 @@ bool OutputWidget::StartOutput(bool automated)
+ 
+ 	if (vencs.empty()) {
+ 		blog(LOG_WARNING, "[Aitum Stream Suite] Failed to start '%s', no video encoder found", name);
+-		if (!automated) {
+-			QMessageBox::warning(this, QString::fromUtf8(obs_module_text("NoVideoEncoder")),
+-					     QString::fromUtf8(obs_module_text("NoVideoEncoder")));
+-		}
++		if (!automated) /* Start All tries again: it may share the encoder of an output that starts only now */
++			floppa_say_why(QString::fromUtf8(name), QString::fromUtf8(obs_module_text("NoVideoEncoder")));
+ 		for (size_t i = 0; i < aencs.size(); i++) {
+ 			obs_encoder_release(aencs[i]);
+ 		}
+@@ -1041,10 +1104,7 @@ bool OutputWidget::StartOutput(bool automated)
+ 	}
+ 	if (aencs.empty()) {
+ 		blog(LOG_WARNING, "[Aitum Stream Suite] Failed to start '%s', no audio encoder found", name);
+-		if (!automated) {
+-			QMessageBox::warning(this, QString::fromUtf8(obs_module_text("NoAudioEncoder")),
+-					     QString::fromUtf8(obs_module_text("NoAudioEncoder")));
+-		}
++		floppa_say_why(QString::fromUtf8(name), QString::fromUtf8(obs_module_text("NoAudioEncoder")));
+ 		for (size_t i = 0; i < vencs.size(); i++) {
+ 			obs_encoder_release(vencs[i]);
+ 		}
+@@ -1216,6 +1276,9 @@ bool OutputWidget::StartOutput(bool automated)
+ 	}
+ 
+ 	if (!obs_output_start(output)) {
++		const char *error = obs_output_get_last_error(output);
++		blog(LOG_WARNING, "[Aitum Stream Suite] '%s' did not start: %s", name, error ? error : "no reason given");
++		floppa_say_why(QString::fromUtf8(name), floppa_reason(OBS_OUTPUT_ERROR, error));
+ 		obs_output_release(output);
+ 		output = nullptr;
+ 		return false;
+@@ -1294,14 +1357,14 @@ static obs_encoder_t *FloppaOwnEncoder(const char *output_name, video_t *video,
+ 	std::vector<const char *> ids;
+ 	int bitrate = 6000;
+ 	if (who.contains(QStringLiteral("youtube"))) {
+-		ids = {"av1_texture_amf", "h265_texture_amf"};
++		ids = {"av1_texture_amf", "av1_ffmpeg_vaapi_tex", "h265_texture_amf", "hevc_ffmpeg_vaapi_tex"};
+ 		bitrate = 12000;
+ 	} else if (who.contains(QStringLiteral("tiktok"))) {
+-		ids = {"h265_texture_amf"};
++		ids = {"h265_texture_amf", "hevc_ffmpeg_vaapi_tex"};
+ 	} else if (who.contains(QStringLiteral("kick"))) {
+ 		bitrate = 8000;
+ 	}
+-	for (auto id : {"h264_texture_amf", "obs_nvenc_h264_tex", "jim_nvenc", "ffmpeg_nvenc", "obs_qsv11_v2", "obs_x264"})
++	for (auto id : {"h264_texture_amf", "ffmpeg_vaapi_tex", "obs_nvenc_h264_tex", "jim_nvenc", "ffmpeg_nvenc", "obs_qsv11_v2", "obs_x264"})
+ 		ids.push_back(id);
+ 	const char *vencid = "obs_x264";
+ 	for (auto id : ids) {
+@@ -1454,7 +1517,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+ 						&d);
+ 
+ 					if (!venc) {
+-						auto videoEncoderIds = {"h264_texture_amf", "obs_nvenc_h264_tex", "jim_nvenc",
++						auto videoEncoderIds = {"h264_texture_amf", "ffmpeg_vaapi_tex", "obs_nvenc_h264_tex", "jim_nvenc",
+ 									"ffmpeg_nvenc", "obs_qsv11_v2"};
+ 						const char *vencid = "obs_x264";
+ 						for (auto &videoEncoderId : videoEncoderIds) {
+@@ -1572,7 +1635,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+ 			obs_encoder_get_ref(venc);
+ 		} else if (!venc) {
+ 			auto videoEncoderIds = {"obs_nvenc_h264_tex", "jim_nvenc", "ffmpeg_nvenc", "obs_qsv11_v2",
+-						"h264_texture_amf"};
++						"h264_texture_amf", "ffmpeg_vaapi_tex"};
+ 			const char *vencid = "obs_x264";
+ 			for (auto &videoEncoderId : videoEncoderIds) {
+ 				if (EncoderAvailable(videoEncoderId)) {
+@@ -1948,6 +2011,13 @@ bool OutputWidget::SetStreamTarget(const char *server, const char *key)
+ 	return true;
+ }
+ 
++/* Floppa Studio: a stream output that has a server and a key */
++bool OutputWidget::HasKey() const
++{
++	auto has = [this](const char *a, const char *b) { return *obs_data_get_string(settings, a) || *obs_data_get_string(settings, b); };
++	return has("stream_server", "server") && has("stream_key", "key");
++}
++
+ bool OutputWidget::IsStream() const
+ {
+ 	const auto output_type = obs_data_get_string(settings, "type");
+diff --git a/src/utils/widgets/output-widget.hpp b/src/utils/widgets/output-widget.hpp
+index 44e06b7..0b3303f 100644
+--- a/src/utils/widgets/output-widget.hpp
++++ b/src/utils/widgets/output-widget.hpp
+@@ -76,6 +76,7 @@ public:
+ 	bool StartOutput(std::function<void()> onStarted);
+ 	void StopOutput();
+ 	bool IsStream() const;
++	bool HasKey() const;
+ 	/* Floppa Studio: change server and key of a stream output that is not live (e.g. Instagram, whose key changes every time) */
+ 	bool SetStreamTarget(const char *server, const char *key);
+ 	bool IsRecord() const;

@@ -17,6 +17,9 @@ Two separate apps. Each one works fully without the other; when both are on the 
   `{"address": "ws://127.0.0.1:<port>", "password": "...", "app": "Floppa Studio"}`. It is removed when the server
   stops. It sits in the Windows user's own profile.
 
+On Linux (0.8.5, StreamChat 0.5.32) the same two files are in `~/.local/share/FloppaStreamChat` and `~/.config/FloppaStudio` (or `$XDG_DATA_HOME`,
+`$XDG_CONFIG_HOME`); the link file can only be read by its owner.
+
 ## Bottom bar item (0.5.8)
 
 Plain text before "Delay": "StreamChat: connected" (green dot), "not connected" (yellow: on this PC), "not on this PC"

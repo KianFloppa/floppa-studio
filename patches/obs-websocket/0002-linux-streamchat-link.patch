@@ -1,0 +1,61 @@
+Floppa Studio on Linux: the link file for Floppa StreamChat, only readable by you
+
+diff --git a/src/utils/Floppa.h b/src/utils/Floppa.h
+index 455a65e..32e5558 100644
+--- a/src/utils/Floppa.h
++++ b/src/utils/Floppa.h
+@@ -3,7 +3,8 @@
+  * StreamChat keeps its settings in %LOCALAPPDATA%\FloppaStreamChat, so that folder means it is on this PC.
+  * While the server runs with a password, %APPDATA%\FloppaStudio\streamchat-link.json holds the address and password
+  * for StreamChat to connect by itself. It is a normal file in your user profile, so only your Windows user can read
+- * it, and the server only takes connections from this PC unless "other devices" is allowed in its settings. */
++ * it, and the server only takes connections from this PC unless "other devices" is allowed in its settings.
++ * On Linux the two folders are ~/.local/share and ~/.config. */
+ #pragma once
+ 
+ #include <string>
+@@ -17,14 +18,31 @@
+ namespace Utils {
+ namespace Floppa {
+ 
++#ifndef _WIN32
++/* $XDG_..., or its usual place in the home folder (StreamChat: src/studio.rs, the same rule) */
++inline QString XdgFolder(const char *name, const char *usual)
++{
++	const QString set = QString::fromLocal8Bit(qgetenv(name));
++	return QDir::isAbsolutePath(set) ? set : QDir::homePath() + usual;
++}
++#endif
++
+ inline QString LocalAppData()
+ {
++#ifdef _WIN32
+ 	return QString::fromLocal8Bit(qgetenv("LOCALAPPDATA"));
++#else
++	return XdgFolder("XDG_DATA_HOME", "/.local/share");
++#endif
+ }
+ 
+ inline QString RoamingAppData()
+ {
++#ifdef _WIN32
+ 	return QString::fromLocal8Bit(qgetenv("APPDATA"));
++#else
++	return XdgFolder("XDG_CONFIG_HOME", "/.config");
++#endif
+ }
+ 
+ inline bool StreamChatInstalled()
+@@ -55,8 +73,11 @@ inline void WriteLinkFile(bool running, bool auth, uint16_t port, const std::str
+ 	o["password"] = QString::fromStdString(password);
+ 	o["app"] = "Floppa Studio";
+ 	QFile f(path);
+-	if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
++	if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
++		/* only for you, before the password is in it (on Windows the user profile sees to that) */
++		f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+ 		f.write(QJsonDocument(o).toJson(QJsonDocument::Compact));
++	}
+ }
+ 
+ } // namespace Floppa

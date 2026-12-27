@@ -57,6 +57,8 @@ const SIDES: [(&CStr, f32); 3] = [(c"In the middle", 0.5), (c"Left", 0.0), (c"Ri
 struct Setup {
     messages: Vec<Message>,
     look: Look,
+    /// how solid the box is: 1 as always, 0 only the letters, the icon and the edge
+    solid: f32,
     shape: Shape,
     side: f32,
     ad: usize,
@@ -116,19 +118,19 @@ fn colors(look: Look, c: u32) -> (u32, u32, u32, u32) {
 }
 
 /// The box behind a message. `u` is the measure. The color comes in softly from the left (or the top), with a solid edge
-fn ground(w: u32, h: u32, u: f32, look: Look, color: u32, from_top: bool) -> Option<Pixmap> {
+fn ground(w: u32, h: u32, u: f32, look: Look, color: u32, from_top: bool, solid: f32) -> Option<Pixmap> {
     let mut pm = Pixmap::new(w, h)?;
     if look == Look::Text { return Some(pm) }
     let (id, fw, fh) = (Transform::identity(), w as f32, h as f32);
     let body = rrect(0.0, 0.0, fw, fh, [u * 0.2; 4])?;
     let mut paint = Paint { anti_alias: true, ..Default::default() };
-    paint.set_color(rgb(colors(look, color).0, 0.96));
+    paint.set_color(rgb(colors(look, color).0, 0.96 * solid));
     pm.fill_path(&body, &paint, FillRule::Winding, id, None);
     if look != Look::Color {
         let mut mask = Mask::new(w, h)?;
         mask.fill_path(&body, FillRule::Winding, true, id);
         let (gw, gh, end) = if from_top { (fw, fh * 0.55, Point::from_xy(0.0, fh * 0.55)) } else { (fw * 0.55, fh, Point::from_xy(fw * 0.55, 0.0)) };
-        let stops = vec![GradientStop::new(0.0, rgb(color, 0.34)), GradientStop::new(1.0, rgb(color, 0.0))];
+        let stops = vec![GradientStop::new(0.0, rgb(color, 0.34 * solid)), GradientStop::new(1.0, rgb(color, 0.0))];
         if let Some(g) = LinearGradient::new(Point::from_xy(0.0, 0.0), end, stops, SpreadMode::Pad, id) {
             let glow = Paint { shader: g, ..Default::default() };
             pm.fill_rect(tiny_skia::Rect::from_xywh(0.0, 0.0, gw, gh)?, &glow, id, Some(&mask));
@@ -167,18 +169,22 @@ impl Sign {
 }
 
 /// One message as a wide strip. `ad`: the small word in the corner, for messages that are advertising
-pub fn card(m: &Message, look: Look, ad: &str, width: u32) -> Option<Pixmap> {
+fn card(m: &Message, look: Look, ad: &str, width: u32, solid: f32) -> Option<Pixmap> {
     let h = height(width) as f32;
-    strip(m, look, ad, width, height(width), &Sign::new(m, h * 0.5, h * 0.68, width as f32 * 0.3))
+    strip(m, look, ad, width, height(width), &Sign::new(m, h * 0.5, h * 0.68, width as f32 * 0.3), solid)
 }
 
 fn big_px(u: f32, two: bool) -> f32 { u * if two { 0.46 } else { 0.56 } }
 
-fn strip(m: &Message, look: Look, ad: &str, width: u32, high: u32, sign: &Sign) -> Option<Pixmap> {
+/// The look the letters are drawn in: with a shadow, as without a box, when light letters stand on a box one can see through
+fn letters(look: Look, color: u32, solid: f32) -> Look { if solid < 0.6 && bright(colors(look, color).1) { Look::Text } else { look } }
+
+fn strip(m: &Message, look: Look, ad: &str, width: u32, high: u32, sign: &Sign, solid: f32) -> Option<Pixmap> {
     let (w, h) = (width as f32, high as f32);
-    let mut pm = ground(width, high, h, look, m.color, false)?;
+    let mut pm = ground(width, high, h, look, m.color, false, solid)?;
     let (_, big_c, small_c, mark) = colors(look, m.color);
     let side = h * 0.3;
+    let look = letters(look, m.color, solid);
     sign.draw(&mut pm, m, side, (h - sign.h) / 2.0, mark);
     let x = side + sign.w + sign.gap(h);
     let room = w - x - side;
@@ -206,7 +212,7 @@ fn strip(m: &Message, look: Look, ad: &str, width: u32, high: u32, sign: &Sign) 
 }
 
 /// The same strip, only as wide as its text needs it
-fn fitted(m: &Message, look: Look, ad: &str, u: f32) -> Option<Pixmap> {
+fn fitted(m: &Message, look: Look, ad: &str, u: f32, solid: f32) -> Option<Pixmap> {
     let sign = Sign::new(m, u * 0.5, u * 0.68, u * 2.2);
     let two = !m.small.trim().is_empty();
     let mut need = text::width(&m.big, Style { face: Face::B, px: big_px(u, two), color: [0; 4], spacing: 0.0 });
@@ -214,7 +220,7 @@ fn fitted(m: &Message, look: Look, ad: &str, u: f32) -> Option<Pixmap> {
     if m.ad && !ad.is_empty() { first += text::width(ad, Style { face: Face::I6, px: u * 0.125, color: [0; 4], spacing: u * 0.012 }) + u * 0.16 }
     need = need.max(first) + 2.0;
     let w = (u * 0.6 + sign.w + sign.gap(u) + need).ceil().min(MOST) as u32;
-    strip(m, look, ad, w, u.round() as u32, &sign)
+    strip(m, look, ad, w, u.round() as u32, &sign, solid)
 }
 
 /// Breaks a text into so many lines that are about equally long: no single word alone in the last one
@@ -274,10 +280,11 @@ impl Block {
         Block { sign, small, big, label, lines, ad, tall, u, text_w, w, h }
     }
     /// Drawn into a box that may be bigger than needed: every tall message has the same size
-    fn draw(&self, m: &Message, look: Look, w: f32, h: f32) -> Option<Pixmap> {
+    fn draw(&self, m: &Message, look: Look, w: f32, h: f32, solid: f32) -> Option<Pixmap> {
         let (w, h, u) = (w.ceil().min(MOST), h.ceil().min(MOST), self.u);
-        let mut pm = ground(w as u32, h as u32, u, look, m.color, self.tall)?;
+        let mut pm = ground(w as u32, h as u32, u, look, m.color, self.tall, solid)?;
         let mark = colors(look, m.color).3;
+        let look = letters(look, m.color, solid);
         let small = m.small.trim();
         let step = self.big.px * 1.12;
         let (mut y, x);
@@ -309,16 +316,16 @@ impl Block {
 
 /// Every message as a finished picture. All have the same size, so the transitions and the place in the scene stay simple;
 /// what a narrow one doesn't need is empty
-pub fn cards(messages: &[Message], look: Look, ad: &str, width: u32, shape: Shape, side: f32) -> Vec<Pixmap> {
+pub fn cards(messages: &[Message], look: Look, ad: &str, width: u32, shape: Shape, side: f32, solid: f32) -> Vec<Pixmap> {
     let u = height(width) as f32;
     let all: Vec<Pixmap> = match shape {
-        Shape::Wide => return messages.iter().filter_map(|m| card(m, look, ad, width)).collect(),
-        Shape::Fit => messages.iter().filter_map(|m| fitted(m, look, ad, u)).collect(),
+        Shape::Wide => return messages.iter().filter_map(|m| card(m, look, ad, width, solid)).collect(),
+        Shape::Fit => messages.iter().filter_map(|m| fitted(m, look, ad, u, solid)).collect(),
         Shape::Compact | Shape::Tall => {
             let tall = shape == Shape::Tall;
             let b: Vec<Block> = messages.iter().map(|m| Block::new(m, look, ad, u, tall)).collect();
             let (w, h) = b.iter().fold((0f32, 0f32), |a, b| (a.0.max(b.w), a.1.max(b.h)));
-            messages.iter().zip(&b).filter_map(|(m, b)| b.draw(m, look, if tall { w } else { b.w }, h)).collect()
+            messages.iter().zip(&b).filter_map(|(m, b)| b.draw(m, look, if tall { w } else { b.w }, h, solid)).collect()
         }
     };
     let (w, h) = all.iter().fold((1, 1), |a, p| (a.0.max(p.width()), a.1.max(p.height())));
@@ -447,7 +454,7 @@ impl State {
     }
     fn draw_cards(&mut self) {
         let s = &self.setup;
-        self.cards = cards(&s.messages, s.look, ADS[s.ad].1, s.width, s.shape, s.side);
+        self.cards = cards(&s.messages, s.look, ADS[s.ad].1, s.width, s.shape, s.side, s.solid);
         self.drawn = false;
     }
     fn size(&self) -> (u32, u32) { self.cards.first().map_or((self.setup.width, height(self.setup.width)), |c| (c.width(), c.height())) }
@@ -527,6 +534,7 @@ unsafe fn read(settings: *mut c_void) -> Setup {
     Setup {
         messages,
         look: LOOKS[(int(c"look").max(0) as usize).min(LOOKS.len() - 1)].1,
+        solid: 1.0 - int(c"see_through").clamp(0, 100) as f32 / 100.0,
         shape: SHAPES[(int(c"shape").max(0) as usize).min(SHAPES.len() - 1)].1,
         side: SIDES[(int(c"side").max(0) as usize).min(SIDES.len() - 1)].1,
         ad: (int(c"ad").max(0) as usize).min(ADS.len() - 1),
@@ -549,7 +557,7 @@ unsafe extern "C" fn update(data: *mut c_void, settings: *mut c_void) {
         let setup = read(settings);
         let Ok(mut st) = s.state.lock() else { return };
         if setup == st.setup { return }
-        let redraw = setup.messages != st.setup.messages || setup.look != st.setup.look || setup.ad != st.setup.ad || setup.width != st.setup.width || setup.shape != st.setup.shape || setup.side != st.setup.side;
+        let redraw = setup.messages != st.setup.messages || setup.look != st.setup.look || setup.solid != st.setup.solid || setup.ad != st.setup.ad || setup.width != st.setup.width || setup.shape != st.setup.shape || setup.side != st.setup.side;
         // another transition or speed: show it at once
         let show = setup.change != st.setup.change || setup.speed != st.setup.speed;
         st.setup = setup;
@@ -578,7 +586,7 @@ unsafe extern "C" fn width_of(data: *mut c_void) -> u32 { size(data).0 }
 unsafe extern "C" fn height_of(data: *mut c_void) -> u32 { size(data).1 }
 unsafe extern "C" fn defaults(settings: *mut c_void) {
     let api = obs::api();
-    for (k, v) in [(c"width", 640), (c"speed", 700), (c"stay", 12), (c"pause", 0), (c"change", 0), (c"look", 0), (c"shape", 1), (c"side", 0), (c"ad", 1), (c"own1_color", 2), (c"own2_color", 4)] {
+    for (k, v) in [(c"width", 640), (c"speed", 700), (c"stay", 12), (c"pause", 0), (c"change", 0), (c"look", 0), (c"see_through", 0), (c"shape", 1), (c"side", 0), (c"ad", 1), (c"own1_color", 2), (c"own2_color", 4)] {
         (api.obs_data_set_default_int)(settings, k.as_ptr(), v);
     }
     for k in [c"p_sponsor", c"p_sub"] {
@@ -611,6 +619,7 @@ unsafe extern "C" fn properties(_: *mut c_void) -> *mut c_void {
         (api.obs_properties_add_int_slider)(p, c"width".as_ptr(), c"Size (of the wide shape: its width)".as_ptr(), 240, 1920, 10);
         list(c"side", c"Narrow messages stand", &mut SIDES.iter().map(|c| c.0));
         list(c"look", c"Look", &mut LOOKS.iter().map(|c| c.0));
+        (api.obs_properties_add_int_slider)(p, c"see_through".as_ptr(), c"See-through background (%)".as_ptr(), 0, 100, 5);
         list(c"ad", c"Label on advertising", &mut ADS.iter().map(|c| c.0));
         let labels = [
             [c"Own message 1", c"Small line above it", c"Color", c"Logo (optional)", c"Message 1 is advertising"],
@@ -655,13 +664,13 @@ mod tests {
     use std::time::Duration;
 
     fn setup(n: usize, pause: f32) -> Setup {
-        Setup { messages: examples().into_iter().take(n).collect(), look: Look::Dark, shape: Shape::Wide, side: 0.5, ad: 1, width: 640, change: None, speed: 0.5, stay: 3.0, pause }
+        Setup { messages: examples().into_iter().take(n).collect(), look: Look::Dark, solid: 1.0, shape: Shape::Wide, side: 0.5, ad: 1, width: 640, change: None, speed: 0.5, stay: 3.0, pause }
     }
     #[test]
     fn every_change_starts_and_ends_exactly() {
         let e = examples();
         for look in LOOKS {
-            let (a, b) = (card(&e[0], look.1, "AD", 640).unwrap(), card(&e[1], look.1, "", 640).unwrap());
+            let (a, b) = (card(&e[0], look.1, "AD", 640, 1.0).unwrap(), card(&e[1], look.1, "", 640, 1.0).unwrap());
             assert_eq!((a.width(), a.height()), (640, 102));
             for (_, how) in CHANGES {
                 assert!(between(Some(&a), Some(&b), how, 0.0).unwrap().data() == a.data(), "{how:?} start");
@@ -715,20 +724,20 @@ mod tests {
     fn dynamic_ones_are_as_wide_as_their_text() {
         let e = examples();
         for look in LOOKS {
-            let c = cards(&e, look.1, "AD", 640, Shape::Fit, 0.0);
+            let c = cards(&e, look.1, "AD", 640, Shape::Fit, 0.0, 1.0);
             assert!(c.iter().all(|p| (p.width(), p.height()) == (c[0].width(), 102)));
             let w: Vec<u32> = c.iter().map(|p| { let f = filled(p); f.1 - f.0 }).collect();
             assert!(w[3] < w[0] && w[0] < w[1] && w[1] < 640, "{w:?}"); // "Leave a like" < "finals-data.app" < "Don't forget to drop a sub"
-            let right = cards(&e, look.1, "AD", 640, Shape::Fit, 1.0);
+            let right = cards(&e, look.1, "AD", 640, Shape::Fit, 1.0, 1.0);
             assert!(filled(&right[3]).0 > filled(&c[3]).0 + 50, "stands on the right");
         }
         // alone it takes no more room than it needs
-        assert!(cards(&e[3..], Look::Dark, "", 640, Shape::Fit, 0.5)[0].width() < 420);
+        assert!(cards(&e[3..], Look::Dark, "", 640, Shape::Fit, 0.5, 1.0)[0].width() < 420);
     }
     #[test]
     fn compact_and_tall_get_narrower() {
         let e = examples();
-        let w = |s| cards(&e, Look::Dark, "PAID PROMOTION", 640, s, 0.5);
+        let w = |s| cards(&e, Look::Dark, "PAID PROMOTION", 640, s, 0.5, 1.0);
         let (fit, compact, tall) = (w(Shape::Fit), w(Shape::Compact), w(Shape::Tall));
         assert!(compact[0].width() < fit[0].width() && tall[0].width() < compact[0].width(), "{} {} {}", fit[0].width(), compact[0].width(), tall[0].width());
         assert!(tall[0].height() > tall[0].width() * 7 / 10);
@@ -751,18 +760,34 @@ mod tests {
         for (_, shape) in SHAPES {
             for (_, look) in LOOKS {
                 for width in [240, 640, 1920] {
-                    let c = cards(&odd, look, "PAID PROMOTION", width, shape, 0.5);
+                    let c = cards(&odd, look, "PAID PROMOTION", width, shape, 0.5, 1.0);
                     assert_eq!(c.len(), 3);
                     assert!(c[0].width() <= 1920 && c[0].height() <= 1920, "{shape:?} {}x{}", c[0].width(), c[0].height());
                 }
             }
         }
-        assert!(cards(&[], Look::Dark, "", 640, Shape::Tall, 0.5).is_empty());
+        assert!(cards(&[], Look::Dark, "", 640, Shape::Tall, 0.5, 1.0).is_empty());
     }
     #[test]
     fn long_text_stays_inside() {
         let m = Message { small: "s".repeat(120), big: "A very long own message that can never fit in here ".repeat(2), color: RED, icon: Icon::Dot, picture: "/nope.png".into(), ad: true };
-        let pm = card(&m, Look::Text, "PAID PROMOTION", 640).unwrap();
+        let pm = card(&m, Look::Text, "PAID PROMOTION", 640, 1.0).unwrap();
         assert!((0..102).all(|y| pm.pixel(639, y).unwrap().alpha() == 0));
+    }
+
+    #[test]
+    fn a_box_to_see_through() {
+        let e = examples();
+        for (_, look) in LOOKS {
+            let at = |solid: f32| cards(&e, look, "AD", 640, Shape::Fit, 0.0, solid).remove(0);
+            let sum = |p: &Pixmap| p.data().chunks(4).map(|c| c[3] as u64).sum::<u64>();
+            let (full, half, none) = (at(1.0), at(0.5), at(0.0));
+            assert_eq!((full.width(), full.height()), (none.width(), none.height()));
+            if look != Look::Text { assert!(sum(&full) > sum(&half) && sum(&half) > sum(&none)) }
+            assert!(sum(&none) > 1000, "the letters stay");
+            if let Ok(d) = std::env::var("BANNER_PICTURES") {
+                for (p, n) in [(&full, 0), (&half, 50), (&none, 100)] { std::fs::write(format!("{d}/see-{}-{n}-{}x{}.raw", look as u8, p.width(), p.height()), p.data()).unwrap() }
+            }
+        }
     }
 }
