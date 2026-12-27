@@ -1,7 +1,8 @@
 [
   {
     "version": "0.8.5",
-    "notes": "Linux: streams start with a setup that was copied from Windows, Automatic uses the graphics card, and Studio connects to Floppa StreamChat by itself. A clear message says which stream didn't start and why. The banner can have a see-through background."
+    "notes": "Linux: streams start with a setup that was copied from Windows, Automatic uses the graphics card, and Studio connects to Floppa StreamChat by itself. A clear message says which stream didn't start and why. The banner can have a see-through background.",
+    "date": "2026-12-27"
   },
   {
     "version": "0.8.4",
