@@ -179,7 +179,7 @@ def page(path, title, desc, main, crumb=None, ld=None, noindex=False, extra_head
 # ---------------------------------------------------------------- pages
 
 AUTHOR = {"@type": "Person", "name": "KianFloppa", "url": "https://kianfloppa.pages.dev/"}
-SHORT = ("Free streaming app for Windows and Linux, built from OBS Studio with multistream and a vertical canvas built in, "
+SHORT = ("Free streaming app for Windows and Linux, built from OBS Studio with multistream and a vertical canvas, "
          "and the parts a gaming PC doesn't need taken out.")
 APP_LD = {
     "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Floppa Studio",
