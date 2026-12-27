@@ -1,5 +1,24 @@
 Floppa Studio: finds and opens Floppa StreamChat on Linux, picks the graphics card's encoder there, and says why a stream doesn't start
 
+diff --git a/data/locale/en-US.ini b/data/locale/en-US.ini
+index a536a95..1756a58 100644
+--- a/data/locale/en-US.ini
++++ b/data/locale/en-US.ini
+@@ -161,7 +161,7 @@ StartAllRecordings="Start All Recordings"
+ VideoEncoderSettings="Video Encoder Settings"
+ OutputVideoEncoder="Reuse Output Video Encoder"
+ VideoEncoder="Video Encoder"
+-DefaultEncoder="Automatic (recommended)"
++DefaultEncoder="Automatic (graphics card, best settings for the platform)"
+ VideoEncoderIndex="Video Encoder Index"
+ AudioEncoderSettings="Audio Encoder Settings"
+ AdvancedGroupHeader="Custom encoder Settings"
+@@ -262,4 +262,4 @@ InstagramServerInfo="Get it from <a href='https://www.instagram.com/'>instagram.
+ InstagramStreamKey="Stream Key"
+ InstagramStreamKeyInfo="Copy the stream key from the same page. Tip: click Manage Persistent Key there to get a key that stays the same, then you only paste it once. To go live, start this output, then click Go live on instagram.com. To end, click End live video there first, then stop the output. Instagram decides which accounts can go live from streaming apps. For a full-screen game on phones, use Tools, Set up Instagram gaming stream."
+ 
+-NoVideoEncoder="This output could not start a video encoder. Under Custom Encoder Settings pick a Video Encoder, or set it to Automatic (recommended)."
++NoVideoEncoder="This output could not start a video encoder. Under Custom Encoder Settings pick a Video Encoder."
 diff --git a/src/aitum-stream-suite.cpp b/src/aitum-stream-suite.cpp
 index c1d8313..9e3d41b 100644
 --- a/src/aitum-stream-suite.cpp
@@ -64,7 +83,7 @@ index c1d8313..9e3d41b 100644
  	QObject::connect(menu->addAction(QStringLiteral("Floppa StreamChat website (opens your browser)")),
  			 &QAction::triggered,
 diff --git a/src/dialogs/config-dialog.cpp b/src/dialogs/config-dialog.cpp
-index 48e11fd..a3224fa 100644
+index 48e11fd..937275e 100644
 --- a/src/dialogs/config-dialog.cpp
 +++ b/src/dialogs/config-dialog.cpp
 @@ -547,11 +547,19 @@ static QString floppa_bitrate_hint(const QString &platform, const char *codec)
@@ -87,8 +106,299 @@ index 48e11fd..a3224fa 100644
  }
  
  QIcon OBSBasicSettings::GetHotkeysIcon() const
+@@ -1101,6 +1109,7 @@ void OBSBasicSettings::LoadSourceCombos()
+ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t *property, obs_data_t *settings,
+ 				   QFormLayout *layout)
+ {
++	KeepConstantBitrate(properties);
+ 	obs_property_type type = obs_property_get_type(property);
+ 	if (type == OBS_PROPERTY_BOOL) {
+ 		auto widget = new QCheckBox(QString::fromUtf8(obs_property_description(property)));
+@@ -1118,7 +1127,7 @@ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t
+ 				}
+ 			}
+ 		}
+-		encoder_property_widgets.emplace(property, widget);
++		encoder_property_widgets[property] = widget;
+ #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+ 		connect(widget, &QCheckBox::checkStateChanged, [this, properties, property, settings, widget, layout] {
+ #else
+@@ -1126,7 +1135,7 @@ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t
+ #endif
+ 			obs_data_set_bool(settings, obs_property_name(property), widget->isChecked());
+ 			if (obs_property_modified(property, settings)) {
+-				RefreshProperties(properties, layout);
++				RefreshProperties(properties, settings, layout);
+ 			}
+ 		});
+ 	} else if (type == OBS_PROPERTY_INT) {
+@@ -1144,11 +1153,11 @@ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t
+ 			widget->setVisible(false);
+ 			label->setVisible(false);
+ 		}
+-		encoder_property_widgets.emplace(property, widget);
++		encoder_property_widgets[property] = widget;
+ 		connect(widget, &QSpinBox::valueChanged, [this, properties, property, settings, widget, layout] {
+ 			obs_data_set_int(settings, obs_property_name(property), widget->value());
+ 			if (obs_property_modified(property, settings)) {
+-				RefreshProperties(properties, layout);
++				RefreshProperties(properties, settings, layout);
+ 			}
+ 		});
+ 	} else if (type == OBS_PROPERTY_FLOAT) {
+@@ -1166,11 +1175,11 @@ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t
+ 			widget->setVisible(false);
+ 			label->setVisible(false);
+ 		}
+-		encoder_property_widgets.emplace(property, widget);
++		encoder_property_widgets[property] = widget;
+ 		connect(widget, &QDoubleSpinBox::valueChanged, [this, properties, property, settings, widget, layout] {
+ 			obs_data_set_double(settings, obs_property_name(property), widget->value());
+ 			if (obs_property_modified(property, settings)) {
+-				RefreshProperties(properties, layout);
++				RefreshProperties(properties, settings, layout);
+ 			}
+ 		});
+ 	} else if (type == OBS_PROPERTY_TEXT) {
+@@ -1186,11 +1195,11 @@ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t
+ 				widget->setVisible(false);
+ 				label->setVisible(false);
+ 			}
+-			encoder_property_widgets.emplace(property, widget);
++			encoder_property_widgets[property] = widget;
+ 			connect(widget, &QPlainTextEdit::textChanged, [this, properties, property, settings, widget, layout] {
+ 				obs_data_set_string(settings, obs_property_name(property), widget->toPlainText().toUtf8());
+ 				if (obs_property_modified(property, settings)) {
+-					RefreshProperties(properties, layout);
++					RefreshProperties(properties, settings, layout);
+ 				}
+ 			});
+ 		} else {
+@@ -1205,12 +1214,12 @@ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t
+ 				widget->setVisible(false);
+ 				label->setVisible(false);
+ 			}
+-			encoder_property_widgets.emplace(property, widget);
++			encoder_property_widgets[property] = widget;
+ 			if (text_type != OBS_TEXT_INFO) {
+ 				connect(widget, &QLineEdit::textChanged, [this, properties, property, settings, widget, layout] {
+ 					obs_data_set_string(settings, obs_property_name(property), widget->text().toUtf8());
+ 					if (obs_property_modified(property, settings)) {
+-						RefreshProperties(properties, layout);
++						RefreshProperties(properties, settings, layout);
+ 					}
+ 				});
+ 			}
+@@ -1273,13 +1282,13 @@ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t
+ 			widget->setVisible(false);
+ 			label->setVisible(false);
+ 		}
+-		encoder_property_widgets.emplace(property, widget);
++		encoder_property_widgets[property] = widget;
+ 		switch (format) {
+ 		case OBS_COMBO_FORMAT_INT:
+ 			connect(widget, &QComboBox::currentIndexChanged, [this, properties, property, settings, widget, layout] {
+ 				obs_data_set_int(settings, obs_property_name(property), widget->currentData().toInt());
+ 				if (obs_property_modified(property, settings)) {
+-					RefreshProperties(properties, layout);
++					RefreshProperties(properties, settings, layout);
+ 				}
+ 			});
+ 			break;
+@@ -1287,7 +1296,7 @@ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t
+ 			connect(widget, &QComboBox::currentIndexChanged, [this, properties, property, settings, widget, layout] {
+ 				obs_data_set_double(settings, obs_property_name(property), widget->currentData().toDouble());
+ 				if (obs_property_modified(property, settings)) {
+-					RefreshProperties(properties, layout);
++					RefreshProperties(properties, settings, layout);
+ 				}
+ 			});
+ 			break;
+@@ -1298,7 +1307,7 @@ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t
+ 						obs_data_set_string(settings, obs_property_name(property),
+ 								    widget->currentText().toUtf8().constData());
+ 						if (obs_property_modified(property, settings)) {
+-							RefreshProperties(properties, layout);
++							RefreshProperties(properties, settings, layout);
+ 						}
+ 					});
+ 			} else {
+@@ -1307,7 +1316,7 @@ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t
+ 						obs_data_set_string(settings, obs_property_name(property),
+ 								    widget->currentData().toString().toUtf8().constData());
+ 						if (obs_property_modified(property, settings)) {
+-							RefreshProperties(properties, layout);
++							RefreshProperties(properties, settings, layout);
+ 						}
+ 					});
+ 			}
+@@ -1327,12 +1336,70 @@ void OBSBasicSettings::AddProperty(obs_properties_t *properties, obs_property_t
+ 	obs_property_modified(property, settings);
+ }
+ 
+-void OBSBasicSettings::RefreshProperties(obs_properties_t *properties, QFormLayout *layout)
++/* Floppa Studio: a stream output only offers a constant bitrate. An encoder may fill its list again by itself (VAAPI does, for every
++ * device and profile), so this runs every time before the list is shown. A card without any constant mode keeps its list. */
++void OBSBasicSettings::KeepConstantBitrate(obs_properties_t *properties)
+ {
++	auto it = constant_bitrate.find(properties);
++	obs_property_t *rc = it == constant_bitrate.end() ? nullptr : obs_properties_get(properties, "rate_control");
++	if (!rc || obs_property_get_type(rc) != OBS_PROPERTY_LIST)
++		return;
++	auto constant = [hq = it->second](const char *v) { return v && (strcmp(v, "CBR") == 0 || (hq && strcmp(v, "HQCBR") == 0)); };
++	bool any = false;
++	for (size_t i = 0; i < obs_property_list_item_count(rc); i++)
++		any = any || constant(obs_property_list_item_string(rc, i));
++	for (size_t i = any ? obs_property_list_item_count(rc) : 0; i > 0; i--)
++		if (!constant(obs_property_list_item_string(rc, i - 1)))
++			obs_property_list_item_remove(rc, i - 1);
++}
+ 
++/* Floppa Studio: the widgets of an encoder that is no longer shown. The memory of its properties is used again for the next encoder, so
++ * an entry left here belonged to a new property but pointed to a widget that was gone: the next change (rate control) crashed. */
++void OBSBasicSettings::ForgetProperties(obs_properties_t *properties)
++{
++	constant_bitrate.erase(properties);
+ 	obs_property_t *property = obs_properties_first(properties);
+ 	while (property) {
+-		auto widget = encoder_property_widgets.at(property);
++		encoder_property_widgets.erase(property);
++		obs_property_next(&property);
++	}
++}
++
++void OBSBasicSettings::RefreshProperties(obs_properties_t *properties, obs_data_t *settings, QFormLayout *layout)
++{
++	KeepConstantBitrate(properties);
++
++	obs_property_t *property = obs_properties_first(properties);
++	while (property) {
++		auto known = encoder_property_widgets.find(property);
++		QWidget *widget = known == encoder_property_widgets.end() ? nullptr : known->second.data();
++		if (!widget) { /* a kind of property that isn't shown here, or not yet */
++			obs_property_next(&property);
++			continue;
++		}
++		/* a list whose choices changed (the rate controls of another profile or graphics card) */
++		auto combo = qobject_cast<QComboBox *>(widget);
++		if (combo && !combo->isEditable() && obs_property_get_type(property) == OBS_PROPERTY_LIST &&
++		    obs_property_list_format(property) == OBS_COMBO_FORMAT_STRING) {
++			const int count = (int)obs_property_list_item_count(property);
++			bool same = count == combo->count();
++			for (int i = 0; same && i < count; i++)
++				same = combo->itemData(i).toByteArray() == QByteArray(obs_property_list_item_string(property, i));
++			if (!same) {
++				const QSignalBlocker quiet(combo);
++				combo->clear();
++				for (int i = 0; i < count; i++)
++					combo->addItem(QString::fromUtf8(obs_property_list_item_name(property, i)),
++						       QVariant(QByteArray(obs_property_list_item_string(property, i))));
++				const char *name = obs_property_name(property);
++				const int now = combo->findData(QVariant(QByteArray(obs_data_get_string(settings, name))));
++				combo->setCurrentIndex(now >= 0 ? now : count > 0 ? 0 : -1);
++				if (now < 0 && count > 0) {
++					obs_data_set_string(settings, name, combo->currentData().toByteArray().constData());
++					obs_property_modified(property, settings);
++				}
++			}
++		}
+ 		auto visible = obs_property_visible(property);
+ 		if (widget->isVisible() != visible) {
+ 			widget->setVisible(visible);
+@@ -2310,6 +2377,7 @@ void OBSBasicSettings::LoadOutputLayout(obs_data_t *settings, QFormLayout *outpu
+ 
+ 			auto t = audio_encoder_properties.find(advancedGroup);
+ 			if (t != audio_encoder_properties.end()) {
++				ForgetProperties(t->second);
+ 				obs_properties_destroy(t->second);
+ 				audio_encoder_properties.erase(t);
+ 			}
+@@ -2866,7 +2934,8 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+ 				}
+ 				auto t = video_encoder_properties.find(videoPage);
+ 				if (t != video_encoder_properties.end()) {
+-					obs_properties_destroy(t->second);
++					ForgetProperties(t->second);
++				obs_properties_destroy(t->second);
+ 					video_encoder_properties.erase(t);
+ 				}
+ 				for (int i = videoEncoderGroupLayout->rowCount() - 1; i >= 5; i--) {
+@@ -2883,6 +2952,23 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+ 					}
+ 					obs_data_set_obj(settings, "video_encoder_settings", ves);
+ 				}
++				/* Floppa Studio: a setup from Windows may miss settings of this encoder, or hold them as another kind (AMD's
++				 * profile is a word there). Those get this encoder's default, so every list has its choices. */
++				if (auto own = obs_encoder_defaults(encoder)) {
++					auto all = obs_data_get_defaults(own);
++					for (obs_data_item_t *item = obs_data_first(all); item; obs_data_item_next(&item)) {
++						const char *setting = obs_data_item_get_name(item);
++						obs_data_item_t *have = obs_data_item_byname(ves, setting);
++						const bool foreign = have && obs_data_item_gettype(have) != obs_data_item_gettype(item);
++						obs_data_item_release(&have);
++						if (foreign)
++							obs_data_erase(ves, setting);
++					}
++					obs_data_apply(all, ves);
++					obs_data_apply(ves, all);
++					obs_data_release(all);
++					obs_data_release(own);
++				}
+ 				auto stream_encoder_properties = obs_get_encoder_properties(encoder);
+ 				video_encoder_properties[videoPage] = stream_encoder_properties;
+ 				/* Floppa Studio: a stream output only offers the constant-bitrate modes (CBR, HQCBR). CQP, QVBR and HQVBR
+@@ -2891,6 +2977,7 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+ 				 * everywhere since 0.6.0.) */
+ 				if (is_stream && floppa_platform(settings) != QStringLiteral("instagram")) {
+ 					if (obs_property_t *rc = obs_properties_get(stream_encoder_properties, "rate_control")) {
++						constant_bitrate[stream_encoder_properties] = true;
+ 						bool hasHq = false;
+ 						for (size_t i = obs_property_list_item_count(rc); i > 0; i--) {
+ 							const char *v = obs_property_list_item_string(rc, i - 1);
+@@ -2908,6 +2995,7 @@ void OBSBasicSettings::AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *se
+ 				 * also switches to CBR when it starts, see OutputWidget::StartOutput) */
+ 				if (is_stream && floppa_platform(settings) == QStringLiteral("instagram")) {
+ 					if (obs_property_t *rc = obs_properties_get(stream_encoder_properties, "rate_control")) {
++						constant_bitrate[stream_encoder_properties] = false;
+ 						for (size_t i = obs_property_list_item_count(rc); i > 0; i--) {
+ 							const char *v = obs_property_list_item_string(rc, i - 1);
+ 							if (v && strcmp(v, "CBR") != 0)
+diff --git a/src/dialogs/config-dialog.hpp b/src/dialogs/config-dialog.hpp
+index af7282a..61ba59c 100644
+--- a/src/dialogs/config-dialog.hpp
++++ b/src/dialogs/config-dialog.hpp
+@@ -1,5 +1,6 @@
+ #pragma once
+ 
++#include <QPointer>
+ #include <QCheckBox>
+ #include <QComboBox>
+ #include <QDialog>
+@@ -57,7 +58,10 @@ private:
+ 	void AddVideoEncoderPage(QTabWidget *tabWidget, obs_data_t *output_settings, obs_data_array_t *outputs,
+ 				 QComboBox *canvasCombo, int idx);
+ 	void AddProperty(obs_properties_t *properties, obs_property_t *property, obs_data_t *settings, QFormLayout *layout);
+-	void RefreshProperties(obs_properties_t *properties, QFormLayout *layout);
++	void RefreshProperties(obs_properties_t *properties, obs_data_t *settings, QFormLayout *layout);
++	/* Floppa Studio: before the properties of an encoder are destroyed: forget their widgets */
++	void ForgetProperties(obs_properties_t *properties);
++	void KeepConstantBitrate(obs_properties_t *properties);
+ 	void AddCanvas();
+ 
+ 	void LoadOutputLayout(obs_data_t *settings, QFormLayout *outputLayout, obs_data_array_t *outputs,
+@@ -67,7 +71,9 @@ private:
+ 	obs_data_t *main_settings = nullptr;
+ 	obs_data_array_t *extra_outputs = nullptr;
+ 
+-	std::map<obs_property_t *, QWidget *> encoder_property_widgets;
++	std::map<obs_property_t *, QPointer<QWidget>> encoder_property_widgets;
++	/* Floppa Studio: stream outputs, which only offer a constant bitrate; true: HQCBR too */
++	std::map<obs_properties_t *, bool> constant_bitrate;
+ 	std::map<QWidget *, obs_properties_t *> video_encoder_properties;
+ 	std::map<QWidget *, obs_properties_t *> audio_encoder_properties;
+ 
 diff --git a/src/docks/output-dock.cpp b/src/docks/output-dock.cpp
-index 41e5525..db7ebd6 100644
+index 41e5525..3bec799 100644
 --- a/src/docks/output-dock.cpp
 +++ b/src/docks/output-dock.cpp
 @@ -782,6 +782,15 @@ void OutputDock::StartNextOutput()
@@ -98,7 +408,7 @@ index 41e5525..db7ebd6 100644
 +			/* Floppa Studio: say it */
 +			auto box = new QMessageBox(QMessageBox::Warning, QStringLiteral("Floppa Studio"),
 +						   QStringLiteral("%1 of your outputs did not start. If one shares its encoder with another stream, that "
-+								  "stream has to run first. Otherwise set its encoder to Automatic (recommended).")
++								  "stream has to run first.")
 +							   .arg(outputsToStart.size()),
 +						   QMessageBox::Ok, this);
 +			box->setAttribute(Qt::WA_DeleteOnClose);
@@ -125,7 +435,7 @@ index 41e5525..db7ebd6 100644
  	}
  	blog(LOG_INFO, "[Aitum Stream Suite] Starting %zu outputs", outputsToStart.size());
 diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
-index 8b7ab3e..f597cd5 100644
+index 8b7ab3e..15dffba 100644
 --- a/src/utils/widgets/output-widget.cpp
 +++ b/src/utils/widgets/output-widget.cpp
 @@ -10,6 +10,7 @@
@@ -136,7 +446,7 @@ index 8b7ab3e..f597cd5 100644
  #include <QRegularExpression>
  #include <QTime>
  #include <src/utils/color.hpp>
-@@ -466,6 +467,64 @@ void OutputWidget::replay_saved(void *data, calldata_t *calldata)
+@@ -466,6 +467,63 @@ void OutputWidget::replay_saved(void *data, calldata_t *calldata)
  
  extern obs_websocket_vendor vendor;
  
@@ -180,18 +490,17 @@ index 8b7ab3e..f597cd5 100644
 +		why = QStringLiteral("The platform ended the connection. That is your internet, a wrong or used stream key, or the platform itself.");
 +		break;
 +	case OBS_OUTPUT_UNSUPPORTED:
-+		why = QStringLiteral("The platform or file type doesn't take these encoder settings. Set the encoder to Automatic (recommended).");
++		why = QStringLiteral("The platform or file type doesn't take this encoder. Choose another one in the output's settings.");
 +		break;
 +	case OBS_OUTPUT_NO_SPACE:
 +		why = QStringLiteral("The disk is full.");
 +		break;
 +	case OBS_OUTPUT_ENCODE_ERROR:
-+		why = QStringLiteral("The video encoder stopped. Set the encoder to Automatic (recommended) in the output's settings.");
++		why = QStringLiteral("The video encoder stopped.");
 +		break;
 +	default:
 +		if (more.isEmpty())
-+			why = QStringLiteral("It did not start. Set the encoder to Automatic (recommended) in the output's settings. "
-+					     "The reason is in Help, Log Files, View Current Log.");
++			why = QStringLiteral("It did not start, and gave no reason. More is in Help, Log Files, View Current Log.");
 +	}
 +	if (more.isEmpty())
 +		return why;
@@ -201,7 +510,7 @@ index 8b7ab3e..f597cd5 100644
  /* Floppa Studio: Stop was pressed; with a stream delay the output keeps sending its last seconds before it ends */
  void OutputWidget::output_stopping(void *data, calldata_t *calldata)
  {
-@@ -509,9 +568,12 @@ void OutputWidget::output_stop(void *data, calldata_t *calldata)
+@@ -509,9 +567,12 @@ void OutputWidget::output_stop(void *data, calldata_t *calldata)
  			last_error = error;
  		}
  		auto code = calldata_int(calldata, "code");
@@ -215,7 +524,7 @@ index 8b7ab3e..f597cd5 100644
  				if (this_->output && strcmp(obs_output_get_id(this_->output), "virtualcam_output") == 0) {
  					obs_output_set_media(this_->output, obs_get_video(), obs_get_audio());
  				}
-@@ -649,6 +711,9 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -649,6 +710,9 @@ bool OutputWidget::StartOutput(bool automated)
  				cb();
  				return true;
  			}
@@ -225,7 +534,7 @@ index 8b7ab3e..f597cd5 100644
  			return false;
  		}
  	}
-@@ -1030,10 +1095,8 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -1030,10 +1094,8 @@ bool OutputWidget::StartOutput(bool automated)
  
  	if (vencs.empty()) {
  		blog(LOG_WARNING, "[Aitum Stream Suite] Failed to start '%s', no video encoder found", name);
@@ -238,7 +547,7 @@ index 8b7ab3e..f597cd5 100644
  		for (size_t i = 0; i < aencs.size(); i++) {
  			obs_encoder_release(aencs[i]);
  		}
-@@ -1041,10 +1104,7 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -1041,10 +1103,7 @@ bool OutputWidget::StartOutput(bool automated)
  	}
  	if (aencs.empty()) {
  		blog(LOG_WARNING, "[Aitum Stream Suite] Failed to start '%s', no audio encoder found", name);
@@ -250,7 +559,7 @@ index 8b7ab3e..f597cd5 100644
  		for (size_t i = 0; i < vencs.size(); i++) {
  			obs_encoder_release(vencs[i]);
  		}
-@@ -1216,6 +1276,9 @@ bool OutputWidget::StartOutput(bool automated)
+@@ -1216,6 +1275,9 @@ bool OutputWidget::StartOutput(bool automated)
  	}
  
  	if (!obs_output_start(output)) {
@@ -260,7 +569,7 @@ index 8b7ab3e..f597cd5 100644
  		obs_output_release(output);
  		output = nullptr;
  		return false;
-@@ -1294,14 +1357,14 @@ static obs_encoder_t *FloppaOwnEncoder(const char *output_name, video_t *video,
+@@ -1294,14 +1356,14 @@ static obs_encoder_t *FloppaOwnEncoder(const char *output_name, video_t *video,
  	std::vector<const char *> ids;
  	int bitrate = 6000;
  	if (who.contains(QStringLiteral("youtube"))) {
@@ -278,7 +587,7 @@ index 8b7ab3e..f597cd5 100644
  		ids.push_back(id);
  	const char *vencid = "obs_x264";
  	for (auto id : ids) {
-@@ -1454,7 +1517,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1454,7 +1516,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  						&d);
  
  					if (!venc) {
@@ -287,7 +596,7 @@ index 8b7ab3e..f597cd5 100644
  									"ffmpeg_nvenc", "obs_qsv11_v2"};
  						const char *vencid = "obs_x264";
  						for (auto &videoEncoderId : videoEncoderIds) {
-@@ -1572,7 +1635,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
+@@ -1572,7 +1634,7 @@ obs_encoder_t *OutputWidget::GetVideoEncoder(obs_data_t *settings, bool advanced
  			obs_encoder_get_ref(venc);
  		} else if (!venc) {
  			auto videoEncoderIds = {"obs_nvenc_h264_tex", "jim_nvenc", "ffmpeg_nvenc", "obs_qsv11_v2",
@@ -296,7 +605,7 @@ index 8b7ab3e..f597cd5 100644
  			const char *vencid = "obs_x264";
  			for (auto &videoEncoderId : videoEncoderIds) {
  				if (EncoderAvailable(videoEncoderId)) {
-@@ -1948,6 +2011,13 @@ bool OutputWidget::SetStreamTarget(const char *server, const char *key)
+@@ -1948,6 +2010,13 @@ bool OutputWidget::SetStreamTarget(const char *server, const char *key)
  	return true;
  }
  

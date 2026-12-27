@@ -1,10 +1,27 @@
 Floppa Studio: the VAAPI encoder starts with settings that came from AMD's Windows encoder, and says what is wrong
 
 diff --git a/plugins/obs-ffmpeg/obs-ffmpeg-vaapi.c b/plugins/obs-ffmpeg/obs-ffmpeg-vaapi.c
-index 32d5f4f..581174a 100644
+index 32d5f4f..1216f50 100644
 --- a/plugins/obs-ffmpeg/obs-ffmpeg-vaapi.c
 +++ b/plugins/obs-ffmpeg/obs-ffmpeg-vaapi.c
-@@ -147,6 +147,8 @@ static bool vaapi_init_codec(struct vaapi_encoder *enc, const char *path)
+@@ -140,6 +140,16 @@ static void vaapi_video_info(void *data, struct video_scale_info *info)
+ 	info->format = pref_format;
+ }
+ 
++/* Floppa Studio: what the graphics card refused, in words, for the window that tells why a stream didn't start */
++static void vaapi_say(struct vaapi_encoder *enc, const char *what, int ret)
++{
++	struct dstr text = {0};
++	dstr_printf(&text, "%s (%s, %dx%d, %d kbps: %s).", what, avcodec_get_name(enc->vaapi->id), enc->context->width, enc->context->height,
++		    (int)(enc->context->bit_rate / 1000), av_err2str(ret));
++	obs_encoder_set_last_error(enc->encoder, text.array);
++	dstr_free(&text);
++}
++
+ static bool vaapi_init_codec(struct vaapi_encoder *enc, const char *path)
+ {
+ 	int ret;
+@@ -147,6 +157,8 @@ static bool vaapi_init_codec(struct vaapi_encoder *enc, const char *path)
  	ret = av_hwdevice_ctx_create(&enc->vadevice_ref, AV_HWDEVICE_TYPE_VAAPI, path, NULL, 0);
  	if (ret < 0) {
  		warn("Failed to create VAAPI device context: %s", av_err2str(ret));
@@ -13,16 +30,23 @@ index 32d5f4f..581174a 100644
  		return false;
  	}
  
-@@ -199,6 +201,8 @@ static bool vaapi_init_codec(struct vaapi_encoder *enc, const char *path)
- 	ret = avcodec_open2(enc->context, enc->vaapi, NULL);
+@@ -169,6 +181,7 @@ static bool vaapi_init_codec(struct vaapi_encoder *enc, const char *path)
+ 	ret = av_hwframe_ctx_init(enc->vaframes_ref);
  	if (ret < 0) {
- 		warn("Failed to open VAAPI codec: %s", av_err2str(ret));
-+		obs_encoder_set_last_error(enc->encoder, "The graphics card did not take the encoder settings. Open the output's "
-+							 "settings and set the encoder to Automatic (recommended).");
+ 		warn("Failed to init HW frames context: %s", av_err2str(ret));
++		vaapi_say(enc, "The graphics card can't take this picture size or color format", ret);
  		return false;
  	}
  
-@@ -235,10 +239,34 @@ static const rc_mode_t *get_rc_mode(const char *name)
+@@ -199,6 +212,7 @@ static bool vaapi_init_codec(struct vaapi_encoder *enc, const char *path)
+ 	ret = avcodec_open2(enc->context, enc->vaapi, NULL);
+ 	if (ret < 0) {
+ 		warn("Failed to open VAAPI codec: %s", av_err2str(ret));
++		vaapi_say(enc, "The graphics card can't encode with these settings", ret);
+ 		return false;
+ 	}
+ 
+@@ -235,10 +249,34 @@ static const rc_mode_t *get_rc_mode(const char *name)
  	return rc_mode ? rc_mode : RC_MODES;
  }
  
@@ -57,3 +81,64 @@ index 32d5f4f..581174a 100644
  	const char *device = obs_data_get_string(settings, "vaapi_device");
  
  	const char *rate_control = obs_data_get_string(settings, "rate_control");
+@@ -510,6 +548,43 @@ static inline const char *vaapi_encoder_name(enum codec_type codec)
+ 	return NULL;
+ }
+ 
++/* Floppa Studio: the card refused the settings. Try again on the card, never with the processor: first with the chosen rate control and
++ * everything else at its default, then only with the bitrate. What the user saved stays as it is; the log says what was used. */
++static bool vaapi_try_again(struct vaapi_encoder *enc, obs_data_t *settings)
++{
++	for (int round = 0; round < 2; round++) {
++		obs_data_t *safe = obs_encoder_defaults(obs_encoder_get_id(enc->encoder));
++		if (!safe)
++			return false;
++		const char *numbers[] = {"bitrate", "keyint_sec", "maxrate", "qp"};
++		for (size_t i = 0; i < (round == 0 ? 4 : 2); i++)
++			obs_data_set_int(safe, numbers[i], obs_data_get_int(settings, numbers[i]));
++		if (round == 0) {
++			obs_data_set_string(safe, "rate_control", obs_data_get_string(settings, "rate_control"));
++			obs_data_set_string(safe, "vaapi_device", obs_data_get_string(settings, "vaapi_device"));
++		}
++
++		av_packet_free(&enc->packet);
++		avcodec_free_context(&enc->context);
++		av_frame_free(&enc->vframe);
++		av_buffer_unref(&enc->vaframes_ref);
++		av_buffer_unref(&enc->vadevice_ref);
++		enc->context = avcodec_alloc_context3(enc->vaapi);
++
++		warn("The graphics card refused the settings, next try with %s",
++		     round == 0 ? "the same rate control and defaults for the rest" : "nothing but the bitrate");
++		const bool works = enc->context && vaapi_update(enc, safe);
++		obs_data_release(safe);
++		if (works) {
++			obs_encoder_set_last_error(enc->encoder, NULL);
++			return true;
++		}
++		if (!enc->context)
++			return false;
++	}
++	return false;
++}
++
+ static void *vaapi_create_internal(obs_data_t *settings, obs_encoder_t *encoder, enum codec_type codec)
+ {
+ 	struct vaapi_encoder *enc;
+@@ -535,7 +610,7 @@ static void *vaapi_create_internal(obs_data_t *settings, obs_encoder_t *encoder,
+ 		goto fail;
+ 	}
+ 
+-	if (!vaapi_update(enc, settings))
++	if (!vaapi_update(enc, settings) && !vaapi_try_again(enc, settings))
+ 		goto fail;
+ 
+ 	return enc;
+@@ -901,6 +976,7 @@ static void hevc_vaapi_defaults(obs_data_t *settings)
+ static bool vaapi_device_modified(obs_properties_t *ppts, obs_property_t *p, obs_data_t *settings)
+ {
+ 	UNUSED_PARAMETER(p);
++	vaapi_forget_foreign(settings);
+ 
+ 	const char *device = obs_data_get_string(settings, "vaapi_device");
+ 	int drm_fd = -1;
