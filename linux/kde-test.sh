@@ -39,7 +39,7 @@ su tester -c "cd ~ && dbus-run-session bash /tmp/kde.sh" > "$OUT/kde.txt" 2>&1 |
 cp "$C"/logs/*.txt "$OUT"/kde-log.txt || true
 echo "----- KDE"; tail -15 "$OUT/kde.txt"; grep -i "kwin\|pipewire" "$OUT/kde-log.txt" | head -40
 ls -l /dev/dri 2>/dev/null || true
-grep -q "KDE shows 1 screen(s) without asking" "$OUT/kde-log.txt" || { echo "FAIL: KDE doesn't let us see the screens"; exit 1; }
+grep -q "KDE shows 1 screen(s) and [0-9]* window(s) without asking" "$OUT/kde-log.txt" || { echo "FAIL: KDE doesn't let us see the screens"; exit 1; }
 grep -q "'Game Capture' shows: game" "$OUT/kde-log.txt" || { echo "FAIL: an old game source doesn't become the game"; exit 1; }
 [ "$(grep -c "\[kwin\] Window of 'steam_app_1', 1280x720" "$OUT/kde-log.txt")" -ge 1 ] || { echo "FAIL: the game's window isn't found"; exit 1; }
 ! grep -q "Window of 'org.example" "$OUT/kde-log.txt" || { echo "FAIL: another window is shown"; exit 1; }
