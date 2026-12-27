@@ -1,7 +1,8 @@
 [
   {
     "version": "0.8.4",
-    "notes": "Native sources have their own icon now, an orange bolt: Floppa Studio draws them itself, without a browser. Linux: a capture source can show only the game. It finds the running game by itself, without taskbar, chat or other windows, and nothing is loaded into the game. Open windows are in the same list, and KDE never asks for permission again."
+    "notes": "Native sources have their own icon now, an orange bolt: Floppa Studio draws them itself, without a browser. Linux: a capture source can show only the game. It finds the running game by itself, without taskbar, chat or other windows, and nothing is loaded into the game. Open windows are in the same list, and KDE never asks for permission again.",
+    "date": "2026-12-27"
   },
   {
     "version": "0.8.3",
