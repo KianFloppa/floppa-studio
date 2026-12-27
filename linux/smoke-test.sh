@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 OUT=$ROOT/test-out
 mkdir -p "$OUT"
-pacman -Syu --noconfirm --needed xorg-server-xvfb xorg-xauth mesa imagemagick xdotool openbox dbus ttf-dejavu noto-fonts >/dev/null
+pacman -Syu --noconfirm --needed xorg-server-xvfb xorg-xauth mesa imagemagick xdotool openbox dbus python-websockets ttf-dejavu noto-fonts >/dev/null
 pacman -U --noconfirm "$ROOT"/dist/floppa-studio-linux-x86_64.pkg.tar.zst
 useradd -m tester
 H=/home/tester
@@ -31,6 +31,23 @@ json.dump({'name': 'Test', 'current_scene': 'Scene', 'current_program_scene': 'S
 PY
 # StreamChat was started here before: the link file for it has to come (patches/obs-websocket/0002)
 mkdir -p "$H/.local/share/FloppaStreamChat"
+# and the setup came from Windows, where the link was made once and the server is off now: it has to come on here by itself
+mkdir -p "$C/plugin_config/obs-websocket"
+echo '{"first_load":false,"server_enabled":false,"auth_required":true,"server_password":"from-windows","server_port":4455,"floppa_link_done":true}' > "$C/plugin_config/obs-websocket/config.json"
+# says hello like StreamChat does (its src/obsws.rs and src/studio.rs)
+cat > /tmp/hello.py <<'PY'
+import base64, hashlib, json, os
+from websockets.sync.client import connect
+link = json.load(open(os.path.expanduser('~/.config/FloppaStudio/streamchat-link.json')))
+b = lambda t: base64.b64encode(hashlib.sha256(t.encode()).digest()).decode()
+with connect(link['address']) as ws:
+    a = json.loads(ws.recv())['d'].get('authentication')
+    d = {'rpcVersion': 1, 'eventSubscriptions': 0}
+    if a: d['authentication'] = b(b(link['password'] + a['salt']) + a['challenge'])
+    ws.send(json.dumps({'op': 1, 'd': d})); ws.recv()
+    ws.send(json.dumps({'op': 6, 'd': {'requestType': 'CallVendorRequest', 'requestId': '1', 'requestData': {'vendorName': 'aitum-stream-suite', 'requestType': 'streamchat_hello', 'requestData': {}}}}))
+    print(json.dumps(json.loads(ws.recv())['d']))
+PY
 chown -R tester "$H"
 cat > /tmp/run.sh <<'RUN'
 export DISPLAY=:99 LIBGL_ALWAYS_SOFTWARE=1 XDG_SESSION_TYPE=x11 QT_QPA_PLATFORM=xcb
@@ -45,6 +62,8 @@ sleep 30
 W=$(xdotool search --name "Floppa Studio" | head -1 || true)
 [ -n "$W" ] && xdotool windowsize "$W" 1920 1080 windowmove "$W" 0 0
 sleep 3
+python /tmp/hello.py > "$1/hello.txt" 2>&1 || true
+sleep 4
 import -window root "$1/idle.png"
 stat -c "%a %n" ~/.config/FloppaStudio/streamchat-link.json > "$1/link.txt" 2>&1 || true
 xdotool keydown w keydown d
@@ -66,6 +85,7 @@ mkdir -p /tmp/shots /tmp/shots-sw /tmp/shots-win && chown tester /tmp/shots /tmp
 su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots" || true
 cp /tmp/shots/* "$OUT"/ || true
 grep "^600 " "$OUT/link.txt" || { cat "$OUT/link.txt"; echo "FAIL: no link file for Floppa StreamChat, or others can read it"; exit 1; }
+grep -q '"success": true' "$OUT/hello.txt" || { cat "$OUT/hello.txt"; echo "FAIL: Floppa StreamChat can't connect"; exit 1; }
 cp "$C"/logs/*.txt "$OUT"/app-log.txt || true
 # second run with browser hardware acceleration off (a setting in global.ini)
 python - "$C/global.ini" <<'PY'

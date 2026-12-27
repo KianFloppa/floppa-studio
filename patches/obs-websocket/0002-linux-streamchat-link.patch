@@ -1,7 +1,24 @@
 Floppa Studio on Linux: the link file for Floppa StreamChat, only readable by you
 
+diff --git a/src/Config.cpp b/src/Config.cpp
+index ae68d58..94ccdbb 100644
+--- a/src/Config.cpp
++++ b/src/Config.cpp
+@@ -43,7 +43,12 @@ with this program. If not, see <https://www.gnu.org/licenses/>
+ #define PARAM_AUTHREQUIRED "auth_required"
+ #define PARAM_PASSWORD "server_password"
+ #define PARAM_LOCALONLY "floppa_local_only"
++#ifdef __linux__
++/* a setup copied from Windows brings "floppa_link_done" along: that was the other system, here it still has to be done once */
++#define PARAM_FLOPPALINK "floppa_link_done_linux"
++#else
+ #define PARAM_FLOPPALINK "floppa_link_done"
++#endif
+ 
+ #define CMDLINE_WEBSOCKET_PORT "websocket_port"
+ #define CMDLINE_WEBSOCKET_IPV4_ONLY "websocket_ipv4_only"
 diff --git a/src/utils/Floppa.h b/src/utils/Floppa.h
-index 455a65e..32e5558 100644
+index 455a65e..9692f6d 100644
 --- a/src/utils/Floppa.h
 +++ b/src/utils/Floppa.h
 @@ -3,7 +3,8 @@
@@ -46,8 +63,28 @@ index 455a65e..32e5558 100644
  }
  
  inline bool StreamChatInstalled()
-@@ -55,8 +73,11 @@ inline void WriteLinkFile(bool running, bool auth, uint16_t port, const std::str
- 	o["password"] = QString::fromStdString(password);
+@@ -39,24 +57,28 @@ inline QString LinkFilePath()
+ 	return base.isEmpty() ? QString() : base + "/FloppaStudio/streamchat-link.json";
+ }
+ 
+-/* Written when the server starts with a password, removed when it stops or has no password. */
++/* Written when the server starts, removed when it stops. */
+ inline void WriteLinkFile(bool running, bool auth, uint16_t port, const std::string &password)
+ {
+ 	const QString path = LinkFilePath();
+ 	if (path.isEmpty())
+ 		return;
+-	if (!running || !auth || password.empty()) {
++	/* without a password the file says so: StreamChat then connects without one */
++	if (!running || (auth && password.empty())) {
+ 		QFile::remove(path);
+ 		return;
+ 	}
+ 	QDir().mkpath(QFileInfo(path).absolutePath());
+ 	QJsonObject o;
+ 	o["address"] = QString("ws://127.0.0.1:%1").arg(port);
+-	o["password"] = QString::fromStdString(password);
++	o["password"] = auth ? QString::fromStdString(password) : QString("");
  	o["app"] = "Floppa Studio";
  	QFile f(path);
 -	if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))

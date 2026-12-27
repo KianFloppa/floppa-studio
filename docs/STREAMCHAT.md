@@ -13,7 +13,7 @@ Two separate apps. Each one works fully without the other; when both are on the 
   before (for example copied over from OBS) keeps taking other devices, so nothing that worked breaks.
 - **Switched on once for StreamChat:** when `%LOCALAPPDATA%\FloppaStreamChat` exists and the server is off, Floppa
   Studio switches it on once (this PC only, password required). If it is switched off later, it stays off.
-- **Link file:** while the server runs with a password, `%APPDATA%\FloppaStudio\streamchat-link.json` holds
+- **Link file:** while the server runs (without a password the file has an empty one, 0.8.7), `%APPDATA%\FloppaStudio\streamchat-link.json` holds
   `{"address": "ws://127.0.0.1:<port>", "password": "...", "app": "Floppa Studio"}`. It is removed when the server
   stops. It sits in the Windows user's own profile.
 

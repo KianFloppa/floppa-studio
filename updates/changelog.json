@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.8.7",
+    "notes": "Floppa StreamChat connects by itself again after you copied your setup from Windows to Linux, and also when the WebSocket server is set to work without a password (needs Floppa StreamChat 0.5.33).",
+    "date": "2026-12-27"
+  },
+  {
     "version": "0.8.6",
     "notes": "Fixed a crash when choosing another rate control (like VBR) after switching the encoder. Linux: when the graphics card refuses a setting, the stream starts on the graphics card with safe settings instead of not at all, no empty lists in the encoder's settings any more, and the message says the real reason.",
     "date": "2026-12-27"
