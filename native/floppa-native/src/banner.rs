@@ -71,9 +71,9 @@ struct Setup {
     pause: f32,
 }
 
-fn rgb(c: u32, a: f32) -> Color { Color::from_rgba8((c >> 16) as u8, (c >> 8) as u8, c as u8, (a * 255.0).round() as u8) }
-fn ink(c: u32) -> [u8; 4] { [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255] }
-fn bright(c: u32) -> bool { 299 * ((c >> 16) & 255) + 587 * ((c >> 8) & 255) + 114 * (c & 255) > 150_000 }
+pub(crate) fn rgb(c: u32, a: f32) -> Color { Color::from_rgba8((c >> 16) as u8, (c >> 8) as u8, c as u8, (a * 255.0).round() as u8) }
+pub(crate) fn ink(c: u32) -> [u8; 4] { [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255] }
+pub(crate) fn bright(c: u32) -> bool { 299 * ((c >> 16) & 255) + 587 * ((c >> 8) & 255) + 114 * (c & 255) > 150_000 }
 
 /// How high a strip is. For the other shapes this is the measure for everything: the same number gives the same size of text
 pub fn height(width: u32) -> u32 { (width as f32 * 0.16).round() as u32 }
@@ -107,7 +107,7 @@ fn icon(pm: &mut Pixmap, icon: Icon, x: f32, y: f32, s: f32, c: Color) {
 }
 
 /// The colors of a look: background, big line, small line, icon
-fn colors(look: Look, c: u32) -> (u32, u32, u32, u32) {
+pub(crate) fn colors(look: Look, c: u32) -> (u32, u32, u32, u32) {
     match look {
         Look::Dark => (0x131318, 0xf4f4f6, 0xa6a6b0, c),
         Look::Light => (0xf6f6f8, 0x16161b, 0x5d5d68, c),
@@ -118,7 +118,7 @@ fn colors(look: Look, c: u32) -> (u32, u32, u32, u32) {
 }
 
 /// The box behind a message. `u` is the measure. The color comes in softly from the left (or the top), with a solid edge
-fn ground(w: u32, h: u32, u: f32, look: Look, color: u32, from_top: bool, solid: f32) -> Option<Pixmap> {
+pub(crate) fn ground(w: u32, h: u32, u: f32, look: Look, color: u32, from_top: bool, solid: f32) -> Option<Pixmap> {
     let mut pm = Pixmap::new(w, h)?;
     if look == Look::Text { return Some(pm) }
     let (id, fw, fh) = (Transform::identity(), w as f32, h as f32);
@@ -143,9 +143,9 @@ fn ground(w: u32, h: u32, u: f32, look: Look, color: u32, from_top: bool, solid:
 }
 
 /// The logo or the icon of a message, and how big it is drawn
-struct Sign { picture: Option<Pixmap>, w: f32, h: f32 }
+pub(crate) struct Sign { picture: Option<Pixmap>, pub w: f32, pub h: f32 }
 impl Sign {
-    fn new(m: &Message, icon: f32, box_h: f32, most: f32) -> Sign {
+    pub fn new(m: &Message, icon: f32, box_h: f32, most: f32) -> Sign {
         match picture(&m.picture) {
             Some(p) => {
                 let k = (box_h / p.height() as f32).min(most / p.width() as f32);
@@ -154,7 +154,7 @@ impl Sign {
             None => Sign { picture: None, w: icon, h: icon },
         }
     }
-    fn draw(&self, pm: &mut Pixmap, m: &Message, x: f32, y: f32, color: u32) {
+    pub fn draw(&self, pm: &mut Pixmap, m: &Message, x: f32, y: f32, color: u32) {
         match &self.picture {
             Some(p) => {
                 let k = self.w / p.width() as f32;
@@ -165,19 +165,19 @@ impl Sign {
         }
     }
     /// room to the text next to it
-    fn gap(&self, u: f32) -> f32 { u * if self.picture.is_some() { 0.26 } else { 0.3 } }
+    pub fn gap(&self, u: f32) -> f32 { u * if self.picture.is_some() { 0.26 } else { 0.3 } }
 }
 
 /// One message as a wide strip. `ad`: the small word in the corner, for messages that are advertising
-fn card(m: &Message, look: Look, ad: &str, width: u32, solid: f32) -> Option<Pixmap> {
+pub fn card(m: &Message, look: Look, ad: &str, width: u32, solid: f32) -> Option<Pixmap> {
     let h = height(width) as f32;
     strip(m, look, ad, width, height(width), &Sign::new(m, h * 0.5, h * 0.68, width as f32 * 0.3), solid)
 }
 
-fn big_px(u: f32, two: bool) -> f32 { u * if two { 0.46 } else { 0.56 } }
+pub(crate) fn big_px(u: f32, two: bool) -> f32 { u * if two { 0.46 } else { 0.56 } }
 
 /// The look the letters are drawn in: with a shadow, as without a box, when light letters stand on a box one can see through
-fn letters(look: Look, color: u32, solid: f32) -> Look { if solid < 0.6 && bright(colors(look, color).1) { Look::Text } else { look } }
+pub(crate) fn letters(look: Look, color: u32, solid: f32) -> Look { if solid < 0.6 && bright(colors(look, color).1) { Look::Text } else { look } }
 
 fn strip(m: &Message, look: Look, ad: &str, width: u32, high: u32, sign: &Sign, solid: f32) -> Option<Pixmap> {
     let (w, h) = (width as f32, high as f32);
@@ -339,7 +339,7 @@ pub fn cards(messages: &[Message], look: Look, ad: &str, width: u32, shape: Shap
 }
 
 /// Text; without a background it gets a dark edge, so it can be read on any picture
-fn put(pm: &mut Pixmap, x: f32, y: f32, t: &str, st: Style, look: Look) {
+pub(crate) fn put(pm: &mut Pixmap, x: f32, y: f32, t: &str, st: Style, look: Look) {
     if look == Look::Text {
         let (dark, d) = (Style { color: [0, 0, 0, 255], ..st }, (st.px * 0.05).max(1.0));
         for (dx, dy) in [(-d, 0.0), (d, 0.0), (0.0, -d), (0.0, d), (d, d), (-d, d), (d, -d), (-d, -d), (0.0, d * 2.0)] {
