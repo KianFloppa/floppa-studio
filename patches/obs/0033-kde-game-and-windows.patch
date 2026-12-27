@@ -1,0 +1,1279 @@
+Floppa Studio: on KDE a capture source can show only the game or one window (kwin-screencast.c), and the system's question never comes
+
+diff --git a/plugins/linux-pipewire/CMakeLists.txt b/plugins/linux-pipewire/CMakeLists.txt
+index 978199b..0fe34eb 100644
+--- a/plugins/linux-pipewire/CMakeLists.txt
++++ b/plugins/linux-pipewire/CMakeLists.txt
+@@ -44,7 +44,7 @@ target_include_directories(linux-pipewire PRIVATE ${libdrm_include_directories})
+ find_package(PkgConfig REQUIRED)
+ pkg_check_modules(WaylandClient REQUIRED IMPORTED_TARGET wayland-client)
+ find_program(WAYLAND_SCANNER wayland-scanner REQUIRED)
+-foreach(protocol zkde-screencast-unstable-v1 kde-output-order-v1)
++foreach(protocol zkde-screencast-unstable-v1 kde-output-order-v1 plasma-window-management)
+   set(xml "${CMAKE_CURRENT_SOURCE_DIR}/protocols/${protocol}.xml")
+   set(out "${CMAKE_CURRENT_BINARY_DIR}/${protocol}")
+   add_custom_command(
+diff --git a/plugins/linux-pipewire/data/locale/de-DE.ini b/plugins/linux-pipewire/data/locale/de-DE.ini
+index 6a8567f..55cfde1 100644
+--- a/plugins/linux-pipewire/data/locale/de-DE.ini
++++ b/plugins/linux-pipewire/data/locale/de-DE.ini
+@@ -2,13 +2,15 @@ CameraControls="Kamerasteuerung"
+ FrameRate="Framerate"
+ PipeWireCamera="Videoaufnahmegerät (PipeWire) (Beta)"
+ PipeWireCameraDevice="Gerät"
+-PipeWireDesktopCapture="Bildschirmaufnahme (PipeWire)"
++PipeWireDesktopCapture="Bildschirm, Fenster oder Spiel aufnehmen"
+ PipeWireSelectMonitor="Bildschirm auswählen"
+ PipeWireSelectWindow="Fenster auswählen"
+ PipeWireWindowCapture="Fensteraufname (PipeWire)"
+ PipeWireSelectScreenCast="Auswahl öffnen"
+ ShowCursor="Mauszeiger anzeigen"
+ VideoFormat="Videoformat"
+-FloppaScreen="Bildschirm"
++FloppaScreen="Zeigen"
+ FloppaScreen.Main="Hauptbildschirm"
+-FloppaScreen.Pick="Etwas anderes (ein Fenster oder ein Teil)"
++FloppaScreen.Game="Das Spiel (findet es selbst)"
++FloppaScreen.None="Fenster auswählen"
++FloppaScreen.Window="Fenster"
+diff --git a/plugins/linux-pipewire/data/locale/en-US.ini b/plugins/linux-pipewire/data/locale/en-US.ini
+index bdb4600..4413b22 100644
+--- a/plugins/linux-pipewire/data/locale/en-US.ini
++++ b/plugins/linux-pipewire/data/locale/en-US.ini
+@@ -2,13 +2,15 @@ CameraControls="Camera Controls"
+ FrameRate="Frame Rate"
+ PipeWireCamera="Video Capture Device (PipeWire) (BETA)"
+ PipeWireCameraDevice="Device"
+-PipeWireDesktopCapture="Screen Capture (PipeWire)"
++PipeWireDesktopCapture="Screen, Window or Game Capture"
+ PipeWireSelectMonitor="Select Monitor"
+ PipeWireSelectWindow="Select Window"
+ PipeWireWindowCapture="Window Capture (PipeWire)"
+ PipeWireSelectScreenCast="Open Selector"
+ ShowCursor="Show Cursor"
+ VideoFormat="Video Format"
+-FloppaScreen="Screen"
++FloppaScreen="Show"
+ FloppaScreen.Main="Main screen"
+-FloppaScreen.Pick="Something else (a window or a part)"
++FloppaScreen.Game="The game (finds it by itself)"
++FloppaScreen.None="Pick a window"
++FloppaScreen.Window="Window"
+diff --git a/plugins/linux-pipewire/kwin-screencast.c b/plugins/linux-pipewire/kwin-screencast.c
+index 6540b0b..74bb8ed 100644
+--- a/plugins/linux-pipewire/kwin-screencast.c
++++ b/plugins/linux-pipewire/kwin-screencast.c
+@@ -4,12 +4,15 @@
+ #include <obs-module.h>
+ 
+ #include <glib-unix.h>
++#include <glib.h>
+ #include <poll.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <unistd.h>
+ #include <wayland-client.h>
+ 
+ #include "kde-output-order-v1-client.h"
++#include "plasma-window-management-client.h"
+ #include "zkde-screencast-unstable-v1-client.h"
+ 
+ #define MOST_SCREENS 16
+@@ -20,12 +23,26 @@ struct output {
+ 	char *name, *description;
+ };
+ 
++struct window {
++	struct window *next;
++	struct kwin_screencast *owner;
++	struct org_kde_plasma_window *window;
++	char *uuid, *app, *resource, *title;
++	uint32_t state, width, height, pid;
++	bool ready, steam; /* steam: runs from a folder of games */
++};
++
+ struct kwin_screencast {
+ 	struct wl_display *display;
+ 	struct wl_registry *registry;
+ 	struct zkde_screencast_unstable_v1 *casts;
+ 	struct zkde_screencast_stream_unstable_v1 *stream;
+ 	struct kde_output_order_v1 *order;
++	struct org_kde_plasma_window_management *management;
++	struct window *windows;
++	bool want_windows;
++	char *what;  /* "game" or "window:..." */
++	char *shown; /* the window that is shown */
+ 	struct output outputs[MOST_SCREENS];
+ 	int count;
+ 	char *first; /* the main screen */
+@@ -92,6 +109,218 @@ static void order_done(void *d, struct kde_output_order_v1 *o)
+ }
+ static const struct kde_output_order_v1_listener order_listener = {.output = order_output, .done = order_done};
+ 
++/* ---- the windows ---- */
++
++static void set_text(char **to, const char *text)
++{
++	free(*to);
++	*to = strdup(text ? text : "");
++}
++static void win_title(void *d, struct org_kde_plasma_window *p, const char *title)
++{
++	(void)p;
++	set_text(&((struct window *)d)->title, title);
++}
++static void win_app(void *d, struct org_kde_plasma_window *p, const char *app)
++{
++	(void)p;
++	set_text(&((struct window *)d)->app, app);
++}
++static void win_resource(void *d, struct org_kde_plasma_window *p, const char *name)
++{
++	(void)p;
++	set_text(&((struct window *)d)->resource, name);
++}
++static void win_state(void *d, struct org_kde_plasma_window *p, uint32_t state)
++{
++	(void)p;
++	((struct window *)d)->state = state;
++}
++static void win_geometry(void *d, struct org_kde_plasma_window *p, int32_t x, int32_t y, uint32_t w, uint32_t h)
++{
++	struct window *win = d;
++	(void)p, (void)x, (void)y;
++	win->width = w;
++	win->height = h;
++}
++/* only where the program's file is, as every task manager shows it */
++static void win_pid(void *d, struct org_kde_plasma_window *p, uint32_t pid)
++{
++	struct window *win = d;
++	char link[64], path[1024];
++	ssize_t n;
++	(void)p;
++	win->pid = pid;
++	snprintf(link, sizeof(link), "/proc/%u/exe", pid);
++	n = readlink(link, path, sizeof(path) - 1);
++	path[n > 0 ? n : 0] = 0;
++	win->steam = strstr(path, "/steamapps/common/") && !strstr(path, "/steamapps/common/Proton") &&
++		     !strstr(path, "/steamapps/common/SteamLinuxRuntime");
++}
++static void win_ready(void *d, struct org_kde_plasma_window *p)
++{
++	(void)p;
++	((struct window *)d)->ready = true;
++}
++static void window_free(struct window *w)
++{
++	org_kde_plasma_window_destroy(w->window);
++	free(w->uuid);
++	free(w->app);
++	free(w->resource);
++	free(w->title);
++	free(w);
++}
++static void win_unmapped(void *d, struct org_kde_plasma_window *p)
++{
++	struct window *w = d;
++	(void)p;
++	for (struct window **at = &w->owner->windows; *at; at = &(*at)->next) {
++		if (*at == w) {
++			*at = w->next;
++			break;
++		}
++	}
++	window_free(w);
++}
++static void win_number(void *d, struct org_kde_plasma_window *p, int32_t n)
++{
++	(void)d, (void)p, (void)n;
++}
++static void win_text(void *d, struct org_kde_plasma_window *p, const char *t)
++{
++	(void)d, (void)p, (void)t;
++}
++static void win_parent(void *d, struct org_kde_plasma_window *p, struct org_kde_plasma_window *parent)
++{
++	(void)d, (void)p, (void)parent;
++}
++static void win_nothing(void *d, struct org_kde_plasma_window *p)
++{
++	(void)d, (void)p;
++}
++static void win_menu(void *d, struct org_kde_plasma_window *p, const char *service, const char *path)
++{
++	(void)d, (void)p, (void)service, (void)path;
++}
++static const struct org_kde_plasma_window_listener window_listener = {
++	.title_changed = win_title,
++	.app_id_changed = win_app,
++	.state_changed = win_state,
++	.virtual_desktop_changed = win_number,
++	.themed_icon_name_changed = win_text,
++	.unmapped = win_unmapped,
++	.initial_state = win_ready,
++	.parent_window = win_parent,
++	.geometry = win_geometry,
++	.icon_changed = win_nothing,
++	.pid_changed = win_pid,
++	.virtual_desktop_entered = win_text,
++	.virtual_desktop_left = win_text,
++	.application_menu = win_menu,
++	.activity_entered = win_text,
++	.activity_left = win_text,
++	.resource_name_changed = win_resource,
++};
++
++static void management_number(void *d, struct org_kde_plasma_window_management *m, uint32_t n)
++{
++	(void)d, (void)m, (void)n;
++}
++static void management_ids(void *d, struct org_kde_plasma_window_management *m, struct wl_array *ids)
++{
++	(void)d, (void)m, (void)ids;
++}
++static void management_uuids(void *d, struct org_kde_plasma_window_management *m, const char *uuids)
++{
++	(void)d, (void)m, (void)uuids;
++}
++static void management_window(void *d, struct org_kde_plasma_window_management *m, uint32_t id, const char *uuid)
++{
++	kwin_screencast *c = d;
++	struct window *w = calloc(1, sizeof(*w));
++	(void)id;
++	w->owner = c;
++	w->uuid = strdup(uuid);
++	w->app = strdup("");
++	w->resource = strdup("");
++	w->title = strdup("");
++	w->window = org_kde_plasma_window_management_get_window_by_uuid(m, uuid);
++	org_kde_plasma_window_add_listener(w->window, &window_listener, w);
++	w->next = c->windows;
++	c->windows = w;
++}
++static const struct org_kde_plasma_window_management_listener management_listener = {
++	.show_desktop_changed = management_number,
++	.window = management_number,
++	.stacking_order_changed = management_ids,
++	.stacking_order_uuid_changed = management_uuids,
++	.window_with_uuid = management_window,
++};
++
++/* a launcher that runs like a Windows game, or a program that came with one */
++static bool is_launcher(const struct window *w)
++{
++	static const char *const names[] = {"epic games", "epicgames", "easyanticheat", "easy anti-cheat", "battleye", "battle.net",
++					    "ubisoft connect", "upc.exe", "ea app", "eadesktop", "rockstar games launcher", "gog galaxy",
++					    "steamwebhelper", "explorer.exe", "winecfg", "crash"};
++	g_autofree char *text = g_strdup_printf("%s %s %s", w->app, w->resource, w->title);
++	g_autofree char *small = g_utf8_strdown(text, -1);
++
++	for (size_t i = 0; i < G_N_ELEMENTS(names); i++)
++		if (strstr(small, names[i]))
++			return true;
++	return false;
++}
++
++/* Steam's games and everything through Proton is steam_app_<number>, other Windows programs keep their name.exe */
++static bool game_name(const char *name)
++{
++	return g_str_has_prefix(name, "steam_app_") || g_ascii_strcasecmp(name, "gamescope") == 0 ||
++	       (strlen(name) > 4 && g_ascii_strcasecmp(name + strlen(name) - 4, ".exe") == 0);
++}
++
++static bool is_open(const struct window *w)
++{
++	return w->ready && w->width >= 100 && w->height >= 100 &&
++	       !(w->state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_SKIPTASKBAR);
++}
++
++/* the window that "game" or "window:<app>|<title>" means right now, or NULL */
++static const struct window *find_window(const kwin_screencast *c)
++{
++	const struct window *best = NULL;
++	uint64_t most = 0;
++
++	for (const struct window *w = c->windows; w; w = w->next) {
++		uint64_t score = (uint64_t)w->width * w->height + 1;
++		if (!w->ready)
++			continue;
++		if (strcmp(c->what, "game") == 0) {
++			/* an overlay or a splash screen isn't it, a fullscreen one is rather it than any other */
++			if (!is_open(w) || w->width < 600 || w->height < 400 || is_launcher(w) ||
++			    !(game_name(w->app) || game_name(w->resource) || w->steam))
++				continue;
++			if (w->state & ORG_KDE_PLASMA_WINDOW_MANAGEMENT_STATE_FULLSCREEN)
++				score += 1ull << 40;
++		} else {
++			const char *app = c->what + strlen("window:"), *title = strchr(app, '|');
++			size_t n = title ? (size_t)(title - app) : strlen(app);
++			if (strlen(w->app) != n || strncmp(w->app, app, n) != 0 || !is_open(w))
++				continue;
++			if (title && strcmp(w->title, title + 1) == 0)
++				score += 1ull << 40;
++		}
++		if (c->shown && strcmp(c->shown, w->uuid) == 0)
++			score += 1; /* two the same: stay */
++		if (score > most) {
++			most = score;
++			best = w;
++		}
++	}
++	return best;
++}
++
+ static void global_added(void *d, struct wl_registry *r, uint32_t name, const char *interface, uint32_t version)
+ {
+ 	kwin_screencast *c = d;
+@@ -107,6 +336,10 @@ static void global_added(void *d, struct wl_registry *r, uint32_t name, const ch
+ 	} else if (strcmp(interface, kde_output_order_v1_interface.name) == 0) {
+ 		c->order = wl_registry_bind(r, name, &kde_output_order_v1_interface, 1);
+ 		kde_output_order_v1_add_listener(c->order, &order_listener, c);
++	} else if (c->want_windows && version >= 13 && strcmp(interface, org_kde_plasma_window_management_interface.name) == 0) {
++		/* up to 16: that is all this file knows how to listen to */
++		c->management = wl_registry_bind(r, name, &org_kde_plasma_window_management_interface, version < 16 ? version : 16);
++		org_kde_plasma_window_management_add_listener(c->management, &management_listener, c);
+ 	}
+ }
+ static void global_removed(void *d, struct wl_registry *r, uint32_t name)
+@@ -149,7 +382,7 @@ static const struct zkde_screencast_stream_unstable_v1_listener stream_listener
+ };
+ 
+ /* a connection of its own: the app itself may run through XWayland */
+-static kwin_screencast *kwin_connect(void)
++static kwin_screencast *kwin_connect(bool want_windows)
+ {
+ 	struct wl_display *display = wl_display_connect(NULL);
+ 	kwin_screencast *c;
+@@ -158,13 +391,18 @@ static kwin_screencast *kwin_connect(void)
+ 		return NULL;
+ 	c = bzalloc(sizeof(*c));
+ 	c->display = display;
++	c->want_windows = want_windows;
+ 	c->registry = wl_display_get_registry(display);
+ 	wl_registry_add_listener(c->registry, &registry_listener, c);
+-	/* once for what there is, once for its names */
++	/* once for what there is, once for its names (and which windows there are), once for the windows */
+ 	if (wl_display_roundtrip(display) < 0 || !c->casts || !c->count || wl_display_roundtrip(display) < 0) {
+ 		kwin_screencast_free(c);
+ 		return NULL;
+ 	}
++	if (want_windows && (!c->management || wl_display_roundtrip(display) < 0)) {
++		kwin_screencast_free(c);
++		return NULL;
++	}
+ 	return c;
+ }
+ 
+@@ -176,6 +414,15 @@ void kwin_screencast_free(kwin_screencast *c)
+ 		g_source_remove(c->watch);
+ 	if (c->stream)
+ 		zkde_screencast_stream_unstable_v1_close(c->stream);
++	while (c->windows) {
++		struct window *w = c->windows;
++		c->windows = w->next;
++		window_free(w);
++	}
++	if (c->management)
++		org_kde_plasma_window_management_destroy(c->management);
++	bfree(c->what);
++	bfree(c->shown);
+ 	if (c->casts)
+ 		zkde_screencast_unstable_v1_destroy(c->casts);
+ 	if (c->order)
+@@ -202,7 +449,7 @@ static int main_screen(const kwin_screencast *c)
+ 
+ int kwin_screens(struct kwin_screen **screens)
+ {
+-	kwin_screencast *c = kwin_connect();
++	kwin_screencast *c = kwin_connect(false);
+ 	struct kwin_screen *s;
+ 	int count, first;
+ 
+@@ -222,6 +469,32 @@ int kwin_screens(struct kwin_screen **screens)
+ 	return count;
+ }
+ 
++int kwin_windows(struct kwin_screen **windows)
++{
++	kwin_screencast *c = kwin_connect(true);
++	struct kwin_screen *s;
++	int count = 0;
++
++	*windows = NULL;
++	if (!c)
++		return 0;
++	for (struct window *w = c->windows; w; w = w->next)
++		count += is_open(w);
++	s = bzalloc(sizeof(*s) * (count + 1));
++	count = 0;
++	for (struct window *w = c->windows; w; w = w->next) {
++		if (!is_open(w))
++			continue;
++		g_autofree char *name = g_strdup_printf("window:%s|%s", w->app, w->title);
++		g_autofree char *text = g_strdup_printf("%s: %s", *w->app ? w->app : w->resource, w->title);
++		s[count].name = bstrdup(name);
++		s[count++].description = bstrdup(text);
++	}
++	kwin_screencast_free(c);
++	*windows = s;
++	return count;
++}
++
+ void kwin_screens_free(struct kwin_screen *screens, int count)
+ {
+ 	for (int i = 0; i < count; i++) {
+@@ -239,8 +512,14 @@ static gboolean kwin_says(gint fd, GIOCondition condition, gpointer data)
+ 	(void)fd;
+ 	if (!lost && wl_display_dispatch(c->display) < 0)
+ 		lost = true;
+-	if (!lost && !c->failed)
+-		return G_SOURCE_CONTINUE;
++	if (!lost && !c->failed) {
++		const struct window *now = c->what ? find_window(c) : NULL;
++		const bool other = c->what && g_strcmp0(now ? now->uuid : NULL, c->shown) != 0;
++
++		wl_display_flush(c->display); /* windows that came just now are asked who they are */
++		if (!other)
++			return G_SOURCE_CONTINUE;
++	}
+ 	c->watch = 0;
+ 	c->closed(c->user_data);
+ 	return G_SOURCE_REMOVE;
+@@ -269,16 +548,39 @@ static bool wait_for_node(kwin_screencast *c)
+ 	return c->created && !c->failed;
+ }
+ 
+-kwin_screencast *kwin_screencast_new(const char *screen, uint32_t *node, void (*closed)(void *), void *user_data)
++kwin_screencast *kwin_screencast_new(const char *what, uint32_t *node, void (*closed)(void *), void *user_data)
+ {
+-	kwin_screencast *c = kwin_connect();
++	const bool window = what && (strcmp(what, "game") == 0 || g_str_has_prefix(what, "window:"));
++	kwin_screencast *c = kwin_connect(window);
++	const struct window *w;
+ 	int which;
+ 
+ 	if (!c)
+ 		return NULL;
++	c->closed = closed;
++	c->user_data = user_data;
++	if (window) {
++		c->what = bstrdup(what);
++		w = find_window(c);
++		*node = 0;
++		if (w) {
++			c->shown = bstrdup(w->uuid);
++			blog(LOG_INFO, "[kwin] Window of '%s', %ux%u", *w->app ? w->app : w->resource, w->width, w->height);
++			c->stream = zkde_screencast_unstable_v1_stream_window(c->casts, w->uuid,
++									      ZKDE_SCREENCAST_UNSTABLE_V1_POINTER_METADATA);
++			zkde_screencast_stream_unstable_v1_add_listener(c->stream, &stream_listener, c);
++			if (!wait_for_node(c)) {
++				kwin_screencast_free(c);
++				return NULL;
++			}
++			*node = c->node;
++		}
++		c->watch = g_unix_fd_add(wl_display_get_fd(c->display), G_IO_IN | G_IO_HUP | G_IO_ERR, kwin_says, c);
++		return c;
++	}
+ 	which = main_screen(c);
+-	for (int i = 0; screen && *screen && i < c->count; i++)
+-		if (c->outputs[i].name && strcmp(c->outputs[i].name, screen) == 0)
++	for (int i = 0; what && *what && i < c->count; i++)
++		if (c->outputs[i].name && strcmp(c->outputs[i].name, what) == 0)
+ 			which = i;
+ 
+ 	/* the pointer as extra data: whether it is drawn is then the source's own setting */
+@@ -290,8 +592,6 @@ kwin_screencast *kwin_screencast_new(const char *screen, uint32_t *node, void (*
+ 		return NULL;
+ 	}
+ 	*node = c->node;
+-	c->closed = closed;
+-	c->user_data = user_data;
+ 	c->watch = g_unix_fd_add(wl_display_get_fd(c->display), G_IO_IN | G_IO_HUP | G_IO_ERR, kwin_says, c);
+ 	blog(LOG_INFO, "[kwin] Screen %s without asking, PipeWire node %u", c->outputs[which].name, c->node);
+ 	return c;
+diff --git a/plugins/linux-pipewire/kwin-screencast.h b/plugins/linux-pipewire/kwin-screencast.h
+index 187a867..619a059 100644
+--- a/plugins/linux-pipewire/kwin-screencast.h
++++ b/plugins/linux-pipewire/kwin-screencast.h
+@@ -1,6 +1,7 @@
+-/* Floppa Studio: whole screens straight from KDE's KWin, without the question which screen may be seen.
++/* Floppa Studio: screens, windows and the game straight from KDE's KWin, without the question what may be seen.
++ * KWin hands the picture over; nothing is loaded into a game and no game is touched.
+  *
+- * KWin only lets programs do that whose menu entry asks for it (X-KDE-Wayland-Interfaces=zkde_screencast_unstable_v1), as KDE's own
++ * KWin only lets programs do that whose menu entry asks for it (X-KDE-Wayland-Interfaces), as KDE's own
+  * Spectacle does. On other desktops kwin_screencast_new() returns NULL and the portal asks as always.
+  *
+  * SPDX-License-Identifier: GPL-2.0-or-later */
+@@ -20,7 +21,12 @@ struct kwin_screen {
+ int kwin_screens(struct kwin_screen **screens);
+ void kwin_screens_free(struct kwin_screen *screens, int count);
+ 
+-/* Shows this screen ("" or NULL, or one that isn't there: the main one). node: where PipeWire has the picture.
+- * closed is called from the main loop when KWin ends it (screen switched off or unplugged); then free it. */
+-kwin_screencast *kwin_screencast_new(const char *screen, uint32_t *node, void (*closed)(void *), void *user_data);
++/* The open windows, name: "window:<app>|<title>", description: "app: title". Free with kwin_screens_free() too. */
++int kwin_windows(struct kwin_screen **windows);
++
++/* what: "DP-1" this screen, "" or NULL (or a screen that isn't there) the main one, "game" the game that runs, "window:..." this window.
++ * node: where PipeWire has the picture, 0 while there is no such game or window yet.
++ * closed is called from the main loop when that is over: the screen went off, the window closed, or a (better) window for it
++ * came. Then free it and make a new one. */
++kwin_screencast *kwin_screencast_new(const char *what, uint32_t *node, void (*closed)(void *), void *user_data);
+ void kwin_screencast_free(kwin_screencast *cast);
+diff --git a/plugins/linux-pipewire/protocols/plasma-window-management.xml b/plugins/linux-pipewire/protocols/plasma-window-management.xml
+new file mode 100644
+index 0000000..b5a5565
+--- /dev/null
++++ b/plugins/linux-pipewire/protocols/plasma-window-management.xml
+@@ -0,0 +1,493 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<protocol name="plasma_window_management">
++  <copyright><![CDATA[
++    SPDX-FileCopyrightText: 2013-2014 Pier Luigi Fiorini
++
++    SPDX-License-Identifier: LGPL-2.1-or-later
++  ]]></copyright>
++
++  <interface name="org_kde_plasma_window_management" version="23">
++    <description summary="application windows management">
++      This interface manages application windows.
++      It provides requests to show and hide the desktop and emits
++      an event every time a window is created so that the client can
++      use it to manage the window.
++
++      Only one client can bind this interface at a time.
++
++      This global must be bound with a version at least 17.
++
++      Warning! The protocol described in this file is a desktop environment
++      implementation detail. Regular clients must not use this protocol.
++      Backward incompatible changes may be added without bumping the major
++      version of the extension.
++    </description>
++
++    <enum name="state">
++      <entry name="active" value="0x1"/>
++      <entry name="minimized" value="0x2"/>
++      <entry name="maximized" value="0x4"/>
++      <entry name="fullscreen" value="0x8"/>
++      <entry name="keep_above" value="0x10"/>
++      <entry name="keep_below" value="0x20"/>
++      <entry name="on_all_desktops" value="0x40"/>
++      <entry name="demands_attention" value="0x80"/>
++      <entry name="closeable" value="0x100"/>
++      <entry name="minimizable" value="0x200"/>
++      <entry name="maximizable" value="0x400"/>
++      <entry name="fullscreenable" value="0x800"/>
++      <entry name="skiptaskbar" value="0x1000" since="2"/>
++      <entry name="shadeable" value="0x2000" since="3"/>
++      <entry name="shaded" value="0x4000" since="3"/>
++      <entry name="movable" value="0x8000" since="3"/>
++      <entry name="resizable" value="0x10000" since="3"/>
++      <entry name="virtual_desktop_changeable" value="0x20000" since="3"/>
++      <entry name="skipswitcher" value="0x40000" since="9"/>
++      <entry name="no_border" value="0x80000" since="19"/>
++      <entry name="can_set_no_border" value="0x100000" since="19"/>
++      <entry name="exclude_from_capture" value="0x200000" since="20"/>
++      <entry name="movable_across_screens" value="0x400000" since="22"/>
++    </enum>
++
++    <enum name="show_desktop">
++        <entry name="disabled" value="0"/>
++        <entry name="enabled" value="1"/>
++    </enum>
++
++    <request name="show_desktop">
++      <description summary="show/hide the desktop">
++        Tell the compositor to show/hide the desktop.
++      </description>
++      <arg name="state" type="uint" summary="requested state"/>
++    </request>
++
++    <request name="get_window">
++        <description summary="deprecated">Deprecated: use get_window_by_uuid</description>
++        <arg name="id" type="new_id" interface="org_kde_plasma_window"/>
++        <arg name="internal_window_id" type="uint" summary="The internal window id of the window to create"/>
++    </request>
++
++    <event name="show_desktop_changed">
++        <description summary="notify the client when the show desktop mode is entered/left">
++            This event will be sent whenever the show desktop mode changes. E.g. when it is entered
++            or left.
++
++            On binding the interface the current state is sent.
++        </description>
++      <arg name="state" type="uint" summary="new state"/>
++    </event>
++
++    <event name="window">
++      <description summary="notify the client that a window was mapped">
++        This event will be sent immediately after a window is mapped.
++      </description>
++      <arg name="id" type="uint" summary="Deprecated: internal window Id"/>
++    </event>
++
++    <event name="stacking_order_changed" since="11">
++      <description summary="notify the client when stacking order changed">
++        This event will be sent when stacking order changed and on bind.
++
++        With version 17 this event is deprecated and will no longer be sent.
++      </description>
++      <arg name="ids" type="array" summary="internal windows id array"/>
++    </event>
++
++    <request name="get_window_by_uuid" since="12">
++        <arg name="id" type="new_id" interface="org_kde_plasma_window"/>
++        <arg name="internal_window_uuid" type="string" summary="The internal window uuiid of the window to create"/>
++    </request>
++
++    <event name="stacking_order_uuid_changed" since="12">
++      <description summary="notify the client when stacking order changed">
++        This event will be sent when stacking order changed and on bind.
++
++        With version 17 this event is deprecated and will no longer be sent.
++      </description>
++      <arg name="uuids" type="string" summary="internal windows id ;-separated"/>
++    </event>
++
++    <event name="window_with_uuid" since="13">
++      <description summary="notify the client that a window was mapped">
++        This event will be sent immediately after a window is mapped.
++      </description>
++      <arg name="id" type="uint" summary="Deprecated: internal window Id"/>
++      <arg name="uuid" type="string" summary="internal window uuid"/>
++    </event>
++
++    <event name="stacking_order_changed_2" since="17">
++      <description summary="notify the client when stacking order changed">
++        This event will be sent when stacking order changed.
++      </description>
++    </event>
++
++    <request name="get_stacking_order" since="17">
++      <description summary="get the stacking order"/>
++      <arg name="stacking_order" type="new_id" interface="org_kde_plasma_stacking_order"/>
++    </request>
++  </interface>
++
++  <interface name="org_kde_plasma_window" version="23">
++    <description summary="interface to control application windows">
++      Manages and control an application window.
++
++      Only one client can bind this interface at a time.
++    </description>
++
++    <request name="set_state">
++      <description summary="set window state">
++        Set window state.
++
++        Values for state argument are described by org_kde_plasma_window_management.state
++        and can be used together in a bitfield. The flags bitfield describes which flags are
++        supposed to be set, the state bitfield the value for the set flags
++      </description>
++      <arg name="flags" type="uint" summary="bitfield of set state flags"/>
++      <arg name="state" type="uint" summary="bitfield of state flags"/>
++    </request>
++
++    <request name="set_virtual_desktop">
++      <description summary="map window on a virtual desktop">
++          Deprecated: use enter_virtual_desktop
++        Maps the window to a different virtual desktop.
++
++        To show the window on all virtual desktops, call the
++        org_kde_plasma_window.set_state request and specify a on_all_desktops
++        state in the bitfield.
++      </description>
++      <arg name="number" type="uint" summary="zero based virtual desktop number"/>
++    </request>
++
++    <request name="set_minimized_geometry">
++      <description summary="set the geometry for a taskbar entry">
++        Sets the geometry of the taskbar entry for this window.
++        The geometry is relative to a panel in particular.
++      </description>
++      <arg name="panel" type="object" interface="wl_surface"/>
++      <arg name="x" type="uint"/>
++      <arg name="y" type="uint"/>
++      <arg name="width" type="uint"/>
++      <arg name="height" type="uint"/>
++    </request>
++
++    <request name="unset_minimized_geometry">
++      <description summary="set the geometry for a taskbar entry">
++        Remove the task geometry information for a particular panel.
++      </description>
++      <arg name="panel" type="object" interface="wl_surface"/>
++    </request>
++
++  <!--
++    <request name="highlight">
++      <description summary="highlight the window">
++        Tell the compositor to highlight this window.
++      </description>
++    </request>
++  -->
++
++    <request name="close">
++      <description summary="close window">
++        Close this window.
++      </description>
++    </request>
++
++    <event name="title_changed">
++      <description summary="window title has been changed">
++        This event will be sent as soon as the window title is changed.
++      </description>
++      <arg name="title" type="string" summary="window title"/>
++    </event>
++
++    <event name="app_id_changed">
++      <description summary="application identifier has been changed">
++        This event will be sent as soon as the application
++        identifier is changed.
++      </description>
++      <arg name="app_id" type="string"/>
++    </event>
++
++    <event name="state_changed">
++      <description summary="window state has been changed">
++        This event will be sent as soon as the window state changes.
++
++        Values for state argument are described by org_kde_plasma_window_management.state.
++      </description>
++      <arg name="flags" type="uint" summary="bitfield of state flags"/>
++    </event>
++
++    <event name="virtual_desktop_changed">
++      <description summary="window was moved to another workspace">
++          DEPRECATED: use virtual_desktop_entered and virtual_desktop_left instead
++        This event will be sent when a window is moved to another
++        virtual desktop.
++
++        It is not sent if it becomes visible on all virtual desktops though.
++      </description>
++      <arg name="number" type="int" summary="zero based virtual desktop number"/>
++    </event>
++
++    <event name="themed_icon_name_changed">
++        <description summary="window's icon name changed">
++            This event will be sent whenever the themed icon name changes. May be null.
++        </description>
++        <arg name="name" type="string" summary="the new themed icon name"/>
++    </event>
++
++    <event name="unmapped">
++      <description summary="window's surface was unmapped">
++        This event will be sent immediately after the window is closed
++        and its surface is unmapped.
++      </description>
++    </event>
++
++    <request name="request_move" since="3">
++      <description summary="request move">
++        Request an interactive move for this window.
++      </description>
++    </request>
++
++    <request name="request_resize" since="3">
++      <description summary="request resize">
++        Request an interactive resize for this window.
++      </description>
++    </request>
++
++    <request name="destroy" type="destructor" since="4">
++      <description summary="remove resource for the org_kde_plasma_window">
++        Removes the resource bound for this org_kde_plasma_window.
++      </description>
++    </request>
++
++    <event name="initial_state" since="4">
++      <description summary="All initial known state is submitted">
++        This event will be sent immediately after all initial state been sent to the client.
++      </description>
++    </event>
++
++    <event name="parent_window" since="5">
++        <description summary="The parent window changed">
++            This event will be sent whenever the parent window of this org_kde_plasma_window changes.
++            The passed parent is another org_kde_plasma_window and this org_kde_plasma_window is a
++            transient window to the parent window. If the parent argument is null, this
++            org_kde_plasma_window does not have a parent window.
++        </description>
++        <arg name="parent" type="object" interface="org_kde_plasma_window" summary="The parent window" allow-null="true"/>
++    </event>
++
++    <event name="geometry" since="6">
++        <description summary="The geometry of this window in absolute coordinates">
++            This event will be sent whenever the window geometry of this org_kde_plasma_window changes.
++            The coordinates are in absolute coordinates of the windowing system.
++        </description>
++        <arg name="x" type="int" summary="x position of the org_kde_plasma_window"/>
++        <arg name="y" type="int" summary="y position of the org_kde_plasma_window"/>
++        <arg name="width" type="uint" summary="width of the org_kde_plasma_window"/>
++        <arg name="height" type="uint" summary="height of the org_kde_plasma_window"/>
++    </event>
++
++    <request name="get_icon" since="7">
++      <description summary="Requests to get the window icon">
++        The compositor will write the window icon into the provided file descriptor.
++        The data is a serialized QIcon with QDataStream.
++      </description>
++      <arg name="fd" type="fd" summary="file descriptor for the icon"/>
++    </request>
++
++    <event name="icon_changed" since="7">
++        <description summary="The icon of the window changed">
++            This event will be sent whenever the icon of the window changes, but there is no themed
++            icon name. Common examples are Xwayland windows which have a pixmap based icon.
++
++            The client can request the icon using get_icon.
++        </description>
++    </event>
++
++    <event name="pid_changed" since="8">
++      <description summary="process id of application owning the window has changed">
++        This event will be sent when the compositor has set the process id this window belongs to.
++        This should be set once before the initial_state is sent.
++      </description>
++      <arg name="pid" type="uint" summary="process id"/>
++    </event>
++
++
++
++
++    <request name="request_enter_virtual_desktop" since="8">
++      <description summary="map window on a virtual desktop">
++        Make the window enter a virtual desktop. A window can enter more
++        than one virtual desktop. if the id is empty or invalid, no action will be performed.
++      </description>
++      <arg name="id" type="string" summary="desktop id"/>
++    </request>
++
++    <request name="request_enter_new_virtual_desktop" since="8">
++      <description summary="map window on a virtual desktop">RFC: do this with an empty id to request_enter_virtual_desktop?
++        Make the window enter a new virtual desktop. If the server consents the request,
++        it will create a new virtual desktop and assign the window to it.
++      </description>
++    </request>
++
++    <request name="request_leave_virtual_desktop" since="8">
++      <description summary="remove a window from a virtual desktop">
++        Make the window exit a virtual desktop. If it exits all desktops it will be considered on all of them.
++      </description>
++      <arg name="id" type="string" summary="desktop id"/>
++    </request>
++
++    <event name="virtual_desktop_entered" since="8">
++      <description summary="the window entered a new virtual desktop">
++          This event will be sent when the window has entered a new virtual desktop. The window can be on more than one desktop, or none: then is considered on all of them.
++      </description>
++      <arg name="id" type="string" summary="desktop id"/>
++    </event>
++
++    <event name="virtual_desktop_left" since="8">
++      <description summary="the window left a virtual desktop">
++          This event will be sent when the window left a virtual desktop. If the window leaves all desktops, it can be considered on all.
++          If the window gets manually added on all desktops, the server has to send virtual_desktop_left for every previous desktop it was in for the window to be really considered on all desktops.
++      </description>
++      <arg name="is" type="string" summary="desktop id"/>
++    </event>
++
++    <!-- Version 10 additions -->
++
++    <event name="application_menu" since="10">
++      <description summary="notify the client that the current appmenu changed">
++          This event will be sent after the application menu
++          for the window has changed.
++      </description>
++      <arg name="service_name" type="string" />
++      <arg name="object_path" type="string" />
++    </event>
++
++    <request name="request_enter_activity" since="14">
++      <description summary="map window on an activity">
++        Make the window enter an activity. A window can enter more activity. If the id is empty or invalid, no action will be performed.
++      </description>
++      <arg name="id" type="string" summary="activity id"/>
++    </request>
++
++    <request name="request_leave_activity" since="14">
++      <description summary="remove a window from an activity">
++        Make the window exit a an activity. If it exits all activities it will be considered on all of them.
++      </description>
++      <arg name="id" type="string" summary="activity id"/>
++    </request>
++
++    <event name="activity_entered" since="14">
++      <description summary="the window entered an activity">
++        This event will be sent when the window has entered an activity. The window can be on more than one activity, or none: then is considered on all of them.
++      </description>
++      <arg name="id" type="string" summary="activity id"/>
++    </event>
++
++    <event name="activity_left" since="14">
++      <description summary="the window left an activity">
++        This event will be sent when the window left an activity. If the window leaves all activities, it will be considered on all.
++        If the window gets manually added on all activities, the server has to send activity_left for every previous activity it was in for the window to be really considered on all activities.
++      </description>
++      <arg name="id" type="string" summary="activity id"/>
++    </event>
++
++    <request name="send_to_output" since="15">
++     <description summary="send window to specified output">
++        Requests this window to be displayed in a specific output.
++      </description>
++      <arg name="output" type="object" interface="wl_output"/>
++    </request>
++
++    <event name="resource_name_changed" since="16">
++      <description summary="X11 resource name has changed">
++        This event will be sent when the X11 resource name of the window has changed.
++        This is only set for XWayland windows.
++      </description>
++      <arg name="resource_name" type="string" summary="resource name"/>
++    </event>
++
++    <event name="client_geometry" since="18">
++      <description summary="The client geometry (i.e. without decorations etc) of this window in absolute coordinates">
++        This event will be sent whenever the window geometry of this org_kde_plasma_window changes.
++        The coordinates are in absolute coordinates of the windowing system.
++      </description>
++      <arg name="x" type="int" summary="x position of the org_kde_plasma_window"/>
++      <arg name="y" type="int" summary="y position of the org_kde_plasma_window"/>
++      <arg name="width" type="uint" summary="width of the org_kde_plasma_window"/>
++      <arg name="height" type="uint" summary="height of the org_kde_plasma_window"/>
++    </event>
++
++    <event name="mapped" since="21">
++      <description summary="ready for painting">
++        Specifies that the window is ready for painting. A window can be
++        mapped some time later after getting created. This event may be sent
++        before or after the initial_state event.
++      </description>
++    </event>
++
++    <event name="resource_class_changed" since="23">
++      <description summary="X11 resource class has changed">
++        This event will be sent when the X11 resource class of the window has changed.
++        This is only set for XWayland windows.
++      </description>
++      <arg name="resource_class" type="string" summary="resource class"/>
++    </event>
++  </interface>
++
++  <interface name="org_kde_plasma_activation_feedback" version="1">
++    <description summary="activation feedback">
++      The activation manager interface provides a way to get notified
++      when an application is about to be activated.
++    </description>
++
++    <request name="destroy" type="destructor">
++      <description summary="destroy the activation manager object">
++        Destroy the activation manager object. The activation objects introduced
++        by this manager object will be unaffected.
++      </description>
++    </request>
++
++    <event name="activation">
++      <description summary="notify that an app is starting">
++        Will be issued when an app is set to be activated. It offers
++        an instance of org_kde_plasma_activation that will tell us the app_id
++        and the extent of the activation.
++      </description>
++      <arg name="id" type="new_id" interface="org_kde_plasma_activation"/>
++    </event>
++  </interface>
++
++  <interface name="org_kde_plasma_activation" version="1">
++    <request name="destroy" type="destructor">
++      <description summary="destroy the org_kde_plasma_activation object">
++        Notify the compositor that the org_kde_plasma_activation object will no
++        longer be used.
++      </description>
++    </request>
++
++    <event name="app_id">
++      <description summary="Offers the app_id"></description>
++      <arg name="app_id" type="string" summary="application id, as described in xdg_activation_v1"/>
++    </event>
++
++    <event name="finished">
++        <description summary="Notifies about activation finished, either by activation or because it got invalidated"></description>
++    </event>
++  </interface>
++
++  <interface name="org_kde_plasma_stacking_order" version="23">
++    <description summary="helper object for sending the stacking order">
++      When this object is created, the compositor sends a window event for
++      each window in the stacking order, and afterwards sends the done event
++      and destroys this object.
++    </description>
++
++    <event name="window">
++      <description summary="a window in the stacking order list"/>
++      <arg name="uuid" type="string" summary="window uuid"/>
++    </event>
++
++    <event name="done" type="destructor">
++      <description summary="marks the end of the list"/>
++    </event>
++  </interface>
++</protocol>
+diff --git a/plugins/linux-pipewire/screencast-portal.c b/plugins/linux-pipewire/screencast-portal.c
+index 3d2dfd1..ad52194 100644
+--- a/plugins/linux-pipewire/screencast-portal.c
++++ b/plugins/linux-pipewire/screencast-portal.c
+@@ -59,13 +59,15 @@ struct screencast_portal_capture {
+ 	obs_pipewire *obs_pw;
+ 	obs_pipewire_stream *obs_pw_stream;
+ 
+-	/* Floppa Studio: "" the main screen, "DP-1" this one, "portal" what was picked in the system's own window */
++	/* Floppa Studio: "" the main screen (a window source: nothing yet), "DP-1" this one, "game" the game that runs,
++	 * "window:..." this window (kwin-screencast.h), "none" nothing yet, "portal" what was picked in the system's own window */
+ 	char *screen;
+ 	kwin_screencast *kwin;
+ 	guint again;
+ };
+ 
+ static gint64 plugin_loaded;
++static bool on_kde; /* KWin shows us everything itself: the system's window with its question never opens */
+ 
+ /* ------------------------------------------------- */
+ 
+@@ -182,20 +184,22 @@ static void show_node(struct screencast_portal_capture *capture, int pipewire_fd
+ 		obs_pipewire_connect_stream(capture->obs_pw, capture->source, capture->pipewire_node, &connect_info);
+ }
+ 
+-/* A whole screen straight from KDE, nobody is asked. false: not possible here, or something else was picked */
++/* Straight from KDE, nobody is asked. false: not possible here or not right now */
+ static bool show_screen_directly(struct screencast_portal_capture *capture);
+ 
+ static gboolean screen_again_cb(gpointer data)
+ {
+ 	struct screencast_portal_capture *capture = data;
+ 
+-	if (!show_screen_directly(capture))
+-		return G_SOURCE_CONTINUE;
++	if (!show_screen_directly(capture)) {
++		capture->again = g_timeout_add_seconds(2, screen_again_cb, capture);
++		return G_SOURCE_REMOVE;
++	}
+ 	capture->again = 0;
+ 	return G_SOURCE_REMOVE;
+ }
+ 
+-/* the screen was switched off or unplugged: look for it until it is back */
++/* the screen was switched off or unplugged, the game closed or another window is the game now: look for it until it is there */
+ static void screen_closed_cb(void *data)
+ {
+ 	struct screencast_portal_capture *capture = data;
+@@ -204,17 +208,21 @@ static void screen_closed_cb(void *data)
+ 	g_clear_pointer(&capture->obs_pw, obs_pipewire_destroy);
+ 	g_clear_pointer(&capture->kwin, kwin_screencast_free);
+ 	if (!capture->again)
+-		capture->again = g_timeout_add_seconds(2, screen_again_cb, capture);
++		capture->again = g_timeout_add(300, screen_again_cb, capture); /* a window that came just now settles first */
+ }
+ 
+ static bool show_screen_directly(struct screencast_portal_capture *capture)
+ {
+-	if (capture->capture_type == OBS_PORTAL_CAPTURE_TYPE_WINDOW || g_strcmp0(capture->screen, "portal") == 0)
++	if (!on_kde)
+ 		return false;
++	if (g_strcmp0(capture->screen, "none") == 0 ||
++	    (capture->capture_type == OBS_PORTAL_CAPTURE_TYPE_WINDOW && !(capture->screen && *capture->screen)))
++		return true; /* nothing was picked yet */
+ 	capture->kwin = kwin_screencast_new(capture->screen, &capture->pipewire_node, screen_closed_cb, capture);
+ 	if (!capture->kwin)
+ 		return false;
+-	show_node(capture, -1);
++	if (capture->pipewire_node)
++		show_node(capture, -1);
+ 	return true;
+ }
+ 
+@@ -507,6 +515,11 @@ static gboolean init_screencast_capture(struct screencast_portal_capture *captur
+ 
+ 	if (show_screen_directly(capture))
+ 		return TRUE;
++	if (on_kde) {
++		if (!capture->again)
++			capture->again = g_timeout_add_seconds(2, screen_again_cb, capture);
++		return TRUE;
++	}
+ 
+ 	/* A window from a saved scene that was never picked here (a setup from Windows): not one question after the other while
+ 	 * the app starts. The button in the source's properties asks. */
+@@ -571,13 +584,39 @@ static bool reload_session_cb(obs_properties_t *properties, obs_property_t *prop
+ 	return false;
+ }
+ 
+-/* the button for the system's own window is only needed when that was chosen */
+-static bool screen_modified_cb(obs_properties_t *properties, obs_property_t *property, obs_data_t *settings)
++static bool has_word(const char *text, const char *const *words)
+ {
+-	UNUSED_PARAMETER(property);
+-	obs_property_set_visible(obs_properties_get(properties, "Reload"),
+-				 strcmp(obs_data_get_string(settings, "FloppaScreen"), "portal") == 0);
+-	return true;
++	g_autofree char *small = g_utf8_strdown(text, -1);
++
++	for (; *words; words++)
++		if (strstr(small, *words))
++			return true;
++	return false;
++}
++
++/* What this source shows. One that was never set here, or that was picked in the system's window before Floppa Studio 0.8.4 (which
++ * then asked again at every start when it wasn't there): its name tells. When it doesn't, nothing until somebody picks. */
++static char *what_to_show(obs_data_t *settings, obs_source_t *source, enum obs_portal_capture_type type)
++{
++	static const char *const game[] = {"game", "gaming", "spiel", "finals", NULL};
++	static const char *const screen[] = {"screen", "display", "monitor", "bildschirm", "desktop", "anzeige", NULL};
++	const char *set = obs_data_get_string(settings, "FloppaScreen");
++	const char *name = obs_source_get_name(source);
++	const bool picked = strcmp(set, "portal") == 0 || *obs_data_get_string(settings, "RestoreToken");
++
++	if (!on_kde) {
++		if (!obs_data_has_user_value(settings, "FloppaScreen") && picked)
++			obs_data_set_string(settings, "FloppaScreen", "portal");
++	} else if (!obs_data_has_user_value(settings, "FloppaScreen") || strcmp(set, "portal") == 0) {
++		if (name && has_word(name, game) && !has_word(name, screen))
++			obs_data_set_string(settings, "FloppaScreen", "game");
++		else if (picked && type != OBS_PORTAL_CAPTURE_TYPE_WINDOW && !(name && has_word(name, screen)))
++			obs_data_set_string(settings, "FloppaScreen", "none");
++		else
++			obs_data_set_string(settings, "FloppaScreen", "");
++		blog(LOG_INFO, "[kwin] '%s' shows: %s", name ? name : "", obs_data_get_string(settings, "FloppaScreen"));
++	}
++	return bstrdup(obs_data_get_string(settings, "FloppaScreen"));
+ }
+ 
+ /* obs_source_info methods */
+@@ -602,10 +641,7 @@ static void *screencast_portal_desktop_capture_create(obs_data_t *settings, obs_
+ 	capture->capture_type = OBS_PORTAL_CAPTURE_TYPE_MONITOR;
+ 	capture->cursor_visible = obs_data_get_bool(settings, "ShowCursor");
+ 	capture->restore_token = bstrdup(obs_data_get_string(settings, "RestoreToken"));
+-	/* picked in the system's window before Floppa Studio 0.8.2: stays as it is */
+-	if (!obs_data_has_user_value(settings, "FloppaScreen") && *obs_data_get_string(settings, "RestoreToken"))
+-		obs_data_set_string(settings, "FloppaScreen", "portal");
+-	capture->screen = bstrdup(obs_data_get_string(settings, "FloppaScreen"));
++	capture->screen = what_to_show(settings, source, capture->capture_type);
+ 	capture->source = source;
+ 
+ 	init_screencast_capture(capture);
+@@ -620,10 +656,7 @@ static void *screencast_portal_window_capture_create(obs_data_t *settings, obs_s
+ 	capture->capture_type = OBS_PORTAL_CAPTURE_TYPE_WINDOW;
+ 	capture->cursor_visible = obs_data_get_bool(settings, "ShowCursor");
+ 	capture->restore_token = bstrdup(obs_data_get_string(settings, "RestoreToken"));
+-	/* picked in the system's window before Floppa Studio 0.8.2: stays as it is */
+-	if (!obs_data_has_user_value(settings, "FloppaScreen") && *obs_data_get_string(settings, "RestoreToken"))
+-		obs_data_set_string(settings, "FloppaScreen", "portal");
+-	capture->screen = bstrdup(obs_data_get_string(settings, "FloppaScreen"));
++	capture->screen = what_to_show(settings, source, capture->capture_type);
+ 	capture->source = source;
+ 
+ 	init_screencast_capture(capture);
+@@ -639,10 +672,7 @@ static void *screencast_portal_capture_create(obs_data_t *settings, obs_source_t
+ 	capture->capture_type = OBS_PORTAL_CAPTURE_TYPE_UNIFIED;
+ 	capture->cursor_visible = obs_data_get_bool(settings, "ShowCursor");
+ 	capture->restore_token = bstrdup(obs_data_get_string(settings, "RestoreToken"));
+-	/* picked in the system's window before Floppa Studio 0.8.2: stays as it is */
+-	if (!obs_data_has_user_value(settings, "FloppaScreen") && *obs_data_get_string(settings, "RestoreToken"))
+-		obs_data_set_string(settings, "FloppaScreen", "portal");
+-	capture->screen = bstrdup(obs_data_get_string(settings, "FloppaScreen"));
++	capture->screen = what_to_show(settings, source, capture->capture_type);
+ 	capture->source = source;
+ 
+ 	init_screencast_capture(capture);
+@@ -701,26 +731,39 @@ static obs_properties_t *screencast_portal_capture_get_properties(void *data)
+ 	}
+ 
+ 	properties = obs_properties_create();
+-	if (capture->capture_type != OBS_PORTAL_CAPTURE_TYPE_WINDOW) {
+-		struct kwin_screen *screens;
+-		int count = kwin_screens(&screens);
+-
+-		if (count > 0) {
+-			obs_property_t *list = obs_properties_add_list(properties, "FloppaScreen",
+-								       obs_module_text("FloppaScreen"),
+-								       OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
++	if (on_kde) {
++		const bool only_windows = capture->capture_type == OBS_PORTAL_CAPTURE_TYPE_WINDOW;
++		const char *now = capture->screen ? capture->screen : "";
++		bool listed = !g_str_has_prefix(now, "window:");
++		struct kwin_screen *found;
++		int count;
++		obs_property_t *list = obs_properties_add_list(properties, "FloppaScreen", obs_module_text("FloppaScreen"),
++							       OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_STRING);
++
++		if (only_windows || strcmp(now, "none") == 0)
++			obs_property_list_add_string(list, obs_module_text("FloppaScreen.None"), only_windows ? "" : "none");
++		obs_property_list_add_string(list, obs_module_text("FloppaScreen.Game"), "game");
++		if (!only_windows) {
+ 			obs_property_list_add_string(list, obs_module_text("FloppaScreen.Main"), "");
++			count = kwin_screens(&found);
+ 			for (int i = 0; i < count; i++) {
+-				char *text = g_strdup_printf("%s (%s)", screens[i].description, screens[i].name);
+-				obs_property_list_add_string(list, text, screens[i].name);
+-				g_free(text);
++				g_autofree char *text = g_strdup_printf("%s (%s)", found[i].description, found[i].name);
++				obs_property_list_add_string(list, text, found[i].name);
+ 			}
+-			obs_property_list_add_string(list, obs_module_text("FloppaScreen.Pick"), "portal");
+-			obs_property_set_modified_callback(list, screen_modified_cb);
++			kwin_screens_free(found, count);
+ 		}
+-		kwin_screens_free(screens, count);
++		count = kwin_windows(&found);
++		for (int i = 0; i < count; i++) {
++			g_autofree char *text = g_strdup_printf("%s: %.120s", obs_module_text("FloppaScreen.Window"), found[i].description);
++			obs_property_list_add_string(list, text, found[i].name);
++			listed |= strcmp(found[i].name, now) == 0;
++		}
++		kwin_screens_free(found, count);
++		if (!listed) /* not open right now, or its title changed */
++			obs_property_list_add_string(list, now + strlen("window:"), now);
++	} else {
++		obs_properties_add_button2(properties, "Reload", obs_module_text(reload_string_id), reload_session_cb, capture);
+ 	}
+-	obs_properties_add_button2(properties, "Reload", obs_module_text(reload_string_id), reload_session_cb, capture);
+ 	obs_properties_add_bool(properties, "ShowCursor", obs_module_text("ShowCursor"));
+ 
+ 	return properties;
+@@ -797,8 +840,12 @@ void screencast_portal_load(void)
+ 	struct kwin_screen *screens;
+ 	int kwin = kwin_screens(&screens);
+ 	kwin_screens_free(screens, kwin);
+-	if (kwin > 0)
+-		blog(LOG_INFO, "[kwin] KDE shows %d screen(s) without asking", kwin);
++	on_kde = kwin > 0;
++	if (on_kde) {
++		int windows = kwin_windows(&screens);
++		kwin_screens_free(screens, windows);
++		blog(LOG_INFO, "[kwin] KDE shows %d screen(s) and %d window(s) without asking", kwin, windows);
++	}
+ 
+ 	if (available_capture_types == 0 && kwin == 0) {
+ 		blog(LOG_INFO, "[pipewire] No capture sources available");
+@@ -830,7 +877,7 @@ void screencast_portal_load(void)
+ 		.video_render = screencast_portal_capture_video_render,
+ 		.icon_type = OBS_ICON_TYPE_DESKTOP_CAPTURE,
+ 	};
+-	if (desktop_capture_available)
++	if (desktop_capture_available || on_kde)
+ 		obs_register_source(&screencast_portal_desktop_capture_info);
+ 
+ 	// Window capture
+@@ -852,7 +899,7 @@ void screencast_portal_load(void)
+ 		.video_render = screencast_portal_capture_video_render,
+ 		.icon_type = OBS_ICON_TYPE_WINDOW_CAPTURE,
+ 	};
+-	if (window_capture_available)
++	if (window_capture_available || on_kde)
+ 		obs_register_source(&screencast_portal_window_capture_info);
+ 
+ 	// Screen capture (monitor and window)

@@ -324,7 +324,7 @@ fn plain_filter(id: &str) -> &str {
 }
 
 #[derive(Default, Debug)]
-struct Report { scenes: usize, profiles: usize, outputs: usize, screens: BTreeSet<String>, pick: BTreeSet<String>, gone: BTreeSet<String>, filters: BTreeSet<String>, fonts: BTreeSet<String> }
+struct Report { scenes: usize, profiles: usize, outputs: usize, games: BTreeSet<String>, screens: BTreeSet<String>, pick: BTreeSet<String>, gone: BTreeSet<String>, filters: BTreeSet<String>, fonts: BTreeSet<String> }
 
 fn text_source(old: &Value) -> Value {
     let color = 0xFF00_0000u32 | (old["color"].as_u64().unwrap_or(0xFF_FFFF) as u32 & 0xFF_FFFF);
@@ -351,9 +351,12 @@ fn source(s: &mut Value, files: &mut Files, r: &mut Report) {
     } else if let Some((_, new, pick)) = SOURCES.iter().find(|x| x.0 == kind) {
         s["id"] = json!(new);
         s["versioned_id"] = json!(new);
-        s["settings"] = if new.starts_with("pulse") { json!({"device_id": "default"}) } else { json!({}) };
+        // game capture: only the game's window, found by itself (patches/obs/0033)
+        s["settings"] = if new.starts_with("pulse") { json!({"device_id": "default"}) } else if kind == "game_capture" { json!({"FloppaScreen": "game"}) } else { json!({}) };
         if *pick {
             r.pick.insert(name.clone());
+        } else if kind == "game_capture" {
+            r.games.insert(name.clone());
         } else if *new == "pipewire-screen-capture-source" {
             r.screens.insert(name.clone());
         }
@@ -538,6 +541,7 @@ fn summary(r: &Report, f: &Files, backup: Option<&PathBuf>) -> String {
     let list = |v: &BTreeSet<String>| v.iter().take(12).cloned().collect::<Vec<_>>().join(", ") + if v.len() > 12 { ", ..." } else { "" };
     let mut t = format!("Your setup is here.\n\nScene collections: {}\nProfiles: {}\nStreaming outputs, with their keys: {}\nPictures, sounds and videos: {}", r.scenes, r.profiles, r.outputs, f.copied);
     let mut add = |head: &str, v: &BTreeSet<String>| if !v.is_empty() { t.push_str(&format!("\n\n{head}\n{}", list(v))) };
+    add("These show the game that runs, and nothing else:", &r.games);
     add("These show your main screen now. For another one: double-click it, Screen:", &r.screens);
     add("Double-click these once and pick the window or camera again:", &r.pick);
     add("Sound of a single app works differently on Linux. Add these again:", &r.gone);
@@ -708,9 +712,10 @@ mod tests {
         assert!(backup.unwrap().join("basic/scenes/Untitled.json").is_file());
         assert_eq!((r.scenes, r.profiles, r.outputs, f.copied), (1, 1, 1, 4));
         assert_eq!(f.missing.iter().collect::<Vec<_>>(), ["C:/nope.mp4"]);
-        assert!(r.screens.contains("Game") && r.filters.contains("Move on Logo") && r.filters.len() == 1 && r.fonts.contains("No Such Font"));
+        assert!(r.games.contains("Game") && r.screens.is_empty() && r.filters.contains("Move on Logo") && r.filters.len() == 1 && r.fonts.contains("No Such Font"));
         let s = read_json(&here.join("basic/scenes/Main.json")).unwrap();
         assert_eq!(s["sources"][0]["id"], "pipewire-screen-capture-source");
+        assert_eq!(s["sources"][0]["settings"]["FloppaScreen"], "game");
         let logo = s["sources"][1]["settings"]["file"].as_str().unwrap();
         assert!(logo.starts_with(here.to_str().unwrap()) && Path::new(logo).is_file(), "{logo}");
         assert!(Path::new(s["sources"][2]["settings"]["files"][0]["value"].as_str().unwrap()).join("2.png").is_file());

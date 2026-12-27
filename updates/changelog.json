@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.8.4",
+    "notes": "Linux: a capture source can show only the game now. It finds the running game by itself, without taskbar, chat or other windows, and nothing is loaded into the game. Game capture copied from Windows does this by itself. Open windows are in the same list, and KDE never asks for permission again."
+  },
+  {
     "version": "0.8.3",
     "notes": "The sponsor banner shows the new address finals-data.app. Banners you already use change by themselves with this update.",
     "date": "2026-12-27"
