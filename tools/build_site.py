@@ -179,11 +179,11 @@ def page(path, title, desc, main, crumb=None, ld=None, noindex=False, extra_head
 # ---------------------------------------------------------------- pages
 
 AUTHOR = {"@type": "Person", "name": "KianFloppa", "url": "https://kianfloppa.pages.dev/"}
-SHORT = ("Free streaming app for Windows, built from OBS Studio with multistream and a vertical canvas built in, "
+SHORT = ("Free streaming app for Windows and Linux, built from OBS Studio with multistream and a vertical canvas built in, "
          "and the parts a gaming PC doesn't need taken out.")
 APP_LD = {
     "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Floppa Studio",
-    "description": SHORT, "applicationCategory": "MultimediaApplication", "operatingSystem": "Windows 10, Windows 11",
+    "description": SHORT, "applicationCategory": "MultimediaApplication", "operatingSystem": "Windows 10, Windows 11, Linux",
     "softwareVersion": VER, "downloadUrl": HOST + "/download/", "isAccessibleForFree": True,
     "license": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html", "sameAs": [GITHUB],
     "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "author": AUTHOR,
@@ -235,7 +235,7 @@ def home():
 <div class="hero-text">
 <h1>Stream everywhere. Nothing&nbsp;extra.</h1>
 <p class="lede">Floppa Studio is built from OBS Studio, with multistreaming and a vertical canvas built in, and native sources for your alerts and chat instead of the heavy browser sources other OBS setups use. Parts a gaming PC can't use are left out, and it sends no data about you. Game capture keeps the official, signed files that anti-cheats allow.</p>
-<div class="hero-cta"><a class="btn-dl" href="/download/">{WIN_SVG}Download for Windows</a> <a class="btn-src" href="{GITHUB}" rel="noopener">{GH_SVG}Source code</a></div>
+<div class="hero-cta"><a class="btn-dl" href="/download/">{WIN_SVG}Download for Windows</a> <a class="btn-src" href="/download/#linux">{TUX_SVG}Linux</a> <a class="btn-src" href="{GITHUB}" rel="noopener">{GH_SVG}Source code</a></div>
 <div class="open"><span>Open source, GPL-2.0</span><span>No account, no ads</span><span>Your OBS stays untouched</span></div>
 <p class="meta">{e(DL_META)} Built from OBS Studio {OBS_VER} and Aitum Stream Suite {AITUM_VER}.</p>
 </div>
@@ -763,7 +763,7 @@ def sitemap_and_more():
     write("robots.txt", f"User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: {HOST}/sitemap.xml\n")
     write(INDEXNOW_KEY + ".txt", INDEXNOW_KEY)
     write(GOOGLE_FILE, "google-site-verification: " + GOOGLE_FILE)
-    write("llms.txt", f"# Floppa Studio\n\n> {SHORT}\n\nVersion {VER}, built from OBS Studio {OBS_VER} and Aitum Stream Suite {AITUM_VER}. Free, GPL-2.0, Windows 10 and 11. "
+    write("llms.txt", f"# Floppa Studio\n\n> {SHORT}\n\nVersion {VER}, built from OBS Studio {OBS_VER} and Aitum Stream Suite {AITUM_VER}. Free, GPL-2.0, Windows 10 and 11, Arch Linux. "
           f"Not made by or connected with the OBS Project or Aitum.\n\n"
           f"- [Download]({HOST}/download/)\n- [Features and what is different from OBS Studio]({HOST}/features/)\n- [Game capture and anti-cheat]({HOST}/anti-cheat/)\n- [Questions (Stream Deck, remote control apps, OBS import)]({HOST}/questions/)\n"
           f"- [Patch notes]({HOST}/patch-notes/)\n- [Privacy policy]({HOST}/privacy/)\n- [Source code]({GITHUB})\n")
