@@ -222,28 +222,20 @@ def diff_table(upd="small"):
 
 
 def home():
-    # an example (not anyone's real setup): each output with its status dot like in the app's Outputs dock
-    outs = [("on", "tw", "TTV", "Twitch", "Main canvas, H.264", "ok", "6,000 kbps"),
-            ("on", "yt", "YT", "YouTube", "Main canvas, AV1", "ok", "9,000 kbps"),
-            ("on", "kk", "KICK", "Kick", "Main canvas, 720p", "ok", "4,500 kbps"),
-            ("on", "tt", "TT", "TikTok", "Vertical canvas, HEVC", "wait", "Connecting"),
-            ("", "ig", "IG", "Instagram", "Vertical canvas, 30 fps", "off", "Off")]
-    rows = "".join(f'<li class="{c}"><span class="switch"></span><span class="row-name"><span class="out-tag {t}">{e(tag)}</span>{e(n)}'
-                   f'<span class="row-state">{e(s)}</span></span><span class="row-live {d}"><i></i>{e(k)}</span></li>'
-                   for c, t, tag, n, s, d, k in outs)
-    main = f"""<div class="wrap hero">
-<div class="hero-text">
+    main = f"""<div class="wrap front">
+<div class="front-top">
+<div>
 <h1>Stream everywhere. Nothing&nbsp;extra.</h1>
-<p class="lede">Floppa Studio is built from OBS Studio, with multistreaming and a vertical canvas built in, and native sources for your alerts and chat instead of the heavy browser sources other OBS setups use. Parts a gaming PC can't use are left out, and it sends no data about you. Game capture keeps the official, signed files that anti-cheats allow.</p>
-<div class="hero-cta"><a class="btn-dl" href="/download/">{WIN_SVG}Download for Windows</a> <a class="btn-src" href="/download/#linux">{TUX_SVG}Linux</a> <a class="btn-src" href="{GITHUB}" rel="noopener">{GH_SVG}Source code</a></div>
+<p class="lede">OBS Studio with multistreaming, a vertical canvas, alerts and chat already built in. The parts a gaming PC can't use are left out, it sends no data about you, and game capture keeps the official, signed files that anti-cheats allow.</p>
+</div>
+<div>
+<div class="hero-cta"><a class="btn-dl" href="/download/">{WIN_SVG}Download for Windows</a></div>
+<ul class="alts"><li><a href="/download/#linux">{TUX_SVG}Linux</a></li><li><a href="{GITHUB}" rel="noopener">{GH_SVG}Code</a></li></ul>
 <div class="open"><span>Open source, GPL-2.0</span><span>No account, no ads</span><span>Your OBS stays untouched</span></div>
 <p class="meta">{e(DL_META)} Built from OBS Studio {OBS_VER} and Aitum Stream Suite {AITUM_VER}.</p>
 </div>
-<div class="app" aria-label="Example: one stream sent to several platforms">
-<div class="app-bar"><img src="/icon.png" alt="" width="18" height="18">Floppa Studio</div>
-<div class="canvas-row"><div class="wide">Main canvas 2560x1440</div><div class="tall">Vertical 720x1280</div></div>
-<ul class="app-rows">{rows}</ul>
 </div>
+<picture class="shot"><source media="(max-width: 560px)" srcset="/assets/app-phone.png" width="922" height="520"><img src="/assets/app.png" width="1600" height="870" alt="Floppa Studio with a sample stream of Floppaland: the main canvas with chat, a Super Chat alert and a banner, the vertical canvas on the left and the outputs for Twitch, YouTube, Kick, TikTok and Instagram" fetchpriority="high"></picture>
 </div>
 <div class="wrap">{big_numbers(link=True)}</div>
 <div class="wrap"><div class="facts">

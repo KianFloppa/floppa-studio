@@ -1,42 +1,42 @@
 {
  "/": {
   "date": "2026-12-27",
-  "hash": "5c587d2fd710e4f3db5cd4e4bfc4d23b66f01468e4407cec6045d2808c527094"
+  "hash": "57358ab31233456af9309a9140ad204b6854a4ddfcb1d88759b699622359ce96"
  },
  "/anti-cheat/": {
-  "date": "2026-12-26",
-  "hash": "a5b23e08f29132009bd98829e63e3e215a81a3dd87167b8a41b71e2cd560b68f"
+  "date": "2026-12-27",
+  "hash": "9a012a75f470a1c1b71ab1b69e40949f454a4656bd32c973a9c10bb4d3d8209a"
  },
  "/contact/": {
-  "date": "2026-12-26",
-  "hash": "70a59c1b66f09872d2f9c23296a4ab1dcfbd1042e8ef9932adde23f9de7dea6e"
+  "date": "2026-12-27",
+  "hash": "80e838c52910991113ef7df8d971c3f1a405c9b71b977287c85fb21636195a18"
  },
  "/download/": {
   "date": "2026-12-27",
-  "hash": "fd8eede30ee1066d9f04ff40030073ce3f922a9854b8c5ada3d7c3a34ad15ca8"
+  "hash": "c1f4db93864ac0c6f3acefc95557af8e12a2b27d6bc5004315488bd80a29108f"
  },
  "/features/": {
-  "date": "2026-12-26",
-  "hash": "098bc937e34f30f206736440387e07782a479b023de2ea170cbcf5338c7e3cf7"
+  "date": "2026-12-27",
+  "hash": "a7a84bb577eaf73b3f30794d3d6ba59f63ab3d23c430a032ceec03c60b2a0a7f"
  },
  "/legal/": {
-  "date": "2026-12-26",
-  "hash": "4eb91f92d7c41cd90c5c2acd3873367c6536ba00f79f100c3ea316d565db57ba"
+  "date": "2026-12-27",
+  "hash": "0000ca26e34f6241211fa9da53d0a91b0e3da73bcd4c10ae1d8b4f547f38fbc5"
  },
  "/patch-notes/": {
   "date": "2026-12-27",
-  "hash": "681e7afce0a0747449e22c66524d403d69485499593378eda68d22e744ca5385"
+  "hash": "5c114e1aca2061c0934796c64159e96064036fc929e1330b34604c46064a8d99"
  },
  "/privacy/": {
-  "date": "2026-12-26",
-  "hash": "c6eebb94ffdb10ff7c4bd0d3d00b7d2c56632e87436acf0062af947218b3fde6"
+  "date": "2026-12-27",
+  "hash": "a91d106070ade9adba4982db3119518ff3643e8cfa81e4e022c9bd1c5d31ae49"
  },
  "/questions/": {
-  "date": "2026-12-26",
-  "hash": "4b82c4f7ee9ca2b51b9cc5ca528852e31ef6810386a6764335118e1aa63dbad6"
+  "date": "2026-12-27",
+  "hash": "7d3dddcd487dd01cb1424184b8885bba811569f30e51cc833c51aae0a9d7ccff"
  },
  "/vs-obs/": {
-  "date": "2026-12-26",
-  "hash": "f2ae829dc1fd642adb9639ad5f940fb28c8d4b28b5579b746043c09c682d7c15"
+  "date": "2026-12-27",
+  "hash": "805883498d9e84eaeabb2fbe27191738bdf08a987943fdb4d4661b0220e0d9d7"
  }
 }

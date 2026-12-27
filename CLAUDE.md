@@ -28,3 +28,4 @@ Read README.md first. Plans and findings: docs/NATIVE.md (Rust native sources), 
   put something that changes per release (version, date) into a define for a whole target: FLOPPA_STUDIO_VERSION is
   given only to the files that use it (patches/obs/0019; a new file that uses it goes in that list).
 - `git pull` right before `git push`.
+- Website pictures of the app are real screenshots of the real app, never drawn windows, and with a neutral background: no game image at all, also not from his own games (Kian, 2026-12-27). How: `tools/app_ads/README.md` in kianfloppa-socials, "Website screenshots".
