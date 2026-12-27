@@ -1,7 +1,7 @@
 {
- "version": "0.8.6",
+ "version": "0.8.7",
  "date": "2026-12-27",
- "sha256": "69b5075e84a6bcdfa2c02138062e1a544840b187220ca7fae3f00f4d72507e9a",
+ "sha256": "c0be002a65457393b61d4f2170651b870bacbbd7c9f76db95bcfed858b9c560c",
  "sizeMB": 146.0,
  "obs": "33.0.3",
  "aitum": "1.2.6"
