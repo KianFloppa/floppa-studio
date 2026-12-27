@@ -1,0 +1,85 @@
+Floppa Studio: our native sources (floppa_...) have an icon of their own instead of the browser's
+
+diff --git a/frontend/components/SourceTreeItem.cpp b/frontend/components/SourceTreeItem.cpp
+index fcb8707..5462709 100644
+--- a/frontend/components/SourceTreeItem.cpp
++++ b/frontend/components/SourceTreeItem.cpp
+@@ -73,7 +73,12 @@ SourceTreeItem::SourceTreeItem(SourceTree *tree_, OBSSceneItem sceneitem_) : tre
+ 		idian::Utils::addClass(iconLabel, "source-icon");
+ 		idian::Utils::toggleClass(iconLabel, "text-muted", !sourceVisible);
+ 		style()->polish(iconLabel);
+-		idian::Utils::applyColorToIcon(iconLabel);
++		/* Floppa Studio: our own native sources keep their color, so they stand out from browser sources */
++		const bool native = strncmp(id, "floppa_", 7) == 0;
++		if (native)
++			iconLabel->setToolTip(QTStr("Floppa.NativeSource"));
++		if (!native || !sourceVisible)
++			idian::Utils::applyColorToIcon(iconLabel);
+ 	}
+ 
+ 	vis = new QCheckBox();
+@@ -485,7 +490,11 @@ void SourceTreeItem::VisibilityChanged(bool visible)
+ 	if (iconLabel) {
+ 		idian::Utils::toggleClass(iconLabel, "text-muted", !visible);
+ 		style()->polish(iconLabel);
+-		idian::Utils::applyColorToIcon(iconLabel);
++		const char *id = obs_source_get_id(obs_sceneitem_get_source(sceneitem));
++		if (visible && strncmp(id, "floppa_", 7) == 0)
++			iconLabel->setPixmap(OBSBasic::Get()->GetSourceIcon(id).pixmap(QSize(16, 16)));
++		else
++			idian::Utils::applyColorToIcon(iconLabel);
+ 	}
+ 	idian::Utils::toggleClass(label, "text-muted", !visible);
+ 	vis->setChecked(visible);
+diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
+index caea6e4..0794e12 100644
+--- a/frontend/data/locale/de-DE.ini
++++ b/frontend/data/locale/de-DE.ini
+@@ -1366,3 +1366,4 @@ Floppa.ImportObs.Title="Aus OBS Studio importieren"
+ Floppa.ImportObs.Go="Importieren und neu starten"
+ Floppa.ImportObs.NoObs="Auf diesem PC wurden keine OBS-Studio-Einstellungen gefunden."
+ Floppa.ImportObs.Text="Dieser Import ist nur für alle, die OBS Studio mit dem Plugin Aitum Stream Suite benutzt haben.\n\nEr kopiert deine OBS-Szenensammlungen und Profile in Floppa Studio, auch die Ausgaben von Aitum Stream Suite mit ihren Stream-Schlüsseln. Dein eingebauter OBS-Stream (zum Beispiel Twitch) wird eine Ausgabe daneben. Die Einstellungen von obs-websocket und dem Input Overlay kommen mit.\n\nDeine bisherigen Floppa-Studio-Szenen und Profile werden vorher gesichert, und OBS Studio selbst wird nicht verändert. Quellen von Plugins, die Floppa Studio nicht hat, werden als fehlend angezeigt.\n\nFloppa Studio schließt sich, importiert und öffnet sich wieder."
++Floppa.NativeSource="Nativ: zeichnet Floppa Studio selbst, ohne Browser dahinter"
+diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
+index 0f17395..ba145bd 100644
+--- a/frontend/data/locale/en-US.ini
++++ b/frontend/data/locale/en-US.ini
+@@ -1717,3 +1717,4 @@ Floppa.SourceFilter.Search="Search sources"
+ Floppa.SourceFilter.All="All sources"
+ Floppa.SourceFilter.Extras="Floppa Studio extras"
+ Floppa.SourceFilter.Standard="Standard sources"
++Floppa.NativeSource="Native: drawn by Floppa Studio itself, no browser behind it"
+diff --git a/frontend/forms/images/sources/floppa-native.svg b/frontend/forms/images/sources/floppa-native.svg
+new file mode 100644
+index 0000000..d0fc04d
+--- /dev/null
++++ b/frontend/forms/images/sources/floppa-native.svg
+@@ -0,0 +1 @@
++<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path fill="#ff9a2e" fill-rule="evenodd" d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0zM9.2 2.2 4.2 9h3.2l-.7 4.8L11.8 7H8.5z"/></svg>
+diff --git a/frontend/forms/obs.qrc b/frontend/forms/obs.qrc
+index 49d1165..3ca7f95 100644
+--- a/frontend/forms/obs.qrc
++++ b/frontend/forms/obs.qrc
+@@ -43,6 +43,7 @@
+     <file>images/sources/camera.svg</file>
+     <file>images/sources/gamepad.svg</file>
+     <file>images/sources/globe.svg</file>
++    <file>images/sources/floppa-native.svg</file>
+     <file>images/sources/group.svg</file>
+     <file>images/sources/image.svg</file>
+     <file>images/sources/media.svg</file>
+diff --git a/frontend/widgets/OBSBasic_Icons.cpp b/frontend/widgets/OBSBasic_Icons.cpp
+index 62116f4..0e272b4 100644
+--- a/frontend/widgets/OBSBasic_Icons.cpp
++++ b/frontend/widgets/OBSBasic_Icons.cpp
+@@ -21,6 +21,10 @@
+ 
+ QIcon OBSBasic::GetSourceIcon(const char *id) const
+ {
++	/* Floppa Studio: our own Rust sources (native/floppa-native) draw by themselves, no browser behind them */
++	if (id && strncmp(id, "floppa_", 7) == 0)
++		return QIcon(":/res/images/sources/floppa-native.svg");
++
+ 	obs_icon_type type = obs_source_get_icon_type(id);
+ 
+ 	switch (type) {
