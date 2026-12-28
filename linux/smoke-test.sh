@@ -81,7 +81,7 @@ cp "$C/basic/scenes/Test.json" "$W/basic/scenes/FromWindows.json"
 sed -i 's/"name": "Test"/"name": "FromWindows"/; s/"text_ft2_source_v2"/"text_gdiplus_v3"/; s/"text_ft2_source"/"text_gdiplus"/' "$W/basic/scenes/FromWindows.json"
 printf '[General]\nName=P\n[AdvOut]\nRecFilePath=C:\\\\Users\\\\Tester\\\\Videos\n' > "$W/basic/profiles/P/basic.ini"
 printf '[Basic]\nProfile=P\nProfileDir=P\nSceneCollection=FromWindows\nSceneCollectionFile=FromWindows\n' > "$W/user.ini"
-mkdir -p /tmp/shots /tmp/shots-sw /tmp/shots-win && chown tester /tmp/shots /tmp/shots-sw /tmp/shots-win /tmp/run.sh
+mkdir -p /tmp/shots /tmp/shots-sw /tmp/shots-win /tmp/shots-friend && chown tester /tmp/shots /tmp/shots-sw /tmp/shots-win /tmp/shots-friend /tmp/run.sh
 su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots" || true
 cp /tmp/shots/* "$OUT"/ || true
 grep "^600 " "$OUT/link.txt" || { cat "$OUT/link.txt"; echo "FAIL: no link file for Floppa StreamChat, or others can read it"; exit 1; }

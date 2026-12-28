@@ -76,7 +76,7 @@ index 25db63c..6e3e590 100644
 +		QAction *use = new QAction(QTStr("Floppa.Share.Use"), this);
 +		ui->menuTools->insertActions(before, {share, use});
 +		ui->menuTools->insertSeparator(before);
-+		connect(share, &QAction::triggered, this, [=, this]() {
++		connect(share, &QAction::triggered, this, [this, tool, config, kind, again]() {
 +			QString to = QFileDialog::getSaveFileName(
 +				this, QTStr("Floppa.Share.Title"),
 +				QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + QStringLiteral("/Floppa Studio setup.floppasetup"), kind);
@@ -98,7 +98,7 @@ index 25db63c..6e3e590 100644
 +			else
 +				OBSMessageBox::warning(this, QTStr("Floppa.Share.Title"), said.isEmpty() ? QTStr("Floppa.Share.Failed") : said);
 +		});
-+		connect(use, &QAction::triggered, this, [=, this]() {
++		connect(use, &QAction::triggered, this, [this, tool, config, kind, again]() {
 +			const QString file = QFileDialog::getOpenFileName(
 +				this, QTStr("Floppa.Share.UseTitle"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), kind);
 +			if (file.isEmpty())
