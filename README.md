@@ -62,6 +62,12 @@ so both can be used side by side.
 To bring your OBS setup over: in OBS use Profile > Export and Scene Collection > Export, then in Floppa Studio
 Profile > Import and Scene Collection > Import. Stream keys are part of the profile; keep the exported files private.
 
+## Share a setup with friends
+
+Tools > "Share my setup..." writes one file with your scenes, layout, filters, pictures, sounds and quality settings. Tools > "Use a
+friend's setup..." adds it as a new scene collection and a new profile. Stream keys, logins, passwords, addresses of web sources that can
+carry a login, and the names of screens, windows, microphones and cameras are never in the file (`import/src/share.rs`).
+
 ## Instagram Live and other changing stream keys
 
 The vertical canvas of Aitum Stream Suite can stream to Instagram Live (720x1280, 30 fps, 2,250-6,000 Kbps).

@@ -1,0 +1,122 @@
+diff --git a/frontend/data/locale/de-DE.ini b/frontend/data/locale/de-DE.ini
+index 0794e12..2cb0c5a 100644
+--- a/frontend/data/locale/de-DE.ini
++++ b/frontend/data/locale/de-DE.ini
+@@ -1360,6 +1360,14 @@ EncoderMissing.NVENC.Reason.SessionLimitExceeded="Kodierer-Sitzungslimit übersc
+ EncoderMissing.NVENC.Reason.AV1Unsupported="Die AV1-Kodierung wird von keiner installierten NVIDIA-Grafikkarte unterstützt"
+ 
+ # Floppa Studio: Import aus OBS Studio mit Aitum Stream Suite
++Floppa.Share="Mein Setup teilen..."
++Floppa.Share.Use="Setup von einem Freund benutzen..."
++Floppa.Share.Kind="Floppa-Studio-Setup"
++Floppa.Share.Title="Mein Setup teilen"
++Floppa.Share.UseTitle="Setup von einem Freund benutzen"
++Floppa.Share.UseText="Die Szenen, das Layout und die Qualität deines Freundes kommen neben deine eigenen. Deine Szenen, Stream-Schlüssel, dein Bildschirm und dein Mikrofon bleiben.\n\nFloppa Studio schließt sich kurz und startet neu. Ein laufender Stream oder eine Aufnahme endet."
++Floppa.Share.Go="Hinzufügen und neu starten"
++Floppa.Share.Failed="Das hat nicht geklappt. Installiere Floppa Studio neu und versuche es noch einmal."
+ Floppa.FromWindows="Mein Setup von Windows kopieren..."
+ Floppa.ImportObs="Aus OBS Studio importieren (mit Aitum Stream Suite)..."
+ Floppa.ImportObs.Title="Aus OBS Studio importieren"
+diff --git a/frontend/data/locale/en-US.ini b/frontend/data/locale/en-US.ini
+index ba145bd..133dd91 100644
+--- a/frontend/data/locale/en-US.ini
++++ b/frontend/data/locale/en-US.ini
+@@ -1706,6 +1706,14 @@ EncoderMissing.NVENC.Reason.SessionLimitExceeded="Encoder session limit exceeded
+ EncoderMissing.NVENC.Reason.AV1Unsupported="AV1 encoding is not supported by any of the system's NVIDIA GPUs"
+ 
+ # Floppa Studio: import from OBS Studio with Aitum Stream Suite
++Floppa.Share="Share my setup..."
++Floppa.Share.Use="Use a friend's setup..."
++Floppa.Share.Kind="Floppa Studio setup"
++Floppa.Share.Title="Share my setup"
++Floppa.Share.UseTitle="Use a friend's setup"
++Floppa.Share.UseText="Your friend's scenes, layout and quality settings are added next to yours. Your own scenes, stream keys, screen and microphone stay.\n\nFloppa Studio closes for a moment and starts again. A stream or recording that is running ends."
++Floppa.Share.Go="Add it and restart"
++Floppa.Share.Failed="That did not work. Install Floppa Studio again, then try once more."
+ Floppa.FromWindows="Copy my setup from Windows..."
+ Floppa.ImportObs="Import from OBS Studio (with Aitum Stream Suite)..."
+ Floppa.ImportObs.Title="Import from OBS Studio"
+diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
+index 25db63c..6e3e590 100644
+--- a/frontend/widgets/OBSBasic.cpp
++++ b/frontend/widgets/OBSBasic.cpp
+@@ -60,9 +60,11 @@
+ #include <QCoreApplication>
+ #include <QDir>
+ #include <QFile>
++#include <QFileDialog>
+ #include <QMessageBox>
+ #include <QProcess>
+ #include <QPushButton>
++#include <QStandardPaths>
+ #include <QThread>
+ #include <QWidgetAction>
+ 
+@@ -188,6 +190,67 @@ OBSBasic::OBSBasic(QWidget *parent) : OBSMainWindow(parent), undo_s(ui), ui(new
+ 		[]() { QProcess::startDetached(QStringLiteral("floppa-studio-import-windows"), QStringList()); });
+ #endif
+ 
++	/* Floppa Studio: the setup in one file for a friend, and a friend's setup next to the own one (import/src/share.rs in the
++	   floppa-studio repo). Keys, logins and the names of screens and microphones are never in the file. */
++	{
++#ifdef _WIN32
++		const QString bin = QCoreApplication::applicationDirPath();
++		const QString root = QDir::cleanPath(bin + QStringLiteral("/../.."));
++		const QString tool = bin + QStringLiteral("/floppa-import.exe");
++		const QString config = QDir::toNativeSeparators(root + QStringLiteral("/config/obs-studio"));
++		const QString again = QDir::toNativeSeparators(root + QStringLiteral("/FloppaStudio.exe"));
++#else
++		const QString tool = QStringLiteral("floppa-studio-import-windows");
++		const QString config = QString::fromStdString(App()->userConfigLocation.u8string()) + QStringLiteral("/obs-studio");
++		const QString again = QStringLiteral("floppa-studio");
++#endif
++		const QString kind = QTStr("Floppa.Share.Kind") + QStringLiteral(" (*.floppasetup)");
++		QAction *before = ui->menuTools->actions().value(0, nullptr);
++		QAction *share = new QAction(QTStr("Floppa.Share"), this);
++		QAction *use = new QAction(QTStr("Floppa.Share.Use"), this);
++		ui->menuTools->insertActions(before, {share, use});
++		ui->menuTools->insertSeparator(before);
++		connect(share, &QAction::triggered, this, [=, this]() {
++			QString to = QFileDialog::getSaveFileName(
++				this, QTStr("Floppa.Share.Title"),
++				QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + QStringLiteral("/Floppa Studio setup.floppasetup"), kind);
++			if (to.isEmpty())
++				return;
++			if (!to.endsWith(QStringLiteral(".floppasetup")))
++				to += QStringLiteral(".floppasetup");
++			/* what is on the screen now, not what was saved last */
++			SaveProjectNow();
++			activeConfiguration.SaveSafe("tmp");
++			config_set_string(App()->GetUserConfig(), "BasicWindow", "DockState", saveState().toBase64().constData());
++			config_save_safe(App()->GetUserConfig(), "tmp", nullptr);
++			QProcess make;
++			make.start(tool, {QStringLiteral("--share"), QDir::toNativeSeparators(to), QStringLiteral("--floppa"), config});
++			const bool done = make.waitForFinished(60000) && make.exitStatus() == QProcess::NormalExit && make.exitCode() == 0;
++			const QString said = QString::fromUtf8(make.readAllStandardOutput()).trimmed();
++			if (done)
++				OBSMessageBox::information(this, QTStr("Floppa.Share.Title"), said);
++			else
++				OBSMessageBox::warning(this, QTStr("Floppa.Share.Title"), said.isEmpty() ? QTStr("Floppa.Share.Failed") : said);
++		});
++		connect(use, &QAction::triggered, this, [=, this]() {
++			const QString file = QFileDialog::getOpenFileName(
++				this, QTStr("Floppa.Share.UseTitle"), QStandardPaths::writableLocation(QStandardPaths::DownloadLocation), kind);
++			if (file.isEmpty())
++				return;
++			QMessageBox box(QMessageBox::Question, QTStr("Floppa.Share.UseTitle"), QTStr("Floppa.Share.UseText"), QMessageBox::NoButton, this);
++			QPushButton *go = box.addButton(QTStr("Floppa.Share.Go"), QMessageBox::AcceptRole);
++			box.addButton(QTStr("Cancel"), QMessageBox::RejectRole);
++			box.exec();
++			if (box.clickedButton() != go)
++				return;
++			if (QProcess::startDetached(tool, {QStringLiteral("--use"), QDir::toNativeSeparators(file), QStringLiteral("--floppa"), config,
++							   QStringLiteral("--pid"), QString::number(QCoreApplication::applicationPid()), QStringLiteral("--restart"), again}))
++				close();
++			else
++				OBSMessageBox::warning(this, QTStr("Floppa.Share.UseTitle"), QTStr("Floppa.Share.Failed"));
++		});
++	}
++
+ 	/* Set up streaming connections */
+ 	connect(
+ 		this, &OBSBasic::StreamingStarting, this, [this] { this->streamingStarting = true; },

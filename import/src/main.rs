@@ -18,6 +18,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 #[cfg(target_os = "linux")]
 mod drive;
+mod share;
 
 struct Args {
     obs: PathBuf,
@@ -303,15 +304,59 @@ mod win {
 
 #[cfg(not(windows))]
 mod win {
-    pub fn message(text: &str, _error: bool) {
-        println!("{text}");
+    pub fn message(text: &str, error: bool) {
+        #[cfg(target_os = "linux")]
+        crate::drive::tell(text, error);
+        #[cfg(not(target_os = "linux"))]
+        println!("{text}{}", if error { "" } else { " " });
     }
-    pub fn wait_pid(_pid: u32) -> bool {
-        true
+    /// true when Floppa Studio closed (or was not running) within 60 seconds
+    pub fn wait_pid(pid: u32) -> bool {
+        let there = || pid != 0 && std::path::Path::new(&format!("/proc/{pid}")).exists();
+        for _ in 0..240 {
+            if !there() {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+        false
     }
 }
 
+/// "--share" and "--use" (share.rs), the same on Windows and Linux
+fn shared() -> Option<i32> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let after = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).map(PathBuf::from);
+    let floppa = after("--floppa");
+    if let (Some(to), Some(floppa)) = (after("--share"), &floppa) {
+        // Floppa Studio shows what this says
+        return Some(match share::share(&to, floppa) {
+            Ok(t) => { println!("{t}"); 0 }
+            Err(e) => { println!("{e}"); 1 }
+        });
+    }
+    let (Some(file), Some(floppa)) = (after("--use"), &floppa) else { return None };
+    let pid = after("--pid").and_then(|p| p.to_str()?.parse().ok()).unwrap_or(0);
+    if !win::wait_pid(pid) {
+        win::message("Floppa Studio didn't close (for example because closing was cancelled), so nothing was changed.", true);
+        return Some(1);
+    }
+    std::thread::sleep(Duration::from_millis(if pid == 0 { 0 } else { 2000 }));
+    let done = share::take(&file, floppa);
+    match &done {
+        Ok(u) => win::message(&u.text, false),
+        Err(e) => win::message(&format!("The setup could not be used. Everything is as before.\n\n{e}"), true),
+    }
+    if let Some(exe) = after("--restart") {
+        let _ = std::process::Command::new(&exe).current_dir(exe.parent().filter(|p| p.is_dir()).unwrap_or(Path::new("."))).spawn();
+    }
+    Some(if done.is_ok() { 0 } else { 1 })
+}
+
 fn main() {
+    if let Some(code) = shared() {
+        std::process::exit(code);
+    }
     // Linux: the setup comes from a Windows drive (drive.rs). With --obs it works as on Windows (used by nobody but the tests)
     #[cfg(target_os = "linux")]
     if !std::env::args().any(|a| a == "--obs") {

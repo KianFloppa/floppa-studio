@@ -122,5 +122,19 @@ cp "$C"/logs/*.txt "$OUT"/from-windows-log.txt
 grep -q "Switched to scene 'Scene'" "$OUT/from-windows-log.txt" && grep -q "text_ft2_source" "$OUT/from-windows-log.txt" || { echo "NOT LOADED: the setup from Windows"; exit 1; }
 ! grep -q 'C:' "$C/basic/profiles/P/basic.ini"
 ls -d "$H"/.config/floppa-studio/obs-studio.backup-*
+# the setup in one file for a friend, and used again next to the own one: the app must start with it
+su tester -c "floppa-studio-import-windows --share /tmp/a.floppasetup --floppa $C" | tee "$OUT/share.txt"
+python3 - <<'P'
+import json
+d = json.load(open("/tmp/a.floppasetup")); t = json.dumps({k: v for k, v in d.items() if k != "files"})
+assert d["scenes"]["sources"] and "stream_key\": \"\"" in t.replace("'", '"') or '"stream_key"' not in t, t[:2000]
+assert "/home/" not in t and "C:\\" not in t
+P
+su tester -c "floppa-studio-import-windows --use /tmp/a.floppasetup --floppa $C" | tee -a "$OUT/share.txt"
+rm -f "$C"/logs/*.txt
+su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots-friend" || true
+cp /tmp/shots-friend/idle.png "$OUT"/from-friend.png || true
+cp "$C"/logs/*.txt "$OUT"/from-friend-log.txt
+grep -q "(friend)" "$OUT/from-friend-log.txt" && grep -q "Switched to scene 'Scene'" "$OUT/from-friend-log.txt" || { echo "NOT LOADED: the setup of a friend"; exit 1; }
 
 bash "$ROOT/linux/kde-test.sh"

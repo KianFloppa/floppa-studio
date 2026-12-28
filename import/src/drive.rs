@@ -33,6 +33,10 @@ fn names(dir: &Path) -> Vec<PathBuf> {
 
 // ---------------------------------------------------------------- windows with a question
 
+pub fn tell(text: &str, bad: bool) {
+    Windows::new().tell(text, bad);
+}
+
 /// KDE's or GNOME's own small windows. Without either: the terminal, and nobody is asked
 struct Windows(Option<&'static str>);
 impl Windows {

@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.8.8",
+    "notes": "Share your setup with friends: Tools, Share my setup puts scenes, layout, filters, pictures and quality settings into one file. Stream keys, logins and passwords are never in it. Your friend adds it with Tools, Use a friend's setup: their own screen, microphone and stream keys stay, and so do their own scenes. Works between Windows and Linux."
+  },
+  {
     "version": "0.8.7",
     "notes": "Floppa StreamChat connects by itself again after you copied your setup from Windows to Linux, and also when the WebSocket server is set to work without a password (needs Floppa StreamChat 0.5.33).",
     "date": "2026-12-27"
