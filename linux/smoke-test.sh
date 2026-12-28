@@ -135,6 +135,6 @@ rm -f "$C"/logs/*.txt
 su tester -c "cd ~ && dbus-run-session bash /tmp/run.sh /tmp/shots-friend" || true
 cp /tmp/shots-friend/idle.png "$OUT"/from-friend.png || true
 cp "$C"/logs/*.txt "$OUT"/from-friend-log.txt
-grep -q "(friend)" "$OUT/from-friend-log.txt" && grep -q "Switched to scene 'Scene'" "$OUT/from-friend-log.txt" || { echo "NOT LOADED: the setup of a friend"; exit 1; }
+grep -q "^SceneCollection=.*(friend)" "$C/user.ini" && grep -q "Switched to scene 'Scene'" "$OUT/from-friend-log.txt" || { echo "NOT LOADED: the setup of a friend"; cat "$C/user.ini"; tail -80 "$OUT/from-friend-log.txt"; exit 1; }
 
 bash "$ROOT/linux/kde-test.sh"

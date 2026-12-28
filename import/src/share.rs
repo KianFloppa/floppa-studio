@@ -95,7 +95,7 @@ impl Bag {
             return String::new();
         }
         if address(v) && !open_address(v) {
-            self.addresses.insert(whose.into());
+            if !whose.is_empty() { self.addresses.insert(whose.into()); }
             return String::new();
         }
         // settings inside a text
