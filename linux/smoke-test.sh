@@ -12,6 +12,8 @@ useradd -m tester
 H=/home/tester
 C=$H/.config/floppa-studio/obs-studio
 mkdir -p "$C/basic/scenes" "$C/basic/profiles/Untitled"
+# the question at the first start (patches/obs/0037) would wait for an answer
+printf '[General]\nPre31Migrated=true\nEnableAutoUpdates=false\n' > "$C/global.ini"
 printf '[General]\nFirstRun=true\nEnableAutoUpdates=false\n[Basic]\nProfile=Untitled\nProfileDir=Untitled\nSceneCollection=Test\nSceneCollectionFile=Test\n[BasicWindow]\ngeometry=\n' > "$C/user.ini"
 printf '[General]\nName=Untitled\n' > "$C/basic/profiles/Untitled/basic.ini"
 python - "$C/basic/scenes/Test.json" <<'PY'

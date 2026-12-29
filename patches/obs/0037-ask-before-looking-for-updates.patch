@@ -1,0 +1,51 @@
+diff --git a/frontend/widgets/OBSBasic_Updater.cpp b/frontend/widgets/OBSBasic_Updater.cpp
+index d38673c..025c34c 100644
+--- a/frontend/widgets/OBSBasic_Updater.cpp
++++ b/frontend/widgets/OBSBasic_Updater.cpp
+@@ -178,6 +178,37 @@ void FloppaToastFailed();
+ void FloppaUpdateSound();
+ } // namespace
+ 
++/* The first start (Kian, 2026-12-29: every app asks): may it look for updates? Until this is answered nothing is asked for.
++ * Not when the check was already switched off in Settings, General. Installing always needs UPDATE NOW: a streaming app
++ * must not close by itself. */
++static bool FloppaMayLookForUpdates(QWidget *parent)
++{
++	config_t *config = App()->GetAppConfig();
++	if (!config_get_bool(config, "General", "EnableAutoUpdates"))
++		return false;
++	if (config_get_bool(config, "FloppaStudio", "UpdatesAsked"))
++		return true;
++	QMessageBox box(parent);
++	box.setWindowTitle(QStringLiteral("Floppa Studio"));
++	box.setText(QStringLiteral("Look for updates automatically?"));
++	box.setInformativeText(QStringLiteral(
++		"Yes: Floppa Studio looks for a new version at every start and shows it. It installs only when you press "
++		"UPDATE NOW, never by itself.\n\nNo: it never looks. Use Help, Check for Updates.\n\n"
++		"Nothing about you is sent. You can change this any time in Settings, General."));
++	QPushButton *yes = box.addButton(QStringLiteral("YES, LOOK FOR UPDATES"), QMessageBox::AcceptRole);
++	QPushButton *no = box.addButton(QStringLiteral("NO, I LOOK MYSELF"), QMessageBox::DestructiveRole);
++	box.setDefaultButton(yes);
++	box.exec();
++	const bool allowed = box.clickedButton() == yes;
++	/* closed without an answer: it asks again at the next start */
++	if (!allowed && box.clickedButton() != no)
++		return false;
++	config_set_bool(config, "FloppaStudio", "UpdatesAsked", true);
++	config_set_bool(config, "General", "EnableAutoUpdates", allowed);
++	config_save_safe(config, "tmp", nullptr);
++	return allowed;
++}
++
+ /* Asks floppastudio.pages.dev/release.json once per start (nothing is sent) and waits up to 4 seconds for the
+  * answer, so a new version is offered before Floppa Studio is used. "Check for updates on startup" in Settings,
+  * General switches it off; "Skip version" stops asking for that version. */
+@@ -192,7 +223,7 @@ void FloppaUpdateSound();
+ 
+ static void FloppaCheckForUpdate(QWidget *parent, bool manual)
+ {
+-	if (!manual && !config_get_bool(App()->GetAppConfig(), "General", "EnableAutoUpdates"))
++	if (!manual && !FloppaMayLookForUpdates(parent))
+ 		return;
+ 	/* Beta channel (Help, Get beta versions): beta.json is read too, only when it is switched on */
+ 	const bool betaChannel = config_get_bool(App()->GetAppConfig(), "FloppaStudio", "BetaChannel");

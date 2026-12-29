@@ -24,6 +24,8 @@ w = {'name': 'Something', 'id': 'pipewire-window-capture-source', 'versioned_id'
 scene = {'name': 'Scene', 'id': 'scene', 'versioned_id': 'scene', 'settings': {'items': [{'name': 'My screen', 'id': 1, 'visible': True, 'pos': {'x': 0, 'y': 0}}, {'name': 'Game Capture', 'id': 2, 'visible': True, 'pos': {'x': 0, 'y': 0}}, {'name': 'Something', 'id': 3, 'visible': True, 'pos': {'x': 0, 'y': 0}}], 'id_counter': 3}}
 json.dump({'name': 'Screen', 'current_scene': 'Scene', 'current_program_scene': 'Scene', 'scene_order': [{'name': 'Scene'}], 'sources': [s, g, w, scene]}, open(sys.argv[1], 'w'))
 PY
+# the question at the first start (patches/obs/0037) would wait for an answer
+printf '[General]\nPre31Migrated=true\nEnableAutoUpdates=false\n' > "$C/global.ini"
 printf '[General]\nFirstRun=true\nEnableAutoUpdates=false\n[Basic]\nProfile=Untitled\nProfileDir=Untitled\nSceneCollection=Screen\nSceneCollectionFile=Screen\n' > "$C/user.ini"
 rm -f "$C"/logs/*.txt; chown -R tester "$H"
 cat > /tmp/kde.sh <<'RUN'
