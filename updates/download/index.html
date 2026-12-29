@@ -36,7 +36,7 @@
 <h1>Download Floppa Studio</h1>
 <div class="dl-card">
 <a class="btn-dl" href="https://github.com/KianFloppa/floppa-studio/releases/latest/download/FloppaStudio-Setup.exe"><svg class="osi" viewBox="0 0 128 128" aria-hidden="true"><path d="M67.328 67.331h60.669V128H67.328zm-67.325 0h60.669V128H.003zM67.328 0h60.669v60.669H67.328zM.003 0h60.669v60.669H.003z"/></svg>Download FloppaStudio-Setup.exe</a>
-<p class="meta">Version 0.8.8, updated 28 December 2026. 141 MB installer for Windows 10 and 11 (64-bit), no admin rights needed. The file comes from the project's GitHub releases.</p>
+<p class="meta">Version 0.8.9, updated 29 December 2026. 141 MB installer for Windows 10 and 11 (64-bit), no admin rights needed. The file comes from the project's GitHub releases.</p>
 </div>
 <div class="warn">
 <h2>Windows will probably warn you once</h2>
@@ -53,11 +53,11 @@
 <li>Your normal OBS install stays as it is. Both can be used side by side, just not streaming at the same time. To remove Floppa Studio: Windows Settings, Apps, Installed apps.</li>
 </ol>
 <h2 class="sub" id="linux">Linux (Arch, CachyOS)</h2>
-<p>Version 0.8.8, updated 28 December 2026, 146 MB. It has not been tried on real hardware yet.</p>
-<a class="btn-line" href="https://github.com/KianFloppa/floppa-studio/releases/download/linux-0.8.8/floppa-studio-linux-x86_64.pkg.tar.zst" rel="noopener">Download for Linux</a>
+<p>Version 0.8.9, updated 29 December 2026, 146 MB. It has not been tried on real hardware yet.</p>
+<a class="btn-line" href="https://github.com/KianFloppa/floppa-studio/releases/download/linux-0.8.9/floppa-studio-linux-x86_64.pkg.tar.zst" rel="noopener">Download for Linux</a>
 <p>Install it from the folder you saved it to:</p>
 <p><code class="hash">sudo pacman -Syu &amp;&amp; sudo pacman -U floppa-studio-linux-x86_64.pkg.tar.zst</code></p>
-<p class="small">SHA-256: <code class="hash">2674a6106ee2699d6bb2fb7a7a2ffc7866af258a9d85d0fa5de9d026f69bd727</code></p>
+<p class="small">SHA-256: <code class="hash">a89a1cb1f558d3c619046c27e7dedaf8ee1184469f7d2185b89cb1c0c289698c</code></p>
 <p class="small">How to bring your setup over from Windows and what is different: <a href="https://github.com/KianFloppa/floppa-studio/blob/linux/docs/LINUX.md" rel="noopener">Floppa Studio on Linux</a>.</p>
 <h2 class="sub" id="move">Bring your OBS setup over</h2>
 <ol class="steps">
@@ -83,8 +83,8 @@
 <p>Start Floppa Studio before the game, or restart the game once. Some games with strict anti-cheat allow no game capture at all: use <b>Window Capture</b> (method Windows 10) or <b>Display Capture</b> for those. More on the <a href="/anti-cheat/">game capture page</a>.</p>
 </details>
 <details id="check"><summary>Check that you got the real file</summary>
-<p>Open a command window in your Downloads folder and run <code>certutil -hashfile FloppaStudio-Setup.exe SHA256</code>. The result must be exactly this (version 0.8.8):</p>
-<p><code class="hash">8f5da4c453b81ccc1495256f6e1086f81346cb4619ece1728974cee1f458d07b</code></p>
+<p>Open a command window in your Downloads folder and run <code>certutil -hashfile FloppaStudio-Setup.exe SHA256</code>. The result must be exactly this (version 0.8.9):</p>
+<p><code class="hash">0b96d13c2009f6dcdb8591093af5e214aafd3e66aaa71444b56b8da155fd3d52</code></p>
 </details>
 <p class="small">Everything that is different from OBS Studio is on <a href="/vs-obs/">Floppa Studio vs OBS Studio</a>. Every version is in the <a href="/patch-notes/">patch notes</a>.</p>
 <p class="small">Floppa Studio is free. If it helps you, you can <a href="https://www.patreon.com/c/kianfloppa" rel="noopener">support it on Patreon</a>.</p>
