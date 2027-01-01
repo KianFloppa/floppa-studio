@@ -185,7 +185,8 @@ unsafe impl Send for GpuTex {}
 
 enum ImgState {
     Loading,
-    Failed,
+    /// when it was last asked for, and how often that went wrong
+    Failed(Instant, u32),
     Ready(Arc<Img>, Vec<Option<GpuTex>>, Instant),
 }
 
@@ -211,9 +212,13 @@ fn images() -> &'static Images {
                 let got = fetch(&url);
                 let im = images();
                 if let Ok(mut m) = im.map.lock() {
+                    let tries = match m.get(&url) {
+                        Some(ImgState::Failed(_, n)) => n + 1,
+                        _ => 1,
+                    };
                     m.insert(url, match got {
                         Some(img) => ImgState::Ready(Arc::new(img), Vec::new(), Instant::now()),
-                        None => ImgState::Failed,
+                        None => ImgState::Failed(Instant::now(), tries),
                     });
                 }
                 im.gen.fetch_add(1, Ordering::Relaxed);
@@ -221,6 +226,20 @@ fn images() -> &'static Images {
         }
         Images { map: Mutex::new(HashMap::new()), tx: Mutex::new(tx), gen: 0.into() }
     })
+}
+
+/// Asks StreamChat for a picture that isn't there yet, and again for one that went wrong: after 5 s, 10 s, 20 s ... 5 min
+fn ask(m: &mut HashMap<String, ImgState>, tx: &Mutex<Sender<String>>, url: &str) {
+    match m.get_mut(url) {
+        None => {
+            m.insert(url.to_string(), ImgState::Loading);
+        }
+        Some(ImgState::Failed(at, tries)) if at.elapsed() >= Duration::from_secs((5u64 << (*tries - 1).min(6)).min(300)) => {
+            *at = Instant::now();
+        }
+        _ => return,
+    }
+    let _ = tx.lock().map(|t| t.send(url.to_string()));
 }
 
 /// The picture if it is there; starts loading it otherwise
@@ -232,10 +251,8 @@ pub(crate) fn image(url: &str) -> Option<Arc<Img>> {
             *used = Instant::now();
             Some(i.clone())
         }
-        Some(_) => None,
-        None => {
-            m.insert(url.to_string(), ImgState::Loading);
-            let _ = im.tx.lock().map(|t| t.send(url.to_string()));
+        _ => {
+            ask(&mut m, &im.tx, url);
             None
         }
     }
@@ -243,7 +260,7 @@ pub(crate) fn image(url: &str) -> Option<Arc<Img>> {
 
 /// StreamChat couldn't give this picture (then a platform icon falls back to its text tag)
 fn image_failed(url: &str) -> bool {
-    images().map.lock().is_ok_and(|m| matches!(m.get(url), Some(ImgState::Failed)))
+    images().map.lock().is_ok_and(|m| matches!(m.get(url), Some(ImgState::Failed(..))))
 }
 
 fn escape(u: &str) -> String {
@@ -1177,6 +1194,8 @@ fn render(s: &Source) {
             }
             let Some(map) = im.as_mut() else { continue };
             for pl in m.row.as_ref().map(|r| r.places.as_slice()).unwrap_or(&[]) {
+                // every picture on screen is asked for here: the layout only asks for those whose size it doesn't know
+                ask(map, &images().tx, &pl.url);
                 if let Some(ImgState::Ready(img, texs, used)) = map.get_mut(&pl.url) {
                     *used = Instant::now();
                     let i = img.frame_at(ms);
@@ -1291,6 +1310,28 @@ mod tests {
         assert!(shown(&bot, &look));
         let strict = Look { bots: false, commands: false, ..Look::default() };
         assert!(!shown(&bot, &strict));
+    }
+
+    #[test]
+    fn asks_for_missing_and_failed_pictures() {
+        let (tx, rx) = channel::<String>();
+        let tx = Mutex::new(tx);
+        let mut m = HashMap::new();
+        ask(&mut m, &tx, "a");
+        ask(&mut m, &tx, "a");
+        assert_eq!(rx.try_iter().count(), 1); // once while it loads
+        m.insert("a".into(), ImgState::Failed(Instant::now(), 1));
+        ask(&mut m, &tx, "a");
+        assert_eq!(rx.try_iter().count(), 0); // not again at once
+        if let Some(old) = Instant::now().checked_sub(Duration::from_secs(6)) {
+            m.insert("a".into(), ImgState::Failed(old, 1));
+            ask(&mut m, &tx, "a");
+            ask(&mut m, &tx, "a");
+            assert_eq!(rx.try_iter().count(), 1);
+            m.insert("a".into(), ImgState::Failed(old, 2));
+            ask(&mut m, &tx, "a");
+            assert_eq!(rx.try_iter().count(), 0); // waits longer each time
+        }
     }
 
     #[test]

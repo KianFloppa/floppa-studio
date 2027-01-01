@@ -155,3 +155,5 @@ The bars are decoration, they don't listen to the sound. Nothing is drawn while 
 Preview: `cargo run --release --example music_preview -- folder [cover.png]`, `-- --listen` prints what plays.
 0.9.1 (2027-01-01): Kian scales the card to about a third in his scene, where the time was unreadable. The card is now 0.27 of its width high
 (was 0.235), the time 0.2 of the height (was 0.115), bold and in the title's color. Check changes at 188 pixels width too, not only full size.
+0.9.6 (2027-01-02): chat.rs never asked for a picture whose size came with the message (7TV emotes) nor for picture badges, only for those the
+layout had to measure. `render` now asks for every picture on screen (`ask`), and a failed one again after 5 s, 10 s ... 5 min.

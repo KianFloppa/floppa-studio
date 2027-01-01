@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.9.6",
+    "notes": "StreamChat chat on your stream: all emotes and badges show. Emotes whose size was already known, for example from 7TV, and picture badges could stay empty gaps. A picture that didn't load the first time is now tried again by itself."
+  },
+  {
     "version": "0.9.5",
     "notes": "Less work inside your game while you stream (Windows): Game Capture now takes one picture per stream frame by default, for example 60 a second instead of up to 120. If fast movement looks less smooth to you, untick \"Limit capture framerate\" in the Game Capture source.",
     "date": "2027-01-01"
