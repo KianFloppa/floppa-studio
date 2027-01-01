@@ -1,0 +1,72 @@
+diff --git a/src/docks/canvas-clone-dock.cpp b/src/docks/canvas-clone-dock.cpp
+index fa5cbe8..3b08971 100644
+--- a/src/docks/canvas-clone-dock.cpp
++++ b/src/docks/canvas-clone-dock.cpp
+@@ -131,7 +131,10 @@ CanvasCloneDock::CanvasCloneDock(obs_data_t *settings_, QWidget *parent)
+ 
+ 	preview->show();
+ 	connect(preview, &OBSQTDisplay::DisplayCreated,
+-		[this]() { obs_display_add_draw_callback(preview->GetDisplay(), DrawPreview, this); });
++		[this]() {
++			obs_display_add_draw_callback(preview->GetDisplay(), DrawPreview, this);
++			obs_display_set_preview(preview->GetDisplay(), true); /* Floppa Studio: less work behind a game */
++		});
+ 
+ 	preview->setContextMenuPolicy(Qt::CustomContextMenu);
+ 	QObject::connect(preview, &OBSQTDisplay::customContextMenuRequested, [this] {
+@@ -382,7 +385,10 @@ void CanvasCloneDock::DrawPreview(void *data, uint32_t cx, uint32_t cy)
+ 
+ 	gs_ortho(0.0f, float(sourceCX), 0.0f, float(sourceCY), -100.0f, 100.0f);
+ 	gs_set_viewport(x, y, (int)newCX, (int)newCY);
+-	obs_canvas_render(window->canvas);
++	if (obs_canvas_has_video(window->canvas))
++		obs_render_canvas_texture(window->canvas); /* Floppa Studio: the finished picture, not every source a second time */
++	else
++		obs_canvas_render(window->canvas);
+ 
+ 	gs_set_linear_srgb(previous);
+ 
+diff --git a/src/docks/canvas-dock.cpp b/src/docks/canvas-dock.cpp
+index 6d3da92..09aeabf 100644
+--- a/src/docks/canvas-dock.cpp
++++ b/src/docks/canvas-dock.cpp
+@@ -366,7 +366,10 @@ void CanvasDock::LoadUI()
+ 
+ 	preview->show();
+ 	connect(preview, &OBSQTDisplay::DisplayCreated,
+-		[this]() { obs_display_add_draw_callback(preview->GetDisplay(), DrawPreview, this); });
++		[this]() {
++			obs_display_add_draw_callback(preview->GetDisplay(), DrawPreview, this);
++			obs_display_set_preview(preview->GetDisplay(), true); /* Floppa Studio: less work behind a game */
++		});
+ 
+ 	previewDisabledWidget = new QFrame;
+ 	auto lv = new QVBoxLayout;
+@@ -1195,7 +1198,10 @@ void CanvasDock::DrawPreview(void *data, uint32_t cx, uint32_t cy)
+ 	if (source) {
+ 		obs_source_video_render(source);
+ 	} else {
+-		obs_canvas_render(window->canvas);
++		if (obs_canvas_has_video(window->canvas))
++			obs_render_canvas_texture(window->canvas); /* Floppa Studio: the finished picture, not every source a second time */
++		else
++			obs_canvas_render(window->canvas);
+ 	}
+ 
+ 	gs_set_linear_srgb(previous);
+diff --git a/src/utils/widgets/projector.cpp b/src/utils/widgets/projector.cpp
+index 8fd7447..dc545b6 100644
+--- a/src/utils/widgets/projector.cpp
++++ b/src/utils/widgets/projector.cpp
+@@ -191,7 +191,10 @@ void OBSProjector::OBSRender(void *data, uint32_t cx, uint32_t cy)
+ 	startRegion(x, y, newCX, newCY, 0.0f, float(targetCX), 0.0f, float(targetCY));
+ 
+ 	if (canvas) {
+-		obs_canvas_render(canvas);
++		if (obs_canvas_has_video(canvas))
++			obs_render_canvas_texture(canvas); /* Floppa Studio: the finished picture, not every source a second time */
++		else
++			obs_canvas_render(canvas);
+ 	} else if (source) {
+ 		obs_source_video_render(source);
+ 	}

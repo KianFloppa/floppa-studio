@@ -1,0 +1,247 @@
+diff --git a/frontend/OBSApp.cpp b/frontend/OBSApp.cpp
+index b04b964..a5c426d 100644
+--- a/frontend/OBSApp.cpp
++++ b/frontend/OBSApp.cpp
+@@ -1172,7 +1172,11 @@ bool OBSApp::OBSInit()
+ 		&OBS::CrashHandler::applicationShutdownHandler);
+ 
+ 	connect(this, &QGuiApplication::applicationStateChanged, this,
+-		[this](Qt::ApplicationState state) { ResetHotkeyState(state == Qt::ApplicationActive); });
++		[this](Qt::ApplicationState state) {
++			ResetHotkeyState(state == Qt::ApplicationActive);
++			/* Floppa Studio: less work for the previews while a game is in front */
++			obs_set_previews_background(state != Qt::ApplicationActive);
++		});
+ 	ResetHotkeyState(applicationState() == Qt::ApplicationActive);
+ 
+ 
+diff --git a/frontend/components/VolumeMeter.cpp b/frontend/components/VolumeMeter.cpp
+index 7348cff..1cf68b8 100644
+--- a/frontend/components/VolumeMeter.cpp
++++ b/frontend/components/VolumeMeter.cpp
+@@ -332,7 +332,13 @@ VolumeMeter::VolumeMeter(QWidget *parent, obs_source_t *source)
+ 	if (!updateTimer) {
+ 		updateTimer = new QTimer(qApp);
+ 		updateTimer->setTimerType(Qt::PreciseTimer);
+-		updateTimer->start(16);
++		/* Floppa Studio: 10 times a second is enough while another program is in front */
++		auto pace = [](Qt::ApplicationState state) {
++			if (updateTimer)
++				updateTimer->start(state == Qt::ApplicationActive ? 16 : 100);
++		};
++		connect(qApp, &QGuiApplication::applicationStateChanged, updateTimer, pace);
++		pace(qApp->applicationState());
+ 	}
+ 
+ 	connect(updateTimer, &QTimer::timeout, this, [this]() {
+diff --git a/frontend/widgets/OBSBasic.cpp b/frontend/widgets/OBSBasic.cpp
+index 352e5d6..2f012ca 100644
+--- a/frontend/widgets/OBSBasic.cpp
++++ b/frontend/widgets/OBSBasic.cpp
+@@ -1159,6 +1159,7 @@ void OBSBasic::OBSInit()
+ 
+ 	auto addDisplay = [this](OBSQTDisplay *window) {
+ 		obs_display_add_draw_callback(window->GetDisplay(), OBSBasic::RenderMain, this);
++		obs_display_set_preview(window->GetDisplay(), true);
+ 
+ 		struct obs_video_info ovi;
+ 		if (obs_get_video_info(&ovi)) {
+@@ -1704,6 +1705,7 @@ void OBSBasic::changeEvent(QEvent *event)
+ {
+ 	if (event->type() == QEvent::WindowStateChange) {
+ 		QWindowStateChangeEvent *stateEvent = (QWindowStateChangeEvent *)event;
++		obs_set_previews_hidden(isMinimized());
+ 
+ 		if (isMinimized()) {
+ 			if (trayIcon && trayIcon->isVisible() && sysTrayMinimizeToTray()) {
+diff --git a/frontend/widgets/OBSBasic_MainControls.cpp b/frontend/widgets/OBSBasic_MainControls.cpp
+index 121d785..1a4c073 100644
+--- a/frontend/widgets/OBSBasic_MainControls.cpp
++++ b/frontend/widgets/OBSBasic_MainControls.cpp
+@@ -432,6 +432,7 @@ void OBSBasic::SetShowing(bool showing)
+ 			showHide->setText(QTStr("Basic.SystemTray.Show"));
+ 		}
+ 		QTimer::singleShot(0, this, &OBSBasic::hide);
++		obs_set_previews_hidden(true);
+ 
+ 		if (previewEnabled) {
+ 			EnablePreviewDisplay(false);
+@@ -446,6 +447,7 @@ void OBSBasic::SetShowing(bool showing)
+ 			showHide->setText(QTStr("Basic.SystemTray.Hide"));
+ 		}
+ 		QTimer::singleShot(0, this, &OBSBasic::show);
++		obs_set_previews_hidden(false);
+ 
+ 		if (previewEnabled) {
+ 			EnablePreviewDisplay(true);
+diff --git a/frontend/widgets/OBSBasic_StudioMode.cpp b/frontend/widgets/OBSBasic_StudioMode.cpp
+index ef1a7d6..7b1baa0 100644
+--- a/frontend/widgets/OBSBasic_StudioMode.cpp
++++ b/frontend/widgets/OBSBasic_StudioMode.cpp
+@@ -47,6 +47,7 @@ void OBSBasic::CreateProgramDisplay()
+ 
+ 	auto addDisplay = [this](OBSQTDisplay *window) {
+ 		obs_display_add_draw_callback(window->GetDisplay(), OBSBasic::RenderProgram, this);
++		obs_display_set_preview(window->GetDisplay(), true);
+ 
+ 		struct obs_video_info ovi;
+ 		if (obs_get_video_info(&ovi)) {
+diff --git a/libobs/obs-display.c b/libobs/obs-display.c
+index c5ddaf5..394b012 100644
+--- a/libobs/obs-display.c
++++ b/libobs/obs-display.c
+@@ -234,6 +234,27 @@ static inline void render_display_end()
+ 	gs_end_scene();
+ }
+ 
++/* Floppa Studio: a little less than 1/15 s, so the 4th frame at 60 FPS counts */
++#define PREVIEW_BACKGROUND_NS 62000000ULL
++static volatile bool previews_background = false;
++static volatile bool previews_hidden = false;
++
++void obs_display_set_preview(obs_display_t *display, bool preview)
++{
++	if (display)
++		display->is_preview = preview;
++}
++
++void obs_set_previews_background(bool background)
++{
++	os_atomic_set_bool(&previews_background, background);
++}
++
++void obs_set_previews_hidden(bool hidden)
++{
++	os_atomic_set_bool(&previews_hidden, hidden);
++}
++
+ void render_display(struct obs_display *display)
+ {
+ 	uint32_t cx, cy;
+@@ -242,6 +263,15 @@ void render_display(struct obs_display *display)
+ 	if (!display || !display->enabled)
+ 		return;
+ 
++	if (display->is_preview) {
++		if (os_atomic_load_bool(&previews_hidden))
++			return;
++		const uint64_t now = obs->video.video_time;
++		if (os_atomic_load_bool(&previews_background) && now - display->last_drawn < PREVIEW_BACKGROUND_NS)
++			return;
++		display->last_drawn = now;
++	}
++
+ 	/* -------------------------------------------- */
+ 
+ 	pthread_mutex_lock(&display->draw_info_mutex);
+diff --git a/libobs/obs-internal.h b/libobs/obs-internal.h
+index 326114d..f136d8f 100644
+--- a/libobs/obs-internal.h
++++ b/libobs/obs-internal.h
+@@ -301,6 +301,9 @@ struct obs_display {
+ 	pthread_mutex_t draw_info_mutex;
+ 	DARRAY(struct draw_callback) draw_callbacks;
+ 	bool use_clear_workaround;
++	/* Floppa Studio: a preview in the main window; drawn less often while another program is in front */
++	bool is_preview;
++	uint64_t last_drawn;
+ 
+ 	struct obs_display *next;
+ 	struct obs_display **prev_next;
+@@ -346,6 +349,10 @@ struct obs_core_video_mix {
+ 	gs_texture_t *output_texture;
+ 	enum gs_color_space render_space;
+ 	bool texture_rendered;
++	/* Floppa Studio: drawn in this frame / somebody showed this picture since it was drawn last / when that was */
++	bool fresh;
++	bool wanted;
++	uint64_t last_drawn;
+ 	bool textures_copied[NUM_TEXTURES];
+ 	bool texture_converted;
+ 	bool using_nv12_tex;
+diff --git a/libobs/obs-video.c b/libobs/obs-video.c
+index 13c22cb..d045cb1 100644
+--- a/libobs/obs-video.c
++++ b/libobs/obs-video.c
+@@ -145,7 +145,7 @@ static inline bool can_reuse_mix_texture(const struct obs_core_video_mix *mix, s
+ 			continue;
+ 		if (other->ovi.base_width != mix->ovi.base_width || other->ovi.base_height != mix->ovi.base_height)
+ 			continue;
+-		if (!other->texture_rendered)
++		if (!other->texture_rendered || !other->fresh)
+ 			continue;
+ 
+ 		*idx = i;
+@@ -202,6 +202,7 @@ static inline void render_main_texture(struct obs_core_video_mix *video)
+ 		obs_view_render(video->view);
+ 
+ 	video->texture_rendered = true;
++	video->fresh = true;
+ 
+ 	pthread_mutex_lock(&obs->data.draw_callbacks_mutex);
+ 
+@@ -916,13 +917,32 @@ static inline void output_frame(struct obs_core_video_mix *video)
+ 		video->cur_texture = 0;
+ }
+ 
++/* Floppa Studio: an extra canvas (vertical, Instagram) that no stream or recording uses and nobody looks at is drawn
++ * only 4 times a second instead of every frame. Not never: scene transitions end while they are drawn. */
++#define IDLE_CANVAS_NS 250000000ULL
++static inline bool skip_idle_canvas(struct obs_core_video_mix *mix)
++{
++	const uint64_t now = obs->video.video_time;
++	const bool wanted = mix->wanted;
++
++	mix->fresh = false;
++	if (!obs->data.main_canvas || mix->view == &obs->data.main_canvas->view || mix->was_active || wanted ||
++	    now - mix->last_drawn >= IDLE_CANVAS_NS) {
++		mix->wanted = false;
++		mix->last_drawn = now;
++		return false;
++	}
++	return true;
++}
++
+ static inline void output_frames(void)
+ {
+ 	pthread_mutex_lock(&obs->video.mixes_mutex);
+ 	for (size_t i = 0, num = obs->video.mixes.num; i < num; i++) {
+ 		struct obs_core_video_mix *mix = obs->video.mixes.array[i];
+ 		if (mix->view) {
+-			output_frame(mix);
++			if (!skip_idle_canvas(mix))
++				output_frame(mix);
+ 		} else {
+ 			obs->video.mixes.array[i] = NULL;
+ 			obs_free_video_mix(mix);
+diff --git a/libobs/obs.c b/libobs/obs.c
+index 0058e0c..e2ad86d 100644
+--- a/libobs/obs.c
++++ b/libobs/obs.c
+@@ -2178,6 +2178,8 @@ static void obs_render_canvas_texture_internal(obs_canvas_t *canvas, enum gs_ble
+ 	gs_eparam_t *param;
+ 
+ 	video = canvas->mix;
++	if (video)
++		video->wanted = true;
+ 	if (!video || !video->texture_rendered)
+ 		return;
+ 
+diff --git a/libobs/obs.h b/libobs/obs.h
+index dbc5ed3..dcef987 100644
+--- a/libobs/obs.h
++++ b/libobs/obs.h
+@@ -1050,6 +1050,13 @@ EXPORT void obs_display_remove_draw_callback(obs_display_t *display,
+ EXPORT void obs_display_set_enabled(obs_display_t *display, bool enable);
+ EXPORT bool obs_display_enabled(obs_display_t *display);
+ 
++/** Floppa Studio: marks a display as a preview in the main window (not a projector) */
++EXPORT void obs_display_set_preview(obs_display_t *display, bool preview);
++/** Floppa Studio: another program is in front, previews are drawn 15 times a second. Streams are never affected */
++EXPORT void obs_set_previews_background(bool background);
++/** Floppa Studio: the main window is minimized or in the tray, previews aren't drawn */
++EXPORT void obs_set_previews_hidden(bool hidden);
++
+ EXPORT void obs_display_set_background_color(obs_display_t *display, uint32_t color);
+ 
+ EXPORT void obs_display_size(obs_display_t *display, uint32_t *width, uint32_t *height);
