@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.9.5",
+    "notes": "Less work inside your game while you stream (Windows): Game Capture now takes one picture per stream frame by default, for example 60 a second instead of up to 120. If fast movement looks less smooth to you, untick \"Limit capture framerate\" in the Game Capture source."
+  },
+  {
     "version": "0.9.4",
     "notes": "Almost idle when you aren't live: while nothing streams, records or replays, the picture is drawn 15 times a second behind a game and 4 times while minimized, instead of 60, and browser sources slow down with it. The banner now has the music card's look: glow, round corners and a light over each new message (the old look is still in the list), and its settings are tidier: add up to 8 own messages with one button, and remove them again. The scene import from XSplit, Streamlabs and OBS Classic is gone; the import from OBS Studio stays.",
     "date": "2027-01-01"

@@ -1,0 +1,14 @@
+diff --git a/plugins/win-capture/game-capture.c b/plugins/win-capture/game-capture.c
+index c92a46b..6c9c9f9 100644
+--- a/plugins/win-capture/game-capture.c
++++ b/plugins/win-capture/game-capture.c
+@@ -2109,7 +2109,8 @@ static void game_capture_defaults(obs_data_t *settings)
+ 	obs_data_set_default_bool(settings, SETTING_CURSOR, true);
+ 	obs_data_set_default_bool(settings, SETTING_TRANSPARENCY, false);
+ 	obs_data_set_default_bool(settings, SETTING_PREMULTIPLIED_ALPHA, false);
+-	obs_data_set_default_bool(settings, SETTING_LIMIT_FRAMERATE, false);
++	/* Floppa Studio: one picture per stream frame is enough, two cost the game work (Kian, 2027-01-01) */
++	obs_data_set_default_bool(settings, SETTING_LIMIT_FRAMERATE, true);
+ 	obs_data_set_default_bool(settings, SETTING_CAPTURE_OVERLAYS, false);
+ 	obs_data_set_default_bool(settings, SETTING_ANTI_CHEAT_HOOK, true);
+ 	obs_data_set_default_int(settings, SETTING_HOOK_RATE, (int)HOOK_RATE_NORMAL);

@@ -54,5 +54,6 @@ uses it, while a preview or projector shows it, or while a plugin has a render c
 "draw a frame" signal from `Render`, so hardware accelerated browser sources get slower with it. Measured with a counting source in
 libobs: nothing live and minimized 60 -> 4 draws a second, behind a game 60 -> 15, live always 60.
 
-Still open, needs Kian's OK (game capture settings): without "Limit capture framerate" the hook copies up to 2 pictures per stream frame
-inside the game (120 a second at 60 FPS); with it 1.
+0.9.5 (patch 0041, Kian's OK 2027-01-01): "Limit capture framerate" is on by default. Without it the hook copies up to 2 pictures per
+stream frame inside the game (120 a second at 60 FPS); with it 1. Only the default in the settings changed, not the hook. FPS gain not
+measured yet; if clips look less smooth, set the default back to false. Windows only, so there is no Linux 0.9.5.
