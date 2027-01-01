@@ -1,7 +1,8 @@
 [
   {
     "version": "0.9.0",
-    "notes": "New source: Music playing now (native). It shows the song that plays on your PC with cover, title, artist, progress and time. Transparency for everything or only the background, effects like glow, moving bars and a turning record, hides by itself when the music is paused, and an ignore list for sites, apps and words."
+    "notes": "New source: Music playing now (native). It shows the song that plays on your PC with cover, title, artist, progress and time. Transparency for everything or only the background, effects like glow, moving bars and a turning record, hides by itself when the music is paused, and an ignore list for sites, apps and words.",
+    "date": "2027-01-01"
   },
   {
     "version": "0.8.9",
