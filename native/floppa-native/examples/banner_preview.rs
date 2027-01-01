@@ -12,7 +12,7 @@ fn main() {
     }
     for (n, shape) in [("wide", Shape::Wide), ("fit", Shape::Fit), ("compact", Shape::Compact), ("tall", Shape::Tall)] {
         for (l, look) in [("dark", Look::Dark), ("light", Look::Light), ("color", Look::Color)] {
-            for (i, c) in cards(&e, look, "AD", 640, shape, 0.5, 1.0).iter().enumerate() { save(c, format!("{dir}/shape-{n}-{l}-{i}.png")) }
+            for (i, c) in cards(&e, look, "AD", 640, shape, 0.5, 1.0, true).iter().enumerate() { save(c, format!("{dir}/shape-{n}-{l}-{i}.png")) }
         }
     }
     let (a, b) = (card(&e[0], Look::Dark, "AD", 640, 1.0).unwrap(), card(&e[1], Look::Dark, "", 640, 1.0).unwrap());

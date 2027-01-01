@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.9.4",
+    "notes": "Almost idle when you aren't live: while nothing streams, records or replays, the picture is drawn 15 times a second behind a game and 4 times while minimized, instead of 60, and browser sources slow down with it. The banner now has the music card's look: glow, round corners and a light over each new message (the old look is still in the list), and its settings are tidier: add up to 8 own messages with one button, and remove them again. The scene import from XSplit, Streamlabs and OBS Classic is gone; the import from OBS Studio stays."
+  },
+  {
     "version": "0.9.3",
     "notes": "The old input overlay plugin is gone: it read every key press and mouse movement on the PC from the start, even without a source, and looked for controllers all the time. Your scenes keep working, because Floppa Studio draws them itself now, with your own layout files too. Only controller overlays no longer react. The GPU number in the bottom bar is read every 5 seconds behind a game and not at all while minimized. Unused files and libraries are removed, also from your existing install.",
     "date": "2027-01-01"

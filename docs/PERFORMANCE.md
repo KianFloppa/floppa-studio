@@ -46,3 +46,13 @@ puts an old picture into a stream.
 - avdevice and avfilter were only loaded for `avdevice_register_all` (device inputs in Media Source, like lavfi or gdigrab). srt.dll and
   librist.dll have to stay: avformat links them.
 - GPU counter (`\\GPU Engine(*)`, all programs): 1 s in front, 5 s behind another program, none while minimized or in the tray.
+
+## Nothing live (0.9.4, 2027-01-01)
+
+Patch 0040: the main canvas follows the same rule as the extra ones (`skip_idle_canvas`): drawn every frame while an encoder or raw output
+uses it, while a preview or projector shows it, or while a plugin has a render callback on it; else every 250 ms. obs-browser sends its
+"draw a frame" signal from `Render`, so hardware accelerated browser sources get slower with it. Measured with a counting source in
+libobs: nothing live and minimized 60 -> 4 draws a second, behind a game 60 -> 15, live always 60.
+
+Still open, needs Kian's OK (game capture settings): without "Limit capture framerate" the hook copies up to 2 pictures per stream frame
+inside the game (120 a second at 60 FPS); with it 1.

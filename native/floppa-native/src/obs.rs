@@ -175,6 +175,11 @@ api! {
     obs_data_set_string: fn(*mut obs_data_t, *const c_char, *const c_char);
     obs_properties_add_group: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int, *mut obs_properties_t) -> *mut obs_property_t;
     obs_properties_create: fn() -> *mut obs_properties_t;
+    obs_properties_get_parent: fn(*mut obs_properties_t) -> *mut obs_properties_t;
+    obs_property_set_visible: fn(*mut obs_property_t, bool);
+    obs_property_name: fn(*mut obs_property_t) -> *const c_char;
+    obs_data_set_int: fn(*mut obs_data_t, *const c_char, i64);
+    obs_data_set_bool: fn(*mut obs_data_t, *const c_char, bool);
     obs_properties_add_int_slider: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int, c_int, c_int) -> *mut obs_property_t;
     obs_properties_add_list: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int, c_int) -> *mut obs_property_t;
     obs_property_list_add_int: fn(*mut obs_property_t, *const c_char, i64) -> usize;

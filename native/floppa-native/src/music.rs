@@ -108,6 +108,21 @@ fn blur(p: &mut Pixmap, r: usize) {
     }
 }
 
+/// A soft light in `color` around a shape, `pad` wide (also for the banner)
+pub(crate) fn glow(pm: &mut Pixmap, body: &tiny_skia::Path, color: u32, pad: f32) -> Option<()> {
+    let (w, h) = (pm.width(), pm.height());
+    // drawn small and blurred, then made big: soft, and quick
+    let k = 4.0;
+    let mut g = Pixmap::new((w as f32 / k).ceil() as u32, (h as f32 / k).ceil() as u32)?;
+    g.fill_path(body, &paint(rgb(color, 0.85)), FillRule::Winding, Transform::from_scale(1.0 / k, 1.0 / k), None);
+    blur(&mut g, ((pad / k / 3.0).round() as usize).max(1));
+    pm.draw_pixmap(0, 0, g.as_ref(), &PixmapPaint { quality: FilterQuality::Bilinear, ..Default::default() }, Transform::from_scale(k, k), None);
+    // only around it: a see-through box stays clear
+    let hole = Paint { blend_mode: tiny_skia::BlendMode::Clear, anti_alias: true, ..Default::default() };
+    pm.fill_path(body, &hole, FillRule::Winding, Transform::identity(), None);
+    Some(())
+}
+
 /// A picture for songs without a cover: a note on the color
 fn no_cover(s: u32, c: u32) -> Option<Pixmap> {
     let mut pm = Pixmap::new(s, s)?;
@@ -154,15 +169,7 @@ impl Card {
         let round = if o.shape == Shape::Strip { ch * 0.5 } else { u * 0.16 };
         let body = rrect(pad, pad, cw, ch, [round; 4])?;
         if pad > 0.0 {
-            // drawn small and blurred, then made big: soft, and quick
-            let k = 4.0;
-            let mut g = Pixmap::new((w as f32 / k).ceil() as u32, (h as f32 / k).ceil() as u32)?;
-            g.fill_path(&body, &paint(rgb(color, 0.85)), FillRule::Winding, Transform::from_scale(1.0 / k, 1.0 / k), None);
-            blur(&mut g, ((pad / k / 3.0).round() as usize).max(1));
-            pm.draw_pixmap(0, 0, g.as_ref(), &PixmapPaint { quality: FilterQuality::Bilinear, ..Default::default() }, Transform::from_scale(k, k), None);
-            // only around the card: a see-through box stays clear
-            let hole = Paint { blend_mode: tiny_skia::BlendMode::Clear, anti_alias: true, ..Default::default() };
-            pm.fill_path(&body, &hole, FillRule::Winding, id, None);
+            glow(&mut pm, &body, color, pad)?;
         }
         let mut mask = Mask::new(w, h)?;
         mask.fill_path(&body, FillRule::Winding, true, id);
@@ -339,7 +346,7 @@ fn slide(pm: &mut Pixmap, l: &Long, off: i32) {
     }
 }
 /// A light that runs over the card once, `k` from 0 to 1
-fn shine(pm: &mut Pixmap, b: (f32, f32, f32, f32), k: f32) {
+pub(crate) fn shine(pm: &mut Pixmap, b: (f32, f32, f32, f32), k: f32) {
     let w = pm.width() as usize;
     let wide = b.3.min(b.2) * 0.45;
     let mid = b.0 - b.3 - wide + (b.2 + b.3 * 2.0 + wide * 2.0) * k;
@@ -360,7 +367,7 @@ fn fade(pm: &mut Pixmap, a: f32) {
     for v in pm.data_mut() { *v = (*v as u32 * k >> 8) as u8 }
 }
 
-const SWEEP: f32 = 0.9;
+pub(crate) const SWEEP: f32 = 0.9;
 /// so often it is drawn while something moves
 const STEP: f32 = 1.0 / 30.5;
 

@@ -352,7 +352,7 @@ if (Test-Path $LocIni) {
 }
 # 0.9.3: scripts without a script engine, and FFmpeg's device and filter libraries: only avdevice_register_all used them
 # (patches/obs/0039). The app deletes them from older installs itself (FloppaRemoveOldFiles), names there and here alike
-foreach ($Gone in @('core/frontend-tools/data/scripts', 'bin/64bit/avdevice-62.dll', 'bin/64bit/avfilter-11.dll', 'core/obs-filters/data/LUTs',
+foreach ($Gone in @('core/frontend-tools/data/scripts', 'bin/64bit/avdevice-62.dll', 'bin/64bit/avfilter-11.dll', 'bin/64bit/Qt6Xml.dll', 'core/obs-filters/data/LUTs',
         'bin/64bit/imageformats/qicns.dll', 'bin/64bit/imageformats/qtga.dll', 'bin/64bit/imageformats/qwbmp.dll',
         'bin/64bit/imageformats/qtiff.dll', 'bin/64bit/platforms/qminimal.dll')) {
     $P = Join-Path $Out $Gone
