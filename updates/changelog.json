@@ -1,7 +1,8 @@
 [
   {
     "version": "0.9.1",
-    "notes": "Music playing now: the time is much bigger and bolder, and title and artist are bigger too, so everything stays readable when you make the card small in your scene. This is the new default, and a card you already use changes by itself: it keeps its width and gets a little taller."
+    "notes": "Music playing now: the time is much bigger and bolder, and title and artist are bigger too, so everything stays readable when you make the card small in your scene. This is the new default, and a card you already use changes by itself: it keeps its width and gets a little taller.",
+    "date": "2027-01-01"
   },
   {
     "version": "0.9.0",
