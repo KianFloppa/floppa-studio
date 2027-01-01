@@ -1,7 +1,8 @@
 [
   {
     "version": "0.9.4",
-    "notes": "Almost idle when you aren't live: while nothing streams, records or replays, the picture is drawn 15 times a second behind a game and 4 times while minimized, instead of 60, and browser sources slow down with it. The banner now has the music card's look: glow, round corners and a light over each new message (the old look is still in the list), and its settings are tidier: add up to 8 own messages with one button, and remove them again. The scene import from XSplit, Streamlabs and OBS Classic is gone; the import from OBS Studio stays."
+    "notes": "Almost idle when you aren't live: while nothing streams, records or replays, the picture is drawn 15 times a second behind a game and 4 times while minimized, instead of 60, and browser sources slow down with it. The banner now has the music card's look: glow, round corners and a light over each new message (the old look is still in the list), and its settings are tidier: add up to 8 own messages with one button, and remove them again. The scene import from XSplit, Streamlabs and OBS Classic is gone; the import from OBS Studio stays.",
+    "date": "2027-01-01"
   },
   {
     "version": "0.9.3",
