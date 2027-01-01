@@ -1,7 +1,7 @@
 {
  "/": {
   "date": "2027-01-01",
-  "hash": "aa54f122cdfbb0346e3906a6b0c131f05c4c92fef76e8950bb7a50779005d51f"
+  "hash": "3e21068769063b2e14cc59514901a3972212e038f62f1530ee15bbb1beff31c5"
  },
  "/anti-cheat/": {
   "date": "2026-12-27",
@@ -13,7 +13,7 @@
  },
  "/download/": {
   "date": "2027-01-01",
-  "hash": "0d328247bc92f864a169e2d8abf101cec5503f51b4dbfdd6c8a3e5a41ebc1c37"
+  "hash": "d6f61cd9e620da77158b59620ccb786b7c016c20eb761f81e103a509d4e9d2fb"
  },
  "/features/": {
   "date": "2027-01-01",
@@ -25,7 +25,7 @@
  },
  "/patch-notes/": {
   "date": "2027-01-01",
-  "hash": "484cffba4d5a9f1dcdc633a4fd22a7e61bbf4d380a902e56597a9f259b927447"
+  "hash": "4689da3e86613b697644208cb8ce6904f9618c7c162e18505d38d3d28c2fdedc"
  },
  "/privacy/": {
   "date": "2027-01-01",

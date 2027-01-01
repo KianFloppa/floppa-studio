@@ -1,7 +1,8 @@
 [
   {
     "version": "0.9.5",
-    "notes": "Less work inside your game while you stream (Windows): Game Capture now takes one picture per stream frame by default, for example 60 a second instead of up to 120. If fast movement looks less smooth to you, untick \"Limit capture framerate\" in the Game Capture source."
+    "notes": "Less work inside your game while you stream (Windows): Game Capture now takes one picture per stream frame by default, for example 60 a second instead of up to 120. If fast movement looks less smooth to you, untick \"Limit capture framerate\" in the Game Capture source.",
+    "date": "2027-01-01"
   },
   {
     "version": "0.9.4",
