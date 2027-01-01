@@ -1,7 +1,8 @@
 [
   {
     "version": "0.9.3",
-    "notes": "The old input overlay plugin is gone: it read every key press and mouse movement on the PC from the start, even without a source, and looked for controllers all the time. Your scenes keep working, because Floppa Studio draws them itself now, with your own layout files too. Only controller overlays no longer react. The GPU number in the bottom bar is read every 5 seconds behind a game and not at all while minimized. Unused files and libraries are removed, also from your existing install."
+    "notes": "The old input overlay plugin is gone: it read every key press and mouse movement on the PC from the start, even without a source, and looked for controllers all the time. Your scenes keep working, because Floppa Studio draws them itself now, with your own layout files too. Only controller overlays no longer react. The GPU number in the bottom bar is read every 5 seconds behind a game and not at all while minimized. Unused files and libraries are removed, also from your existing install.",
+    "date": "2027-01-01"
   },
   {
     "version": "0.9.2",

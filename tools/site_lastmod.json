@@ -1,7 +1,7 @@
 {
  "/": {
   "date": "2027-01-01",
-  "hash": "5ad0c8fffb7ec6ba9c78ca3b61abe69795d8c81440cb4b587cfbafdf2ce7f80e"
+  "hash": "9fbd2ef8c6c6e5663bae7fe9310bb11a9cb55ab5351c32561d2cf60dbd2e506d"
  },
  "/anti-cheat/": {
   "date": "2026-12-27",
@@ -13,11 +13,11 @@
  },
  "/download/": {
   "date": "2027-01-01",
-  "hash": "095958dc75b8f8c9100054179f7ad85f501357b89bd86f9242bf394e299816b4"
+  "hash": "b1b85266f40f8537709df9a2ef1f44ecadbed05c0f49f2a4f9b7c09872efcb39"
  },
  "/features/": {
-  "date": "2026-12-27",
-  "hash": "a7a84bb577eaf73b3f30794d3d6ba59f63ab3d23c430a032ceec03c60b2a0a7f"
+  "date": "2027-01-01",
+  "hash": "3c8fecb93062d21afebf9f3562ae0e6a4f53439c9d80035d44cea24400c582b7"
  },
  "/legal/": {
   "date": "2026-12-27",
@@ -25,18 +25,18 @@
  },
  "/patch-notes/": {
   "date": "2027-01-01",
-  "hash": "598c8a5f7ffc3e1d013006112ab0b456d9383425c7b656a049486234143bc74c"
+  "hash": "2eee5ad6c2a72f98211ed2a07b695ace3662f341d4a6a0de7da1dc27f8a40aa9"
  },
  "/privacy/": {
-  "date": "2026-12-27",
-  "hash": "a91d106070ade9adba4982db3119518ff3643e8cfa81e4e022c9bd1c5d31ae49"
+  "date": "2027-01-01",
+  "hash": "1edbf18a7ee99307470d3f6caa7deac5f2bec1c3e9a1734c2923a83632e264fe"
  },
  "/questions/": {
   "date": "2026-12-27",
   "hash": "7d3dddcd487dd01cb1424184b8885bba811569f30e51cc833c51aae0a9d7ccff"
  },
  "/vs-obs/": {
-  "date": "2026-12-27",
-  "hash": "805883498d9e84eaeabb2fbe27191738bdf08a987943fdb4d4661b0220e0d9d7"
+  "date": "2027-01-01",
+  "hash": "8a1566a8e190c8df4e0288588c8ff8d8a1ccc24af19ab823690040ed5119e506"
  }
 }
