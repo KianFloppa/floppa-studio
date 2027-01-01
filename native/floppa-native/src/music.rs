@@ -49,7 +49,7 @@ pub struct Setup {
 }
 impl Default for Setup {
     fn default() -> Setup {
-        Setup { shape: Shape::Wide, look: Look::Dark, color: 0, width: 560, opacity: 1.0, solid: 1.0, glow: true, bars: true, record: false, sweep: true, scroll: true, line: true, time: false,
+        Setup { shape: Shape::Wide, look: Look::Dark, color: 0, width: 560, opacity: 1.0, solid: 1.0, glow: true, bars: true, record: false, sweep: true, scroll: true, line: true, time: true,
             change: Change::SlideUp, speed: 0.6, hide: Some(5.0), show: 0.0, rules: Rules::default() }
     }
 }
@@ -208,6 +208,10 @@ impl Card {
             Shape::Tall => (ax + side - bar_w, ay + side + u * 0.34, bar_w),
         });
         if o.bars { room -= bar_w + u * if strip { 0.25 } else { 0.12 } }
+        // in the strip the time stands before the bars, with room for the longest it gets
+        let tiny = Style { face: Face::I6, px: u * if strip { 0.25 } else { 0.115 }, color: ink(quiet, 1.0), spacing: 0.0 };
+        let time_w = if o.time && s.len > 0.0 { text::width(&format!("{0} / {0}", clock(s.len)), tiny) } else { 0.0 };
+        let strip_time = (strip && time_w > 0.0).then(|| { let at = x + room; room -= time_w + u * 0.25; (at, pad + u * 0.6, tiny) });
         // the cover, or a record that turns
         let k = side / art.width() as f32;
         let quality = if k < 0.5 { FilterQuality::Bicubic } else { FilterQuality::Bilinear };
@@ -256,10 +260,9 @@ impl Card {
             put(&mut pm, x, ty, &text::fit(&line, big, room), big, edge);
         }
         if !strip && has { put(&mut pm, x, sy, &text::fit(&s.artist, small, room), small, edge) }
-        let tiny = Style { px: u * 0.115, ..small };
-        let time_w = if o.time && under { text::width(&format!("{0} / {0}", clock(s.len)), tiny) + u * 0.08 } else { 0.0 };
+        let time_w = if time_w > 0.0 { time_w + u * 0.08 } else { 0.0 };
         let (ly, lh, lw) = (if o.shape == Shape::Tall { ay + side + u * 0.7 } else { pad + u * 0.78 }, (u * 0.038).max(2.0), if o.shape == Shape::Tall { side } else { right - x });
-        let time = (o.time && under).then_some((x + lw, ly + lh / 2.0 + tiny.px * 0.36, tiny));
+        let time = strip_time.or((o.time && under).then_some((x + lw, ly + lh / 2.0 + tiny.px * 0.36, tiny)));
         // in the strip the line runs along the bottom
         let line = match (o.line && s.len > 0.0, strip) { (false, _) => None, (_, true) => Some((pad + ch * 0.5, pad + ch - u * 0.07, cw - ch, (u * 0.05).max(2.0))), _ => Some((x, ly, lw - time_w, lh)) };
         Some(Card { base: pm, long, disc, color: if main == 0x16161b && bright(color) { (color >> 1) & 0x7f7f7f } else { color }, quiet, edge, bars, line, time, body: (pad, pad, cw, ch) })
@@ -526,7 +529,7 @@ unsafe extern "C" fn height_of(data: *mut c_void) -> u32 { size(data).1 }
 unsafe extern "C" fn defaults(settings: *mut c_void) {
     let api = obs::api();
     for (k, v) in [(c"shape", 0), (c"look", 0), (c"color", 0), (c"width", 560), (c"see_through_all", 0), (c"see_through", 0), (c"change", 0), (c"speed", 600), (c"hide_after", 5), (c"show_for", 0)] { (api.obs_data_set_default_int)(settings, k.as_ptr(), v) }
-    for k in [c"glow", c"bars", c"sweep", c"scroll", c"line", c"hide", c"no_twitch", c"no_kick"] { (api.obs_data_set_default_bool)(settings, k.as_ptr(), true) }
+    for k in [c"glow", c"bars", c"sweep", c"scroll", c"line", c"time", c"hide", c"no_twitch", c"no_kick"] { (api.obs_data_set_default_bool)(settings, k.as_ptr(), true) }
 }
 unsafe extern "C" fn show_example(_: *mut c_void, _: *mut c_void, data: *mut c_void) -> bool {
     let _ = catch_unwind(AssertUnwindSafe(|| if let Some(Ok(mut st)) = source(data).map(|s| s.state.lock()) { st.example = Some(Instant::now()); st.news = u64::MAX }));
@@ -571,7 +574,7 @@ unsafe extern "C" fn properties(_: *mut c_void) -> *mut c_void {
         slide(p, c"see_through_all", c"Transparency of everything (%)", 0, 95, 1);
         slide(p, c"see_through", c"Transparency of the background (%)", 0, 100, 1);
         let p = group(c"g_effects", c"Effects");
-        for (k, l) in [(c"glow", c"Glow around it"), (c"bars", c"Moving bars while it plays"), (c"record", c"Cover turns like a record"), (c"sweep", c"Light runs over it at a new song"), (c"scroll", c"Long titles scroll"), (c"line", c"Progress line"), (c"time", c"Time (not in the strip)")] { tick(p, k, l) }
+        for (k, l) in [(c"glow", c"Glow around it"), (c"bars", c"Moving bars while it plays"), (c"record", c"Cover turns like a record"), (c"sweep", c"Light runs over it at a new song"), (c"scroll", c"Long titles scroll"), (c"line", c"Progress line"), (c"time", c"Time: where the song is and how long it goes")] { tick(p, k, l) }
         list(p, c"change", c"Comes and goes with", &mut CHANGES.iter().map(|c| c.0));
         slide(p, c"speed", c"Length of that (ms)", 200, 2000, 50);
         let p = group(c"g_hide", c"Hide by itself");
