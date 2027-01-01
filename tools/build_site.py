@@ -28,7 +28,6 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "updates"
 SRC = ROOT / "tools" / "site"
 HOST = "https://floppastudio.pages.dev"
-PATREON = "https://www.patreon.com/c/kianfloppa"
 IMPRINT = "https://mein.online-impressum.de/kianfloppa/"
 CONTACT = "https://floppaland.com/contact/"
 DISCORD = "https://discord.gg/eMkAEEGpPB"
@@ -115,7 +114,7 @@ def header(path):
 
 
 FOOTER = f"""<footer class="foot"><div class="wrap">
-<div id="kf-footer" data-by="Made by" data-links="Legal imprint|{IMPRINT};Privacy|/privacy/;Terms|/legal/;Floppa StreamChat|{STREAMCHAT};Source code|{GITHUB}" data-note="Only official download: floppastudio.pages.dev. Built from OBS Studio; not made by or connected with the OBS Project or Aitum."></div>
+<div id="kf-footer" data-by="Made by" data-links="Privacy|/privacy/;Terms|/legal/;Floppa StreamChat|{STREAMCHAT};Source code|{GITHUB}" data-note="Only official download: floppastudio.pages.dev. Built from OBS Studio; not made by or connected with the OBS Project or Aitum."></div>
 </div></footer>
 <script src="/assets/kf-footer.js?v={asset_v('kf-footer.js')}" defer></script>
 <script src="/now/count.js" defer></script>"""
@@ -250,11 +249,7 @@ def home():
 <img src="/streamchat.png" alt="Floppa StreamChat logo" width="72" height="72">
 <span class="companion-text"><b>Floppa StreamChat</b><span>Chat from Twitch, YouTube, Kick, TikTok and Instagram in one window. Its chat and your alerts show in Floppa Studio as native sources, no browser source needed. Made to go with Floppa Studio.</span></span>
 <span class="btn-line">Get Floppa StreamChat</span>
-</a></div>
-<div class="wrap"><div class="support">
-<p><b>Free, no ads, no account.</b> Made by KianFloppa. Support on Patreon means more time for Floppa Studio and my other game projects and content.</p>
-<a class="btn-line" href="{PATREON}" rel="noopener">Support on Patreon</a>
-</div></div>"""
+</a></div>"""
     page("/", "Floppa Studio: lean streaming app with multistream", SHORT, main, ld=[SITE_LD, APP_LD],
          extra_head=f'<meta name="msvalidate.01" content="{BING}">\n')
 
@@ -354,7 +349,6 @@ def download():
 </details>
 {check}
 <p class="small">Everything that is different from OBS Studio is on <a href="/vs-obs/">Floppa Studio vs OBS Studio</a>. Every version is in the <a href="/patch-notes/">patch notes</a>.</p>
-<p class="small">Floppa Studio is free. If it helps you, you can <a href="{PATREON}" rel="noopener">support it on Patreon</a>.</p>
 </div>"""
     page("/download/", "Download – Floppa Studio",
          "Download Floppa Studio for Windows for free, install it next to OBS, bring your scenes over, and what to click when SmartScreen warns you.",

@@ -1,42 +1,42 @@
 {
  "/": {
   "date": "2027-01-01",
-  "hash": "3e21068769063b2e14cc59514901a3972212e038f62f1530ee15bbb1beff31c5"
+  "hash": "c8a58889157b83ea273590307632f62b4453d1e2e7b9b086a281cb9b2268a78e"
  },
  "/anti-cheat/": {
-  "date": "2026-12-27",
-  "hash": "9a012a75f470a1c1b71ab1b69e40949f454a4656bd32c973a9c10bb4d3d8209a"
+  "date": "2027-01-01",
+  "hash": "979801af1ff786ceb2cc115ec2241ff4b0dcce2fbea2d1bb9255f733719e05d6"
  },
  "/contact/": {
-  "date": "2026-12-27",
-  "hash": "80e838c52910991113ef7df8d971c3f1a405c9b71b977287c85fb21636195a18"
+  "date": "2027-01-01",
+  "hash": "069ec331df2df9fcd78233c61413def640ac496857dc1177e1eb64d1eaa36d84"
  },
  "/download/": {
   "date": "2027-01-01",
-  "hash": "d6f61cd9e620da77158b59620ccb786b7c016c20eb761f81e103a509d4e9d2fb"
+  "hash": "685f004e5aa655f2cfc215f7940ba84837dd38eb16388b71661cb5d3c9e05122"
  },
  "/features/": {
   "date": "2027-01-01",
-  "hash": "3c8fecb93062d21afebf9f3562ae0e6a4f53439c9d80035d44cea24400c582b7"
+  "hash": "c7620ba31be9b047cc2650814d49de52a938a43e08c21a9d26fe77fdf18bf23f"
  },
  "/legal/": {
-  "date": "2026-12-27",
-  "hash": "0000ca26e34f6241211fa9da53d0a91b0e3da73bcd4c10ae1d8b4f547f38fbc5"
+  "date": "2027-01-01",
+  "hash": "ec379d19857766eeaace387125e95398861af43ea90e21679e39c0eb33b31c6f"
  },
  "/patch-notes/": {
   "date": "2027-01-01",
-  "hash": "4689da3e86613b697644208cb8ce6904f9618c7c162e18505d38d3d28c2fdedc"
+  "hash": "7a06370d66f043af5bc5da6958dac52a739b136ecbc7ee170a166a78f3ba7267"
  },
  "/privacy/": {
   "date": "2027-01-01",
-  "hash": "1edbf18a7ee99307470d3f6caa7deac5f2bec1c3e9a1734c2923a83632e264fe"
+  "hash": "740fc47f88954a5c0fc8278ee19c8a0ec37cfb4f2c95419d37f2b810d39c7c15"
  },
  "/questions/": {
-  "date": "2026-12-27",
-  "hash": "7d3dddcd487dd01cb1424184b8885bba811569f30e51cc833c51aae0a9d7ccff"
+  "date": "2027-01-01",
+  "hash": "53a8fbfce37f0a0270fef4788202ff50eab2b1bd73d6dee260c7298e03a9b61c"
  },
  "/vs-obs/": {
   "date": "2027-01-01",
-  "hash": "8a1566a8e190c8df4e0288588c8ff8d8a1ccc24af19ab823690040ed5119e506"
+  "hash": "f6e1ffc864b84e3ccbca8e012b4d13bbdfa16e10f708e87c6e85a9b88d4bb58e"
  }
 }
