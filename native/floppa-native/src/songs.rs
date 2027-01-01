@@ -354,17 +354,17 @@ mod system {
         let info = s.GetPlaybackInfo()?;
         let playing = match info.PlaybackStatus()? { Is::Playing => true, Is::Paused => false, _ => return Ok(None) };
         let m = s.TryGetMediaPropertiesAsync()?.join()?;
-        let app = app(&s.SourceAppUserModelId()?.to_string());
-        let (title, artist) = (clean(&m.Title()?.to_string()), clean(&m.Artist()?.to_string()));
+        let app = app(&s.SourceAppUserModelId()?.to_string_lossy());
+        let (title, artist) = (clean(&m.Title()?.to_string_lossy()), clean(&m.Artist()?.to_string_lossy()));
         let rate = info.PlaybackRate().and_then(|r| r.Value()).ok().filter(|r| r.is_finite() && *r > 0.0).unwrap_or(1.0).min(16.0);
         let (mut pos, mut len) = (0.0, 0.0);
         if let Ok(t) = s.GetTimelineProperties() {
             let secs = |d: i64| d as f64 / 1e7;
-            pos = secs(t.Position()?.Duration).max(0.0);
-            len = secs(t.EndTime()?.Duration).clamp(0.0, 3.6e6);
+            pos = secs(t.Position()?.duration).max(0.0);
+            len = secs(t.EndTime()?.duration).clamp(0.0, 3.6e6);
             // the position is from the moment the player last said it (100 ns since 1601)
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
-            let old = now - (secs(t.LastUpdatedTime()?.UniversalTime) - 11_644_473_600.0);
+            let old = now - (secs(t.LastUpdatedTime()?.universal_time) - 11_644_473_600.0);
             if playing && (0.0..86_400.0).contains(&old) { pos += old * rate }
         }
         // the cover comes a moment after the title, so an empty one isn't kept
