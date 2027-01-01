@@ -1,7 +1,8 @@
 [
   {
     "version": "0.9.6",
-    "notes": "StreamChat chat on your stream: all emotes and badges show. Emotes whose size was already known, for example from 7TV, and picture badges could stay empty gaps. A picture that didn't load the first time is now tried again by itself."
+    "notes": "StreamChat chat on your stream: all emotes and badges show. Emotes whose size was already known, for example from 7TV, and picture badges could stay empty gaps. A picture that didn't load the first time is now tried again by itself.",
+    "date": "2027-01-02"
   },
   {
     "version": "0.9.5",
