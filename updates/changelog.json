@@ -1,7 +1,8 @@
 [
   {
     "version": "0.9.2",
-    "notes": "Less work for your PC while you play. The vertical and Instagram previews no longer draw everything a second time, extra canvases that no stream or recording uses are drawn only 4 times a second, and while another program is in front the previews run at 15 FPS and the volume meters at 10. Minimized or in the tray, the previews stop completely. Streams, recordings and projectors keep their full FPS."
+    "notes": "Less work for your PC while you play. The vertical and Instagram previews no longer draw everything a second time, extra canvases that no stream or recording uses are drawn only 4 times a second, and while another program is in front the previews run at 15 FPS and the volume meters at 10. Minimized or in the tray, the previews stop completely. Streams, recordings and projectors keep their full FPS.",
+    "date": "2027-01-01"
   },
   {
     "version": "0.9.1",
