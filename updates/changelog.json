@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.9.1",
+    "notes": "Music playing now: the time is much bigger and bolder, and title and artist are bigger too, so everything stays readable when you make the card small in your scene. This is the new default, and a card you already use changes by itself: it keeps its width and gets a little taller."
+  },
+  {
     "version": "0.9.0",
     "notes": "New source: Music playing now (native). It shows the song that plays on your PC with cover, title, artist, progress and time. Transparency for everything or only the background, effects like glow, moving bars and a turning record, hides by itself when the music is paused, and an ignore list for sites, apps and words.",
     "date": "2027-01-01"

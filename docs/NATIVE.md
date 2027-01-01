@@ -153,3 +153,5 @@ Sites come from the browser (`xesam:url`, or the site that Chromium writes as th
 browser's name, a site's name at the end of the title ("... - Twitch") and words work. youtube.com doesn't mean music.youtube.com.
 The bars are decoration, they don't listen to the sound. Nothing is drawn while it is hidden or in a scene nobody sees.
 Preview: `cargo run --release --example music_preview -- folder [cover.png]`, `-- --listen` prints what plays.
+0.9.1 (2027-01-01): Kian scales the card to about a third in his scene, where the time was unreadable. The card is now 0.27 of its width high
+(was 0.235), the time 0.2 of the height (was 0.115), bold and in the title's color. Check changes at 188 pixels width too, not only full size.

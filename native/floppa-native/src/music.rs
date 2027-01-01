@@ -58,7 +58,7 @@ impl Setup {
     fn pad(&self) -> f32 { if self.glow && self.look != Look::Text { (self.width as f32 * 0.045).round() } else { 0.0 } }
     fn card(&self) -> (f32, f32) {
         let w = self.width as f32;
-        match self.shape { Shape::Wide => (w, (w * 0.235).round()), Shape::Strip => (w, (w * 0.115).round()), Shape::Tall => ((w * 0.55).round(), (w * 0.76).round()) }
+        match self.shape { Shape::Wide => (w, (w * 0.27).round()), Shape::Strip => (w, (w * 0.115).round()), Shape::Tall => ((w * 0.55).round(), (w * 0.76).round()) }
     }
     pub fn size(&self) -> (u32, u32) { let (c, p) = (self.card(), self.pad()); ((c.0 + p * 2.0) as u32, (c.1 + p * 2.0) as u32) }
 }
@@ -203,13 +203,18 @@ impl Card {
         let (x, mut room) = if o.shape == Shape::Tall { (ax + 1.0, side - 2.0) } else { (ax + side + u * if strip { 0.24 } else { 0.17 }, 0.0) };
         if room == 0.0 { room = right - x }
         let bars = o.bars.then(|| match o.shape {
-            Shape::Wide => (right - bar_w, pad + u * 0.43, bar_w),
+            Shape::Wide => (right - bar_w, pad + u * if (o.line || o.time) && s.len > 0.0 { 0.35 } else { 0.43 }, bar_w),
             Shape::Strip => (right - bar_w, pad + u * 0.72, bar_w),
             Shape::Tall => (ax + side - bar_w, ay + side + u * 0.34, bar_w),
         });
         if o.bars { room -= bar_w + u * if strip { 0.25 } else { 0.12 } }
         // in the strip the time stands before the bars, with room for the longest it gets
-        let tiny = Style { face: Face::I6, px: u * if strip { 0.25 } else { 0.115 }, color: ink(quiet, 1.0), spacing: 0.0 };
+        // the time is as readable as the title: the card is often made small in the scene, and the numbers were the first to go (0.9.1)
+        let mut tiny = Style { face: Face::I8, px: u * match o.shape { Shape::Wide => 0.2, Shape::Strip => 0.31, Shape::Tall => 0.175 }, color: ink(main, 1.0), spacing: 0.0 };
+        let full = text::width(&format!("{0} / {0}", clock(s.len)), tiny);
+        // hours are longer: the line next to them keeps some room
+        let most = if o.shape == Shape::Tall { side } else { right - x } * if strip { 0.4 } else { 0.6 };
+        if full > most { tiny.px *= most / full }
         let time_w = if o.time && s.len > 0.0 { text::width(&format!("{0} / {0}", clock(s.len)), tiny) } else { 0.0 };
         let strip_time = (strip && time_w > 0.0).then(|| { let at = x + room; room -= time_w + u * 0.25; (at, pad + u * 0.6, tiny) });
         // the cover, or a record that turns
@@ -238,10 +243,10 @@ impl Card {
         };
         let under = !strip && (o.line || o.time) && s.len > 0.0;
         let has = !s.artist.is_empty();
-        let big = Style { face: Face::I8, px: u * if strip { 0.33 } else { 0.185 }, color: ink(main, 1.0), spacing: 0.0 };
-        let small = Style { face: Face::I6, px: u * if strip { 0.29 } else { 0.145 }, color: ink(quiet, 1.0), spacing: 0.0 };
+        let big = Style { face: Face::I8, px: u * match o.shape { Shape::Wide => 0.215, Shape::Strip => 0.33, Shape::Tall => 0.185 }, color: ink(main, 1.0), spacing: 0.0 };
+        let small = Style { face: Face::I6, px: u * match o.shape { Shape::Wide => 0.165, Shape::Strip => 0.29, Shape::Tall => 0.145 }, color: ink(quiet, 1.0), spacing: 0.0 };
         let (ty, sy) = match o.shape {
-            Shape::Wide if under => (pad + u * 0.37, pad + u * 0.59),
+            Shape::Wide if under => (pad + u * 0.315, pad + u * 0.55),
             Shape::Wide => (pad + u * if has { 0.48 } else { 0.56 }, pad + u * 0.72),
             Shape::Strip => (pad + u * 0.62, pad + u * 0.62),
             Shape::Tall => (ay + side + u * 0.3, ay + side + u * 0.52),
@@ -261,7 +266,7 @@ impl Card {
         }
         if !strip && has { put(&mut pm, x, sy, &text::fit(&s.artist, small, room), small, edge) }
         let time_w = if time_w > 0.0 { time_w + u * 0.08 } else { 0.0 };
-        let (ly, lh, lw) = (if o.shape == Shape::Tall { ay + side + u * 0.7 } else { pad + u * 0.78 }, (u * 0.038).max(2.0), if o.shape == Shape::Tall { side } else { right - x });
+        let (ly, lh, lw) = (if o.shape == Shape::Tall { ay + side + u * 0.72 } else { pad + u * 0.78 }, (u * 0.045).max(2.0), if o.shape == Shape::Tall { side } else { right - x });
         let time = strip_time.or((o.time && under).then_some((x + lw, ly + lh / 2.0 + tiny.px * 0.36, tiny)));
         // in the strip the line runs along the bottom
         let line = match (o.line && s.len > 0.0, strip) { (false, _) => None, (_, true) => Some((pad + ch * 0.5, pad + ch - u * 0.07, cw - ch, (u * 0.05).max(2.0))), _ => Some((x, ly, lw - time_w, lh)) };
