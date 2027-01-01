@@ -629,12 +629,15 @@ pub(crate) struct Calls {
     pub render: unsafe extern "C" fn(*mut c_void, *mut c_void),
 }
 
-pub(crate) fn register_source(id: &'static std::ffi::CStr, icon: std::ffi::c_int, c: Calls) {
+pub(crate) fn register_source(id: &'static std::ffi::CStr, icon: std::ffi::c_int, c: Calls) { register_with(id, icon, c, 0) }
+/// Works in scenes that have it, but isn't in the list of new sources
+pub(crate) fn register_hidden_source(id: &'static std::ffi::CStr, icon: std::ffi::c_int, c: Calls) { register_with(id, icon, c, obs::OBS_SOURCE_CAP_DISABLED) }
+fn register_with(id: &'static std::ffi::CStr, icon: std::ffi::c_int, c: Calls, flags: u32) {
     // every other field of obs_source_info is an empty pointer or zero
     let mut info: obs::obs_source_info = unsafe { std::mem::zeroed() };
     info.id = id.as_ptr();
     info.type_ = obs::OBS_SOURCE_TYPE_INPUT;
-    info.output_flags = obs::OBS_SOURCE_VIDEO | obs::OBS_SOURCE_CUSTOM_DRAW;
+    info.output_flags = obs::OBS_SOURCE_VIDEO | obs::OBS_SOURCE_CUSTOM_DRAW | flags;
     info.get_name = Some(c.name);
     info.create = Some(c.create);
     info.destroy = Some(c.destroy);

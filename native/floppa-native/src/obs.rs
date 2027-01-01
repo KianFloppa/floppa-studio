@@ -48,6 +48,7 @@ pub const OBS_EFFECT_DEFAULT: c_int = 0;
 pub const OBS_SOURCE_TYPE_INPUT: c_int = 0;
 pub const OBS_SOURCE_VIDEO: u32 = 1 << 0;
 pub const OBS_SOURCE_CUSTOM_DRAW: u32 = 1 << 3;
+pub const OBS_SOURCE_CAP_DISABLED: u32 = 1 << 10;
 pub const OBS_ICON_TYPE_BROWSER: c_int = 12;
 pub const OBS_ICON_TYPE_IMAGE: c_int = 1;
 pub const OBS_COMBO_FORMAT_STRING: c_int = 3;

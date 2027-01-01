@@ -184,7 +184,7 @@ $Report | ForEach-Object { Write-Host $_ }
 EndStep
 
 # --- 3b. Extra plugins (official release zips of GPL-2.0 plugins, pinned in floppa.json) ------------------------
-# Floppa Input Overlay (Kian's own) and Spout2 output (Off World Live, signed by them).
+# Spout2 output (Off World Live, signed by them). Floppa Input Overlay went in 0.9.3: floppa-native draws its sources.
 Step 'Extra plugins'
 New-Item -ItemType Directory -Path (Join-Path $Out 'plugins') -Force | Out-Null
 foreach ($P in $Spec.plugins) {
@@ -350,7 +350,9 @@ if (Test-Path $LocIni) {
     $Ini = [regex]::Replace($Ini, '(?m)^(\[en-US\]\s*\r?\nName=).*$', '${1}English')
     Set-Content $LocIni $Ini -NoNewline
 }
-foreach ($Gone in @('plugins/input-overlay/io_client', 'core/obs-filters/data/LUTs',
+# 0.9.3: scripts without a script engine, and FFmpeg's device and filter libraries: only avdevice_register_all used them
+# (patches/obs/0039). The app deletes them from older installs itself (FloppaRemoveOldFiles), names there and here alike
+foreach ($Gone in @('core/frontend-tools/data/scripts', 'bin/64bit/avdevice-62.dll', 'bin/64bit/avfilter-11.dll', 'core/obs-filters/data/LUTs',
         'bin/64bit/imageformats/qicns.dll', 'bin/64bit/imageformats/qtga.dll', 'bin/64bit/imageformats/qwbmp.dll',
         'bin/64bit/imageformats/qtiff.dll', 'bin/64bit/platforms/qminimal.dll')) {
     $P = Join-Path $Out $Gone

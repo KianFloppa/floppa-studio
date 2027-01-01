@@ -34,3 +34,15 @@ Found by reading OBS 33.0.3 and Aitum 1.2.6; patches/obs/0038 and patches/aitum/
 
 Two mixes with the same view share their picture only when it was drawn in the same frame (`fresh`), so a skipped canvas never
 puts an old picture into a stream.
+
+## Input hook and GPU counter (0.9.3, 2027-01-01)
+
+- The input-overlay plugin (1.0.0) called `uiohook::start()` in `obs_module_load`: `SetWindowsHookEx` for keyboard and mouse on a
+  time-critical thread, so every mouse report of the PC went through it, plus an SDL thread for controllers. Nobody needed a source for
+  that. Removed from floppa.json; floppa-native registers the plugin's source id `input-overlay` (hidden in Add Source) and draws the
+  person's own picture and layout file, or the built-in layout of the same name when the files are gone. All 65 presets of the plugin's
+  repo load (`cargo run --release --example old_overlay_check -- <presets> <out>`). Controller parts are drawn but don't react.
+- The update zip only adds files. What is dropped from the package has to be added to `FloppaRemoveOldFiles` (patches/obs/0039) too.
+- avdevice and avfilter were only loaded for `avdevice_register_all` (device inputs in Media Source, like lavfi or gdigrab). srt.dll and
+  librist.dll have to stay: avformat links them.
+- GPU counter (`\\GPU Engine(*)`, all programs): 1 s in front, 5 s behind another program, none while minimized or in the tray.

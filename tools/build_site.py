@@ -397,7 +397,7 @@ def features():
 <h2 id="spout">Spout2 output built in</h2>
 <p>Share the Floppa Studio picture with other apps on the same PC over Spout2, with no delay and no extra encoding, for example for a VTuber app, a second program or a projector tool. It's the official Off World Live plugin {SPOUT_VER}, signed by them and checked during every build. Tools &gt; Spout Output Settings.</p>
 <h2 id="input-overlay">Input overlay built in</h2>
-<p>Floppa Input Overlay shows your keyboard, mouse and controller on stream. It's built in, so the source works without installing a plugin. It reads your keys through Windows' normal input functions, only on your PC, and never touches a game.</p>
+<p>The input overlay shows your keyboard and mouse on stream. It's drawn by Floppa Studio itself, so there is nothing to install, and it uses no keyboard or mouse hook: it only looks which keys are down while the source is shown, only on your PC, and never touches a game. Scenes made with the input-overlay plugin keep working with your own layout files. Controllers are not shown.</p>
 <h2 id="taken-out">What is different from OBS Studio</h2>
 <p>What is built in, what is taken out and why is explained on <a href="/vs-obs/">Floppa Studio vs OBS Studio</a>.</p>
 {diff_table()}
@@ -474,7 +474,7 @@ def vs_obs():
 <ul class="ticks">
 <li><b>Multistream and vertical canvas</b><span>From Aitum Stream Suite {AITUM_VER}, built together with Floppa Studio, without its online parts and ads.</span></li>
 <li><b>Stream alerts and chat, native</b><span>Drawn by Floppa Studio itself from <a href="{STREAMCHAT}" rel="noopener">Floppa StreamChat</a>, instead of browser sources that each run a web browser while you play (<a href="/features/#native">details</a>).</span></li>
-<li><b>Input overlay and Spout2</b><span>Floppa Input Overlay, and the official Off World Live plugin {SPOUT_VER}.</span></li>
+<li><b>Input overlay and Spout2</b><span>Keyboard and mouse on stream, and the official Off World Live plugin {SPOUT_VER}.</span></li>
 <li><b>Updater and import from OBS</b><span>Updates with a progress window, and your OBS scenes, profiles and stream keys in one step.</span></li>
 </ul>
 <p>They update together with the app, so a new version never leaves a plugin behind.</p>
@@ -597,7 +597,7 @@ def privacy():
 <h2>3. The download</h2>
 <p>The zip file is too big for this website, so it is delivered by GitHub, Inc. (San Francisco, USA) from the project's GitHub releases. GitHub then processes your IP address and request in the same way, under its own privacy statement.</p>
 <h2>4. The app</h2>
-<p>Floppa Studio runs on your PC and keeps its settings, scenes, stream keys and logs in its own folder. The built-in input overlay reads your keyboard, mouse and controller only on your PC, to draw them on your stream; nothing of it leaves your PC except in the picture you stream. It has no telemetry and no crash or log uploads. Once per start it reads the newest version number from this website (the file release.json, on Linux linux.json), sends nothing about you, and tells you when a new version is out. Otherwise it connects to the internet only for what you set up: the streaming services you send to, browser sources and docks you add, and the bandwidth test if you run it. When you open <b>Help &gt; About</b>, it loads the list of OBS supporters from obsproject.com, like OBS Studio does.</p>
+<p>Floppa Studio runs on your PC and keeps its settings, scenes, stream keys and logs in its own folder. The built-in input overlay reads your keyboard and mouse only on your PC, to draw them on your stream; nothing of it leaves your PC except in the picture you stream. It has no telemetry and no crash or log uploads. Once per start it reads the newest version number from this website (the file release.json, on Linux linux.json), sends nothing about you, and tells you when a new version is out. Otherwise it connects to the internet only for what you set up: the streaming services you send to, browser sources and docks you add, and the bandwidth test if you run it. When you open <b>Help &gt; About</b>, it loads the list of OBS supporters from obsproject.com, like OBS Studio does.</p>
 <h2>5. Links to other sites</h2>
 <p>Links to GitHub, Patreon, Discord, my other sites and the imprint provider send nothing until you click them. Then their own privacy policies apply.</p>
 <h2>6. Email</h2>

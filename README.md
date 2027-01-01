@@ -27,7 +27,7 @@ Floppa Studio is not made by or connected with the OBS Project or Aitum. Both pr
 | Aitum: version check to api.aitum.tv (sent the install ID, showed partner ads) | yes | taken out |
 | Aitum: online docks (chat, activity, info, portal, overlays from chat.aitumsuite.tv) | yes | taken out, each was a hidden Chromium page |
 | Twitch/YouTube account login | yes | not included (needs the OBS Project's private app keys); stream keys work as usual |
-| Input overlay (keys, mouse, controller on stream) | plugin to install | built in ([Floppa Input Overlay](https://github.com/KianFloppa/floppa-input-overlay)) |
+| Input overlay (keys and mouse on stream) | plugin to install | built in, drawn natively without input hooks |
 | Spout2 output (share the picture with other apps) | plugin to install | built in (official [Off World Live plugin](https://github.com/Off-World-Live/obs-spout2-plugin), signed by them) |
 | Program name, texts, icon | OBS | `FloppaStudio.exe`, Floppa Studio texts in English, own icon |
 | Compiler settings | RelWithDebInfo | Release: full inlining, whole-program optimization (/GL, /LTCG), /OPT:REF,ICF |

@@ -24,8 +24,9 @@ ours = [src('Keys', 'floppa_input_overlay', {'mouse': 1}), src('Talking', 'flopp
         src('Chat', 'floppa_streamchat_chat'), src('Alerts', 'floppa_stream_alerts'),
         {'name': 'Text', 'id': 'text_ft2_source', 'versioned_id': 'text_ft2_source_v2',
          'settings': {'text': 'FLOPPA TEXT', 'font': {'face': 'DejaVu Sans', 'size': 96, 'style': 'Bold', 'flags': 1}}},
+        src('OldKeys', 'input-overlay', {'io.overlay_image': 'C:/overlays/wasd.png', 'io.layout_file': 'C:/overlays/wasd-minimal.json'}),
         src('Web', 'browser_source', {'url': 'data:text/html,<body style="margin:0;background:red;color:white;font-size:90px">BROWSER WORKS</body>', 'width': 600, 'height': 300})]
-places = [(20, 640), (900, 700), (20, 20), (900, 20), (20, 140), (20, 300)]
+places = [(20, 640), (900, 700), (20, 20), (900, 20), (20, 140), (1250, 20), (20, 300)]
 items = [{'name': s['name'], 'id': i + 1, 'visible': True, 'pos': {'x': p[0], 'y': p[1]}} for i, (s, p) in enumerate(zip(ours, places))]
 scene = src('Scene', 'scene', {'items': items, 'id_counter': len(items)})
 json.dump({'name': 'Test', 'current_scene': 'Scene', 'current_program_scene': 'Scene', 'scene_order': [{'name': 'Scene'}],

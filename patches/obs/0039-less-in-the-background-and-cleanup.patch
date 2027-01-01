@@ -1,0 +1,157 @@
+diff --git a/frontend/OBSApp.cpp b/frontend/OBSApp.cpp
+index a5c426d..1900898 100644
+--- a/frontend/OBSApp.cpp
++++ b/frontend/OBSApp.cpp
+@@ -34,6 +34,7 @@
+ #include <QCheckBox>
+ #include <QDesktopServices>
+ #if defined(_WIN32) || defined(ENABLE_SPARKLE_UPDATER)
++#include <QDir>
+ #include <QFile>
+ #endif
+ 
+@@ -1880,8 +1881,37 @@ void OBSApp::addLogLine(int logLevel, const QString &message)
+ 	emit logLineAdded(logLevel, message);
+ }
+ 
++/* Floppa Studio: an update only adds and replaces files, so what is gone from the app is deleted here, before any plugin
++ * loads. Only exact names that came with the app. */
++static void FloppaRemoveOldFiles()
++{
++#ifdef _WIN32
++	const QDir bin(QCoreApplication::applicationDirPath());
++	const QDir root(bin.absoluteFilePath("../.."));
++	if (!root.exists("FloppaStudio.exe") && !root.exists("base.txt"))
++		return; /* not an installed Floppa Studio */
++	/* the old input overlay plugin: floppa-native draws its sources now, without a keyboard and mouse hook */
++	if (root.exists("plugins/input-overlay/input-overlay.dll")) {
++		const bool gone = QFile::remove(root.filePath("plugins/input-overlay/input-overlay.dll"));
++		/* only what came with it: somebody may keep own layouts in this folder */
++		for (const char *file : {"SDL3.dll", "uiohook.dll", "data/example.html", "data/mouse_highlight.html"})
++			QFile::remove(root.filePath(QStringLiteral("plugins/input-overlay/") + file));
++		for (const char *dir : {"data/overlay_render", "data/locale"})
++			QDir(root.filePath(QStringLiteral("plugins/input-overlay/") + dir)).removeRecursively();
++		root.rmdir("plugins/input-overlay/data"); /* these two only go when they are empty */
++		root.rmdir("plugins/input-overlay");
++		blog(LOG_INFO, "Old input-overlay plugin %s", gone ? "removed" : "could not be removed");
++	}
++	QDir(root.filePath("core/frontend-tools/data/scripts")).removeRecursively();
++	for (const char *file : {"avdevice-62.dll", "avfilter-11.dll"})
++		QFile::remove(bin.filePath(file));
++#endif
++}
++
+ void OBSApp::loadAppModules()
+ {
++	FloppaRemoveOldFiles();
++
+ 	using PluginMode = OBS::PluginManager::Mode;
+ 	PluginMode mode = disable_3p_plugins ? PluginMode::CoreOnly : PluginMode::Full;
+ 	pluginManager_->setPluginMode(mode);
+diff --git a/frontend/widgets/OBSBasicStatusBar.cpp b/frontend/widgets/OBSBasicStatusBar.cpp
+index 1115f8e..a8ec925 100644
+--- a/frontend/widgets/OBSBasicStatusBar.cpp
++++ b/frontend/widgets/OBSBasicStatusBar.cpp
+@@ -353,6 +353,8 @@ namespace {
+ std::atomic<int> floppaGpuTotal{-1};
+ std::atomic<int> floppaGpuOwn{-1};
+ std::atomic<bool> floppaGpuRun{false};
++/* seconds between two looks: 1 while Floppa Studio is in front, 5 behind a game, 0 (none) minimized or in the tray */
++std::atomic<int> floppaGpuEvery{1};
+ 
+ void floppa_gpu_loop()
+ {
+@@ -360,8 +362,17 @@ void floppa_gpu_loop()
+ 	PDH_HQUERY query = nullptr;
+ 	PDH_HCOUNTER counter = nullptr;
+ 	int age = 0;
++	int waited = 0;
+ 	std::vector<BYTE> buf;
+ 	while (floppaGpuRun) {
++		/* asking Windows about every program's use of the graphics card costs time in the driver */
++		const int every = floppaGpuEvery;
++		if (query && (every == 0 || ++waited < every)) {
++			std::this_thread::sleep_for(std::chrono::seconds(1));
++			++age;
++			continue;
++		}
++		waited = 0;
+ 		if (!query || ++age > 30) { /* new programs get new counters, so the list is made again now and then */
+ 			if (query)
+ 				PdhCloseQuery(query);
+@@ -433,6 +444,10 @@ struct FloppaGpuThread {
+ static QString FloppaSystemStats(QString &tip)
+ {
+ 	static FloppaGpuThread gpuThread;
++	QWidget *window = App()->GetMainWindow();
++	floppaGpuEvery = !window || !window->isVisible() || window->isMinimized()                ? 0
++			 : App()->applicationState() == Qt::ApplicationActive ? 1
++									      : 5;
+ 	QString text;
+ 	const int gpu = floppaGpuTotal;
+ 	if (gpu >= 0)
+diff --git a/plugins/obs-ffmpeg/CMakeLists.txt b/plugins/obs-ffmpeg/CMakeLists.txt
+index d4db0a6..1719f9c 100644
+--- a/plugins/obs-ffmpeg/CMakeLists.txt
++++ b/plugins/obs-ffmpeg/CMakeLists.txt
+@@ -52,9 +52,7 @@ target_link_libraries(
+     OBS::media-playback
+     OBS::opts-parser
+     FFmpeg::avcodec
+-    FFmpeg::avfilter
+     FFmpeg::avformat
+-    FFmpeg::avdevice
+     FFmpeg::avutil
+     FFmpeg::swscale
+     FFmpeg::swresample
+diff --git a/plugins/obs-ffmpeg/cmake/dependencies.cmake b/plugins/obs-ffmpeg/cmake/dependencies.cmake
+index 22b6875..f2d466c 100644
+--- a/plugins/obs-ffmpeg/cmake/dependencies.cmake
++++ b/plugins/obs-ffmpeg/cmake/dependencies.cmake
+@@ -1,7 +1,7 @@
+ find_package(
+   FFmpeg
+   6.1
+-  REQUIRED avcodec avfilter avdevice avutil swscale avformat swresample
++  REQUIRED avcodec avutil swscale avformat swresample
+ )
+ 
+ if(NOT TARGET OBS::media-playback)
+diff --git a/shared/media-playback/CMakeLists.txt b/shared/media-playback/CMakeLists.txt
+index c57a7bc..4c9c09c 100644
+--- a/shared/media-playback/CMakeLists.txt
++++ b/shared/media-playback/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ cmake_minimum_required(VERSION 3.28...3.30)
+ 
+-find_package(FFmpeg 8.0 REQUIRED avcodec avdevice avutil avformat)
++find_package(FFmpeg 8.0 REQUIRED avcodec avutil avformat)
+ 
+ add_library(media-playback INTERFACE)
+ add_library(OBS::media-playback ALIAS media-playback)
+@@ -21,4 +21,4 @@ target_sources(
+ 
+ target_include_directories(media-playback INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
+ 
+-target_link_libraries(media-playback INTERFACE FFmpeg::avcodec FFmpeg::avdevice FFmpeg::avutil FFmpeg::avformat)
++target_link_libraries(media-playback INTERFACE FFmpeg::avcodec FFmpeg::avutil FFmpeg::avformat)
+diff --git a/shared/media-playback/media-playback/media.c b/shared/media-playback/media-playback/media.c
+index 9211fce..f640ea5 100644
+--- a/shared/media-playback/media-playback/media.c
++++ b/shared/media-playback/media-playback/media.c
+@@ -22,7 +22,6 @@
+ #include "media.h"
+ #include "closest-format.h"
+ 
+-#include <libavdevice/avdevice.h>
+ #include <libavutil/imgutils.h>
+ 
+ static int64_t base_sys_ts = 0;
+@@ -896,7 +895,6 @@ bool mp_media_init(mp_media_t *media, const struct mp_media_info *info)
+ 
+ 	static bool initialized = false;
+ 	if (!initialized) {
+-		avdevice_register_all();
+ 		avformat_network_init();
+ 		initialized = true;
+ 	}

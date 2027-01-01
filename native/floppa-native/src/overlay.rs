@@ -28,20 +28,82 @@ const GAP: u32 = 30;
 /// The layouts' key codes to Windows virtual keys
 fn vk(code: u64) -> u16 {
     match code {
-        32..=41 => b'0' as u16 + (code - 32) as u16,
-        48..=73 => b'A' as u16 + (code - 48) as u16,
+        1 => 0x1B,
+        2..=25 => 0x70 + (code - 2) as u16,
+        32 => 0xC0,
+        33..=41 => b'1' as u16 + (code - 33) as u16,
+        42 => b'0' as u16,
+        43 => 0xBD,
+        44 => 0xBB,
+        45 => 0x08,
         46 => 0x09,
+        47 => 0x14,
+        48..=73 => b'A' as u16 + (code - 48) as u16,
+        74 => 0xDB,
+        75 => 0xDD,
+        76 => 0xDC,
+        77 => 0xBA,
+        78 => 0xDE,
+        79 | 129 => 0x0D,
+        80 => 0xBC,
+        81 => 0xBE,
+        82 => 0xBF,
         83 => 0x20,
+        84 => 0xE2,
+        96 => 0x2C,
+        97 => 0x91,
+        98 => 0x13,
+        101 => 0x2D,
+        102 => 0x2E,
+        103 => 0x24,
+        104 => 0x23,
+        105 => 0x21,
+        106 => 0x22,
         107 => 0x26,
         108 => 0x25,
         109 => 0x27,
         110 => 0x28,
+        112 => 0x90,
+        113..=121 => 0x61 + (code - 113) as u16,
+        122 => 0x60,
+        124 => 0x6F,
+        125 => 0x6A,
+        126 => 0x6D,
+        128 => 0x6B,
+        130 => 0x6E,
         144 => 0xA0,
+        145 => 0xA1,
         146 => 0xA2,
+        147 => 0xA3,
         148 => 0xA4,
+        149 => 0xA5,
+        150 => 0x5B,
+        151 => 0x5C,
+        152 => 0x5D,
         _ => 0,
     }
 }
+/// Layout files from before version 508 of the plugin have other key codes: (old, new), the plugin's own list
+const OLD_CODES: &[(u64, u64)] = &[
+    (0x0001, 1), (0x003b, 2), (0x003c, 3), (0x003d, 4), (0x003e, 5), (0x003f, 6), (0x0040, 7), (0x0041, 8), (0x0042, 9),
+    (0x0043, 10), (0x0044, 11), (0x0057, 12), (0x0058, 13), (0x005b, 14), (0x005c, 15), (0x005d, 16), (0x0063, 17), (0x0064, 18),
+    (0x0065, 19), (0x0066, 20), (0x0067, 21), (0x0068, 22), (0x0069, 23), (0x006a, 24), (0x006b, 25), (0x0002, 33), (0x0003, 34),
+    (0x0004, 35), (0x0005, 36), (0x0006, 37), (0x0007, 38), (0x0008, 39), (0x0009, 40), (0x000a, 41), (0x000b, 42), (0x000c, 43),
+    (0x000d, 44), (0x000e, 45), (0x000f, 46), (0x003a, 47), (0x001e, 48), (0x0030, 49), (0x002e, 50), (0x0020, 51), (0x0012, 52),
+    (0x0021, 53), (0x0022, 54), (0x0023, 55), (0x0017, 56), (0x0024, 57), (0x0025, 58), (0x0026, 59), (0x0032, 60), (0x0031, 61),
+    (0x0018, 62), (0x0019, 63), (0x0010, 64), (0x0013, 65), (0x001f, 66), (0x0014, 67), (0x0016, 68), (0x002f, 69), (0x0011, 70),
+    (0x002d, 71), (0x0015, 72), (0x002c, 73), (0x001a, 74), (0x001b, 75), (0x002b, 76), (0x0027, 77), (0x0028, 78), (0x001c, 79),
+    (0x0033, 80), (0x0034, 81), (0x0035, 82), (0x0039, 83), (0x0046, 97), (0x0e45, 98), (0x0e52, 101), (0x0e53, 102),
+    (0x0e47, 103), (0x0e4f, 104), (0x0e49, 105), (0x0e51, 106), (0xe048, 107), (0xe04b, 108), (0xe04d, 109), (0xe050, 110),
+    (0x0045, 112), (0x0e35, 124), (0x0037, 125), (0x004a, 126), (0x0e0d, 127), (0x004e, 128), (0x0e1c, 129), (0x0053, 130),
+    (0x004f, 113), (0x0050, 114), (0x0051, 115), (0x004b, 116), (0x004c, 117), (0x004d, 118), (0x0047, 119), (0x0048, 120),
+    (0x0049, 121), (0x0052, 122), (0xee00, 123), (0x002a, 144), (0x0036, 145), (0x001d, 146), (0x0e1d, 147), (0x0038, 148),
+    (0x0e38, 149), (0x0e5b, 150), (0x0e5c, 151), (0x0e5d, 152), (0xe05e, 160), (0xe05f, 161), (0xe063, 0), (0xe022, 162),
+    (0xe024, 163), (0xe010, 164), (0xe019, 165), (0xe06d, 166), (0xe02c, 167), (0xe020, 168), (0xe030, 170), (0xe02e, 169),
+    (0xe06c, 177), (0xe021, 176), (0xe065, 178), (0xe032, 179), (0xe06a, 180), (0xe069, 181), (0xe068, 182), (0xe067, 183),
+    (0xe066, 184), (0x0070, 193), (0x0073, 207), (0x0079, 200), (0x007b, 194), (0x007d, 209), (0x0077, 0), (0x007e, 131),
+    (0x0029, 32), (0x0e37, 96), (0x0e46, 84), (0xe04c, 123),
+];
 fn mouse_vk(code: u64) -> u16 {
     match code { 1 => 0x01, 2 => 0x02, 3 => 0x04, 4 => 0x05, 5 => 0x06, _ => 0 }
 }
@@ -102,11 +164,13 @@ impl Part {
         let d: serde_json::Value = serde_json::from_slice(json).ok()?;
         let sheet = load_png(png)?;
         let num = |v: &serde_json::Value| v.as_u64().unwrap_or(0) as u32;
+        let old = d["version"].as_f64().unwrap_or(0.0) < 508.0;
         let mut elements = Vec::new();
         for e in d.get("elements")?.as_array()? {
             let m = &e["mapping"];
             let (x, y, w, h) = (num(&m[0]), num(&m[1]), num(&m[2]), num(&m[3]));
-            let code = e["code"].as_u64().unwrap_or(0);
+            let mut code = e["code"].as_u64().unwrap_or(0);
+            if old && e["type"].as_u64() == Some(1) { code = OLD_CODES.iter().find(|c| c.0 == code).map_or(code, |c| c.1) }
             let (kind, rects) = match e["type"].as_u64().unwrap_or(0) {
                 1 => (Kind::Key(vk(code)), vec![(x, y), (x, y + h + 3)]),
                 3 => (Kind::Key(mouse_vk(code)), vec![(x, y), (x, y + h + 3)]),
@@ -114,7 +178,8 @@ impl Part {
                 9 => (Kind::Move { arrow: e["mouse_type"].as_u64() == Some(1), radius: num(&e["mouse_radius"]) as f32 }, vec![(x, y)]),
                 _ => (Kind::Plain, vec![(x, y)]),
             };
-            let mut sprites = rects.iter().map(|&(sx, sy)| crop(&sheet, sx, sy, w, h)).collect::<Option<Vec<_>>>()?;
+            // a part that lies outside of the picture is left out
+            let Some(mut sprites) = rects.iter().map(|&(sx, sy)| crop(&sheet, sx, sy, w, h)).collect::<Option<Vec<_>>>() else { continue };
             for s in sprites.iter_mut().skip(1) {
                 recolor(s, color);
             }
@@ -143,7 +208,35 @@ pub struct Pressed {
 
 pub struct Overlay { pub keys: Part, pub mouse: Option<Part> }
 
+/// Settings of the old input-overlay plugin's source, which is not in Floppa Studio any more (0.9.3)
+#[derive(Clone, PartialEq, Default, Debug)]
+pub struct Files { pub picture: String, pub layout: String }
+
 impl Overlay {
+    /// What the old plugin would show: the person's own files. Files that are gone (or none picked): the layout of the same name
+    /// if there is one here, else the normal one. Controller parts are drawn but don't react.
+    pub fn from_files(f: &Files) -> Option<Overlay> {
+        let small = |p: &str| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() < 50_000_000);
+        if small(&f.picture) && small(&f.layout) {
+            if let (Ok(json), Ok(png)) = (std::fs::read(&f.layout), std::fs::read(&f.picture)) {
+                if let Some(keys) = Part::load(&json, &png, YELLOW).filter(|p| (1..=8192).contains(&p.w) && (1..=8192).contains(&p.h)) { return Some(Overlay { keys, mouse: None }) }
+            }
+        }
+        if f.layout.is_empty() && f.picture.is_empty() { return None } // it was empty before as well
+        let file = f.layout.rsplit(['/', '\\']).next().unwrap_or("").to_lowercase();
+        let (json, png): (&[u8], &[u8]) = match file.trim_end_matches(".json") {
+            "mouse-no-movement" => (MICE[0], file!("mouse.png")),
+            "mouse-arrow" => (MICE[2], file!("mouse.png")),
+            n if n.starts_with("mouse") => (MICE[1], file!("mouse.png")),
+            n => {
+                let i = ["wasd-full", "wasd-minimal", "wasd-valorant", "wasd-valorant-micro", "wasd-extended-numeric", "yghj-minimal"].iter().position(|l| *l == n).unwrap_or(0);
+                (LAYOUTS[i].1, LAYOUTS[i].2)
+            }
+        };
+        Some(Overlay { keys: Part::load(json, png, YELLOW)?, mouse: None })
+    }
+    /// does anything in it need the wheel or the movement?
+    pub fn needs_mouse(&self) -> bool { self.elements().any(|e| matches!(e.kind, Kind::Wheel | Kind::Move { .. })) }
     pub fn load(layout: usize, mouse: usize, color: usize) -> Option<Overlay> {
         let color = *COLORS.get(color).unwrap_or(&YELLOW);
         let l = LAYOUTS.get(layout).unwrap_or(&LAYOUTS[0]);
@@ -206,8 +299,14 @@ impl Overlay {
     }
 }
 
+#[derive(Clone, PartialEq)]
+enum Choice { Built(usize, usize, usize), Files(Files) }
+impl Choice {
+    fn load(&self) -> Option<Overlay> { match self { Choice::Built(l, m, c) => Overlay::load(*l, *m, *c), Choice::Files(f) => Overlay::from_files(f) } }
+}
+
 struct State {
-    choice: (usize, usize, usize),
+    choice: Choice,
     overlay: Option<Overlay>,
     shown: Option<Pressed>,
     dot: (f32, f32),
@@ -215,20 +314,26 @@ struct State {
     pm: Option<Pixmap>,
     tex: Option<Tex>,
 }
-struct Source { state: Mutex<State> }
+struct Source { state: Mutex<State>, old: bool }
 
-unsafe fn choice(settings: *mut c_void) -> (usize, usize, usize) {
+unsafe fn choice(settings: *mut c_void, old: bool) -> Choice {
+    let text = |k: &CStr| { let p = (obs::api().obs_data_get_string)(settings, k.as_ptr()); if p.is_null() { String::new() } else { CStr::from_ptr(p).to_string_lossy().into_owned() } };
+    let f = Files { picture: text(c"io.overlay_image"), layout: text(c"io.layout_file") };
+    // scenes brought over to Linux still have these in the new source, where they mean nothing
+    if old { return Choice::Files(f) }
     let get = |k: &CStr| (obs::api().obs_data_get_int)(settings, k.as_ptr()).max(0) as usize;
-    (get(c"layout"), get(c"mouse"), get(c"color"))
+    Choice::Built(get(c"layout"), get(c"mouse"), get(c"color"))
 }
 unsafe extern "C" fn name(_: *mut c_void) -> *const c_char {
     c"Input overlay (native)".as_ptr()
 }
-unsafe extern "C" fn create(settings: *mut c_void, _: *mut c_void) -> *mut c_void {
+unsafe extern "C" fn create(settings: *mut c_void, _: *mut c_void) -> *mut c_void { make(settings, false) }
+unsafe extern "C" fn create_old(settings: *mut c_void, _: *mut c_void) -> *mut c_void { make(settings, true) }
+unsafe fn make(settings: *mut c_void, old: bool) -> *mut c_void {
     catch_unwind(AssertUnwindSafe(|| {
-        let c = choice(settings);
-        let state = State { choice: c, overlay: Overlay::load(c.0, c.1, c.2), shown: None, dot: (0.0, 0.0), arrow: 0, pm: None, tex: None };
-        Box::into_raw(Box::new(Source { state: Mutex::new(state) })) as *mut c_void
+        let c = choice(settings, old);
+        let state = State { overlay: c.load(), choice: c, shown: None, dot: (0.0, 0.0), arrow: 0, pm: None, tex: None };
+        Box::into_raw(Box::new(Source { state: Mutex::new(state), old })) as *mut c_void
     }))
     .unwrap_or(std::ptr::null_mut())
 }
@@ -236,11 +341,11 @@ unsafe extern "C" fn update(data: *mut c_void, settings: *mut c_void) {
     if data.is_null() { return }
     let s = &*(data as *const Source);
     let _ = catch_unwind(AssertUnwindSafe(|| {
-        let c = choice(settings);
+        let c = choice(settings, s.old);
         if let Ok(mut st) = s.state.lock() {
             if c != st.choice {
+                st.overlay = c.load();
                 st.choice = c;
-                st.overlay = Overlay::load(c.0, c.1, c.2);
                 st.shown = None;
             }
         }
@@ -298,7 +403,7 @@ unsafe extern "C" fn tick(data: *mut c_void, _: f32) {
         let st = &mut *st;
         let Some(o) = st.overlay.as_ref() else { return };
         let mut p = Pressed { down: o.keys_down(input::down), ..Pressed::default() };
-        if o.mouse.is_some() {
+        if o.needs_mouse() {
             input::start_mouse();
             // the movement since the last frame; several sources each see their own share, one is the normal case
             let (dx, dy) = (input::DX.swap(0, Ordering::Relaxed) as f32, input::DY.swap(0, Ordering::Relaxed) as f32);
@@ -336,7 +441,24 @@ unsafe extern "C" fn render(data: *mut c_void, _: *mut c_void) {
     }));
 }
 
+/// The old plugin's source: two files instead of lists
+unsafe extern "C" fn old_properties(_: *mut c_void) -> *mut c_void {
+    catch_unwind(|| {
+        let api = obs::api();
+        let p = (api.obs_properties_create)();
+        (api.obs_properties_add_path)(p, c"io.overlay_image".as_ptr(), c"Overlay picture".as_ptr(), obs::OBS_PATH_FILE, c"Pictures (*.png *.jpg *.jpeg)".as_ptr(), std::ptr::null());
+        (api.obs_properties_add_path)(p, c"io.layout_file".as_ptr(), c"Layout file".as_ptr(), obs::OBS_PATH_FILE, c"Layouts (*.json)".as_ptr(), std::ptr::null());
+        p
+    })
+    .unwrap_or(std::ptr::null_mut())
+}
+unsafe extern "C" fn old_name(_: *mut c_void) -> *const c_char { c"Input overlay (own files)".as_ptr() }
+
 pub fn register() {
+    // scenes made with the plugin keep working. It isn't offered for new sources
+    crate::register_hidden_source(c"input-overlay", obs::OBS_ICON_TYPE_IMAGE, crate::Calls {
+        name: old_name, create: create_old, destroy, width, height, defaults, properties: old_properties, update, tick, render,
+    });
     crate::register_source(c"floppa_input_overlay", obs::OBS_ICON_TYPE_IMAGE, crate::Calls {
         name, create, destroy, width, height, defaults, properties, update, tick, render,
     });
