@@ -145,3 +145,11 @@ picture is called "Talking PNG / PNGTuber (native)". A drawn caracal as built-in
 0.8.0-beta.4 (2026-12-26): source "Banner: sponsor or reminder (native)" (`floppa_banner`, src/banner.rs). Messages, looks and transitions are plain tables at
 its top. One picture per message; transitions are put together on the processor (640 x 102 pixels) only while they run. Preview:
 `cargo run --example banner_preview -- folder`.
+
+0.9.0 (2027-01-01): source "Music playing now (native)" (`floppa_music`, src/music.rs; what plays: src/songs.rs). Linux asks the players over
+D-Bus (MPRIS) and is woken by their signals; Windows reads its own media list every 0.7 s. One thread for all music sources, none without one.
+No network: a cover that is only on the internet (Spotify on Linux) is taken from FloppaOS's player if it has it, else a note is drawn.
+Sites come from the browser (`xesam:url`, or the site that Chromium writes as the artist). Windows never says the site, so there only the
+browser's name, a site's name at the end of the title ("... - Twitch") and words work. youtube.com doesn't mean music.youtube.com.
+The bars are decoration, they don't listen to the sound. Nothing is drawn while it is hidden or in a scene nobody sees.
+Preview: `cargo run --release --example music_preview -- folder [cover.png]`, `-- --listen` prints what plays.

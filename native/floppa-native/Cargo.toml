@@ -15,12 +15,17 @@ path = "src/lib.rs"
 libloading = "0.8"
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
 fontdue = "0.9"
-image = { version = "0.25", default-features = false, features = ["webp", "png"] }
+image = { version = "0.25", default-features = false, features = ["webp", "png", "jpeg", "bmp"] }
 serde_json = "1"
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "wav", "pcm", "ogg", "vorbis", "flac"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+# what the music players on this PC say about themselves (src/songs.rs): D-Bus on Linux, Windows' own media list
+dbus = "0.9"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = ["Media_Control", "Storage_Streams", "Foundation", "Foundation_Collections"] }
 
 [profile.release]
 opt-level = 3

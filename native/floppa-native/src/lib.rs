@@ -15,7 +15,9 @@ pub mod chat;
 pub mod draw;
 pub mod events;
 pub mod input;
+pub mod music;
 pub mod overlay;
+pub mod songs;
 pub mod talker;
 mod obs;
 pub mod text;
@@ -116,6 +118,7 @@ pub extern "C" fn obs_module_load() -> bool {
         overlay::register();
         talker::register();
         banner::register();
+        music::register();
         obs::log(obs::LOG_INFO, &format!("loaded version {}", env!("CARGO_PKG_VERSION")));
         true
     })

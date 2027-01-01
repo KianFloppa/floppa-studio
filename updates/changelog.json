@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.9.0",
+    "notes": "New source: Music playing now (native). It shows the song that plays on your PC with cover, title, artist and progress. Transparency for everything or only the background, effects like glow, moving bars and a turning record, hides by itself when the music is paused, and an ignore list for sites, apps and words."
+  },
+  {
     "version": "0.8.9",
     "notes": "Asks once at the first start whether it may look for updates. Until you answer, it looks for nothing. It still installs only when you press UPDATE NOW.",
     "date": "2026-12-29"
