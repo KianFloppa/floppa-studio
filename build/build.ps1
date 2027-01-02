@@ -77,6 +77,7 @@ Step 'Floppa Studio name and icons'
 Copy-Item "$Root/assets/icon.ico" (Join-Path $Obs 'frontend/cmake/windows/obs-studio.ico') -Force
 Copy-Item "$Root/assets/icon256.png" (Join-Path $Obs 'frontend/forms/images/obs.png') -Force
 Copy-Item "$Root/assets/icon-paused256.png" (Join-Path $Obs 'frontend/forms/images/obs_paused.png') -Force
+Copy-Item "$Root/assets/icon-active256.png" (Join-Path $Obs 'frontend/forms/images/tray_active.png') -Force
 EndStep
 
 # --- 2. Build ----------------------------------------------------------------------------------------------------

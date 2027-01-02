@@ -28,6 +28,7 @@ for p in "$ROOT"/patches/aitum/*.patch; do echo "Aitum: $(basename "$p")"; git -
 # The OBS logo is the OBS Project's trademark: our icon everywhere
 cp "$ROOT/assets/icon256.png" "$OBS/frontend/forms/images/obs.png"
 cp "$ROOT/assets/icon-paused256.png" "$OBS/frontend/forms/images/obs_paused.png"
+cp "$ROOT/assets/icon-active256.png" "$OBS/frontend/forms/images/tray_active.png"
 echo "::endgroup::"
 
 echo "::group::Browser engine (CEF, the OBS Project's build, same file their Linux builds use)"

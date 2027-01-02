@@ -1,0 +1,40 @@
+diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
+--- a/frontend/widgets/OBSBasic.hpp
++++ b/frontend/widgets/OBSBasic.hpp
+@@ -691,8 +691,7 @@
+ 				trayMask.setIsMask(true);
+ 				trayIcon->setIcon(QIcon::fromTheme("obs-tray", trayMask));
+ #else
+-				trayIcon->setIcon(
+-					QIcon::fromTheme("obs-tray-active", QIcon(":/res/images/tray_active.png")));
++				trayIcon->setIcon(QIcon(":/res/images/tray_active.png"));
+ #endif
+ 			}
+ 		}
+@@ -713,7 +712,7 @@
+ #else
+ 				QIcon trayIconFile = QIcon(":/res/images/obs.png");
+ #endif
+-				trayIcon->setIcon(QIcon::fromTheme("obs-tray", trayIconFile));
++				trayIcon->setIcon(trayIconFile);
+ 			}
+ 		} else if (outputHandler->Active() && trayIcon && trayIcon->isVisible()) {
+ 			if (os_atomic_load_bool(&recording_paused)) {
+@@ -723,7 +722,7 @@
+ #else
+ 				QIcon trayIconFile = QIcon(":/res/images/obs_paused.png");
+ #endif
+-				trayIcon->setIcon(QIcon::fromTheme("obs-tray-paused", trayIconFile));
++				trayIcon->setIcon(trayIconFile);
+ 				TaskbarOverlaySetStatus(TaskbarOverlayStatusPaused);
+ 			} else {
+ #ifdef __APPLE__
+@@ -732,7 +731,7 @@
+ #else
+ 				QIcon trayIconFile = QIcon(":/res/images/tray_active.png");
+ #endif
+-				trayIcon->setIcon(QIcon::fromTheme("obs-tray-active", trayIconFile));
++				trayIcon->setIcon(trayIconFile);
+ 				TaskbarOverlaySetStatus(TaskbarOverlayStatusActive);
+ 			}
+ 		}
