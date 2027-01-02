@@ -1,13 +1,13 @@
 {
- "version": "0.9.6",
+ "version": "0.9.7",
  "date": "2027-01-02",
- "sha256": "97adf21719abd2238f9507b111c24f37ff199624f61b40229f54d2a753443bdd",
+ "sha256": "3663a030d5c59daa236fc8e9c945a87ebd1cf869724737a2bad33a0ba08cdb6b",
  "sizeMB": 187.6,
  "obs": "33.0.3",
  "aitum": "1.2.6",
- "base": "d8303cf20af8a8db",
- "updateSha256": "b57cfc3d9ca1f4de926ca73c00c047072b9b86b74a7c8c34c924be2e8d5cb25c",
- "updateSizeMB": 37.7,
- "setupSha256": "7cd77360fe50f5b315188bac2dd6b1f8d8ea16430df72b87149e5a474060e232",
+ "base": "13014055824f5561",
+ "updateSha256": "61fcf7ce87247b545e75979037d04f70197f897366456dd8aaae8306bfb89d2e",
+ "updateSizeMB": 37.8,
+ "setupSha256": "c25fb7de9e7ce5ca4ea23a82981dc997fa7b566c63099d0b1ac4142c77d01f7f",
  "setupSizeMB": 139.1
 }

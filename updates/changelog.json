@@ -1,7 +1,8 @@
 [
   {
     "version": "0.9.7",
-    "notes": "Change your stream delay while you are live: click \"Delay\" at the bottom of the window or use a hotkey. More delay: viewers see a short card while it builds up, then the stream goes on right where it stopped. Less delay: it skips ahead at once, or after viewers have seen the rest. The new source \"Stream delay (native)\" shows the delay on your stream and hides by itself."
+    "notes": "Change your stream delay while you are live: click \"Delay\" at the bottom of the window or use a hotkey. More delay: viewers see a short card while it builds up, then the stream goes on right where it stopped. Less delay: it skips ahead at once, or after viewers have seen the rest. The new source \"Stream delay (native)\" shows the delay on your stream and hides by itself.",
+    "date": "2027-01-02"
   },
   {
     "version": "0.9.6",

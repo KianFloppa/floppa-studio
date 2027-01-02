@@ -1,7 +1,7 @@
 {
- "version": "0.9.7-beta.1",
+ "version": "0.9.7",
  "date": "2027-01-02",
- "sha256": "3e2ff7c03c0d1451e13dec70b70f7f5bbd6f156d6782db523b3db43d65be194c",
+ "sha256": "1b0992d90bfed918d60aa75ba1fcaf5db5382c8cdfbb42e68d6a3b38aa1095fb",
  "sizeMB": 146.6,
  "obs": "33.0.3",
  "aitum": "1.2.6"

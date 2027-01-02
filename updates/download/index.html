@@ -36,7 +36,7 @@
 <h1>Download Floppa Studio</h1>
 <div class="dl-card">
 <a class="btn-dl" href="https://github.com/KianFloppa/floppa-studio/releases/latest/download/FloppaStudio-Setup.exe"><svg class="osi" viewBox="0 0 128 128" aria-hidden="true"><path d="M67.328 67.331h60.669V128H67.328zm-67.325 0h60.669V128H.003zM67.328 0h60.669v60.669H67.328zM.003 0h60.669v60.669H.003z"/></svg>Download FloppaStudio-Setup.exe</a>
-<p class="meta">Version 0.9.6, updated 2 January 2027. 139 MB installer for Windows 10 and 11 (64-bit), no admin rights needed. The file comes from the project's GitHub releases.</p>
+<p class="meta">Version 0.9.7, updated 2 January 2027. 139 MB installer for Windows 10 and 11 (64-bit), no admin rights needed. The file comes from the project's GitHub releases.</p>
 </div>
 <div class="warn">
 <h2>Windows will probably warn you once</h2>
@@ -52,12 +52,12 @@
 <li>Done: Floppa Studio starts. After that you can delete FloppaStudio-Setup.exe from your Downloads. Updates come in the app itself.</li>
 <li>Your normal OBS install stays as it is. Both can be used side by side, just not streaming at the same time. To remove Floppa Studio: Windows Settings, Apps, Installed apps.</li>
 </ol>
-<h2 class="sub" id="linux">Linux (Arch, CachyOS) test version</h2>
-<p>Version 0.9.7-beta.1, updated 2 January 2027, 147 MB. It has not been tried on real hardware yet.</p>
-<a class="btn-line" href="https://github.com/KianFloppa/floppa-studio/releases/download/linux-0.9.7-beta.1/floppa-studio-linux-x86_64.pkg.tar.zst" rel="noopener">Download for Linux</a>
+<h2 class="sub" id="linux">Linux (Arch, CachyOS)</h2>
+<p>Version 0.9.7, updated 2 January 2027, 147 MB. It has not been tried on real hardware yet.</p>
+<a class="btn-line" href="https://github.com/KianFloppa/floppa-studio/releases/download/linux-0.9.7/floppa-studio-linux-x86_64.pkg.tar.zst" rel="noopener">Download for Linux</a>
 <p>Install it from the folder you saved it to:</p>
 <p><code class="hash">sudo pacman -Syu &amp;&amp; sudo pacman -U floppa-studio-linux-x86_64.pkg.tar.zst</code></p>
-<p class="small">SHA-256: <code class="hash">3e2ff7c03c0d1451e13dec70b70f7f5bbd6f156d6782db523b3db43d65be194c</code></p>
+<p class="small">SHA-256: <code class="hash">1b0992d90bfed918d60aa75ba1fcaf5db5382c8cdfbb42e68d6a3b38aa1095fb</code></p>
 <p class="small">How to bring your setup over from Windows and what is different: <a href="https://github.com/KianFloppa/floppa-studio/blob/linux/docs/LINUX.md" rel="noopener">Floppa Studio on Linux</a>.</p>
 <h2 class="sub" id="move">Bring your OBS setup over</h2>
 <ol class="steps">
@@ -83,8 +83,8 @@
 <p>Start Floppa Studio before the game, or restart the game once. Some games with strict anti-cheat allow no game capture at all: use <b>Window Capture</b> (method Windows 10) or <b>Display Capture</b> for those. More on the <a href="/anti-cheat/">game capture page</a>.</p>
 </details>
 <details id="check"><summary>Check that you got the real file</summary>
-<p>Open a command window in your Downloads folder and run <code>certutil -hashfile FloppaStudio-Setup.exe SHA256</code>. The result must be exactly this (version 0.9.6):</p>
-<p><code class="hash">7cd77360fe50f5b315188bac2dd6b1f8d8ea16430df72b87149e5a474060e232</code></p>
+<p>Open a command window in your Downloads folder and run <code>certutil -hashfile FloppaStudio-Setup.exe SHA256</code>. The result must be exactly this (version 0.9.7):</p>
+<p><code class="hash">c25fb7de9e7ce5ca4ea23a82981dc997fa7b566c63099d0b1ac4142c77d01f7f</code></p>
 </details>
 <p class="small">Everything that is different from OBS Studio is on <a href="/vs-obs/">Floppa Studio vs OBS Studio</a>. Every version is in the <a href="/patch-notes/">patch notes</a>.</p>
 </div>
