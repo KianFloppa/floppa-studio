@@ -1,0 +1,36 @@
+diff --git a/src/utils/widgets/output-widget.cpp b/src/utils/widgets/output-widget.cpp
+index 15dffba..c047778 100644
+--- a/src/utils/widgets/output-widget.cpp
++++ b/src/utils/widgets/output-widget.cpp
+@@ -1229,7 +1229,9 @@ bool OutputWidget::StartOutput(bool automated)
+ 		if (customDelay) {
+ 			auto delaySec = (uint32_t)obs_data_get_int(settings, "delay_sec");
+ 			bool preserveDelay = obs_data_get_bool(settings, "delay_preserve");
+-			obs_output_set_delay(output, delaySec, preserveDelay ? OBS_OUTPUT_DELAY_PRESERVE : 0);
++			/* Floppa Studio: its own delay, a change for the whole app leaves it alone */
++			obs_output_set_delay(output, delaySec,
++					     (preserveDelay ? OBS_OUTPUT_DELAY_PRESERVE : 0) | OBS_OUTPUT_DELAY_OWN);
+ 		}
+ 
+ 		config_t *config = obs_frontend_get_profile_config();
+@@ -1767,10 +1769,7 @@ void OutputWidget::RefreshButtonState()
+ 	} else {
+ 		outputButton->setStyleSheet("QAbstractButton:checked{background: rgb(245,183,10); color: #101010;}");
+ 		outputButton->setToolTip(
+-			state == 1 ? (delay ? QStringLiteral("Starting: the %1 s stream delay is filling. The platform gets the "
+-							   "stream after it, then this turns green.")
+-						     .arg(delay)
+-					    : QStringLiteral("Starting: connecting to the platform."))
++			state == 1 ? QStringLiteral("Starting: connecting to the platform.")
+ 				   : QStringLiteral("Ending: the stream delay still sends the last %1 seconds.").arg(delay));
+ 	}
+ }
+@@ -1820,7 +1819,7 @@ void floppa_set_live_status(QLabel *dot, obs_output_t *out, FloppaLiveCheck &c)
+ 		tip = QStringLiteral("Reconnecting: the connection to the server dropped. Floppa Studio is trying again.");
+ 	} else if (bytes == 0) {
+ 		color = QStringLiteral("#f5b70a");
+-		tip = QStringLiteral("Started, nothing sent yet: still connecting, or the stream delay is running.");
++		tip = QStringLiteral("Started, nothing sent yet: still connecting.");
+ 	} else if (c.ms && bytes > c.bytes) {
+ 		const double kbps = (double)(bytes - c.bytes) * 8.0 / (double)(now - c.ms);
+ 		color = QStringLiteral("#30a46c");
