@@ -11,7 +11,7 @@ use std::time::Instant;
 use tiny_skia::{Color, FillRule, FilterQuality, GradientStop, LinearGradient, Mask, Paint, PathBuilder, Pixmap, PixmapPaint, Point, SpreadMode, Transform};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Icon { Board, Star, Heart, Dot }
+pub enum Icon { Board, Star, Heart, Dot, Clock }
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Message { pub small: String, pub big: String, pub color: u32, pub icon: Icon, pub picture: String, pub ad: bool }
@@ -42,7 +42,7 @@ pub const CHANGES: [(&CStr, Change); 6] = [
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Look { Dark, Color, Light, Text, Edge }
 /// Dark looks like the music card since 0.9.4; what it was before is the last one
-const LOOKS: [(&CStr, Look); 5] = [(c"Dark, like the music card", Look::Dark), (c"In the message's color", Look::Color), (c"Light", Look::Light), (c"Only text", Look::Text), (c"Dark with a colored edge", Look::Edge)];
+pub(crate) const LOOKS: [(&CStr, Look); 5] = [(c"Dark, like the music card", Look::Dark), (c"In the message's color", Look::Color), (c"Light", Look::Light), (c"Only text", Look::Text), (c"Dark with a colored edge", Look::Edge)];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Shape { Wide, Fit, Compact, Tall }
@@ -52,7 +52,7 @@ pub const SHAPES: [(&CStr, Shape); 4] = [
     (c"Compact: dynamic, text in two lines", Shape::Compact), (c"Tall: everything under each other", Shape::Tall),
 ];
 /// Where a message narrower than the widest one stands: 0 left, 0.5 middle, 1 right
-const SIDES: [(&CStr, f32); 3] = [(c"In the middle", 0.5), (c"Left", 0.0), (c"Right", 1.0)];
+pub(crate) const SIDES: [(&CStr, f32); 3] = [(c"In the middle", 0.5), (c"Left", 0.0), (c"Right", 1.0)];
 
 #[derive(Clone, PartialEq)]
 struct Setup {
@@ -100,11 +100,23 @@ fn icon(pm: &mut Pixmap, icon: Icon, x: f32, y: f32, s: f32, c: Color) {
             b.cubic_to(x + s * 0.92, y - s * 0.12, x + s * 1.22, y + s * 0.46, x + s * 0.5, y + s * 0.96);
         }
         Icon::Dot => b.push_circle(x + s * 0.5, y + s * 0.5, s * 0.3),
+        Icon::Clock => {
+            // a ring and two hands, as lines
+            b.push_circle(x + s * 0.5, y + s * 0.5, s * 0.43);
+            b.move_to(x + s * 0.5, y + s * 0.25);
+            b.line_to(x + s * 0.5, y + s * 0.52);
+            b.line_to(x + s * 0.68, y + s * 0.63);
+        }
     }
     if icon == Icon::Star || icon == Icon::Heart { b.close() }
     if let Some(p) = b.finish() {
         let mut paint = Paint { anti_alias: true, ..Default::default() };
         paint.set_color(c);
+        if icon == Icon::Clock {
+            let line = tiny_skia::Stroke { width: s * 0.11, line_cap: tiny_skia::LineCap::Round, line_join: tiny_skia::LineJoin::Round, ..Default::default() };
+            pm.stroke_path(&p, &paint, &line, Transform::identity(), None);
+            return;
+        }
         pm.fill_path(&p, &paint, FillRule::Winding, Transform::identity(), None);
     }
 }

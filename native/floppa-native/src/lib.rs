@@ -12,6 +12,7 @@ pub mod alert_setup;
 pub mod alerts;
 pub mod banner;
 pub mod chat;
+pub mod delay;
 pub mod draw;
 pub mod events;
 pub mod input;
@@ -119,6 +120,7 @@ pub extern "C" fn obs_module_load() -> bool {
         talker::register();
         banner::register();
         music::register();
+        delay::register();
         obs::log(obs::LOG_INFO, &format!("loaded version {}", env!("CARGO_PKG_VERSION")));
         true
     })

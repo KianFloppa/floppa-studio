@@ -1,0 +1,2078 @@
+diff --git a/frontend/cmake/ui-widgets.cmake b/frontend/cmake/ui-widgets.cmake
+index dd60fbe..6df18c5 100644
+--- a/frontend/cmake/ui-widgets.cmake
++++ b/frontend/cmake/ui-widgets.cmake
+@@ -14,6 +14,8 @@ target_sources(
+     widgets/AudioMixer.hpp
+     widgets/ColorSelect.cpp
+     widgets/ColorSelect.hpp
++    widgets/FloppaDelay.cpp
++    widgets/FloppaDelay.hpp
+     widgets/OBSBasic.cpp
+     widgets/OBSBasic.hpp
+     widgets/OBSBasic_Browser.cpp
+diff --git a/frontend/settings/OBSBasicSettings.cpp b/frontend/settings/OBSBasicSettings.cpp
+index a1926b1..6e593d0 100644
+--- a/frontend/settings/OBSBasicSettings.cpp
++++ b/frontend/settings/OBSBasicSettings.cpp
+@@ -36,6 +36,7 @@
+ #ifdef YOUTUBE_ENABLED
+ #include <utility/YoutubeApiWrappers.hpp>
+ #endif
++#include <widgets/FloppaDelay.hpp>
+ #include <widgets/OBSBasic.hpp>
+ #include <widgets/OBSProjector.hpp>
+ 
+@@ -703,6 +704,11 @@ OBSBasicSettings::OBSBasicSettings(QWidget *parent)
+ 	connect(ui->advOutTrack6Bitrate, &QComboBox::currentIndexChanged, this,
+ 		&OBSBasicSettings::UpdateStreamDelayEstimate);
+ 
++	/* Floppa Studio: after a lost connection the delay builds up again by itself (libobs/floppa-delay.c) */
++	ui->streamDelayPreserve->hide();
++	ui->streamDelayEnable->setToolTip(QStringLiteral(
++		"Can also be changed while you are live: click on \"Delay\" at the bottom of the main window."));
++
+ 	//Apply button disabled until change.
+ 	EnableApplyButton(false);
+ 
+@@ -3791,6 +3797,10 @@ void OBSBasicSettings::SaveSettings()
+ 	if (videoChanged || advancedChanged) {
+ 		main->ResetVideo();
+ 	}
++	/* Floppa Studio: the stream delay counts at once, also while live */
++	if (advancedChanged && main->floppaDelay) {
++		main->floppaDelay->Refresh(true);
++	}
+ 
+ 	config_save_safe(main->Config(), "tmp", nullptr);
+ 	config_save_safe(App()->GetUserConfig(), "tmp", nullptr);
+diff --git a/frontend/widgets/FloppaDelay.cpp b/frontend/widgets/FloppaDelay.cpp
+new file mode 100644
+index 0000000..446679b
+--- /dev/null
++++ b/frontend/widgets/FloppaDelay.cpp
+@@ -0,0 +1,408 @@
++#include "FloppaDelay.hpp"
++
++#include <widgets/OBSBasic.hpp>
++
++#include <QCheckBox>
++#include <QFrame>
++#include <QHBoxLayout>
++#include <QImage>
++#include <QLabel>
++#include <QPainter>
++#include <QPointer>
++#include <QPushButton>
++#include <QScreen>
++#include <QSlider>
++#include <QSpinBox>
++#include <QTimer>
++#include <QVBoxLayout>
++
++#include <algorithm>
++#include <iterator>
++#include <vector>
++
++#include "moc_FloppaDelay.cpp"
++
++namespace {
++/* every stream that is live and follows the app's delay */
++std::vector<OBSOutputAutoRelease> LiveOutputs()
++{
++	std::vector<OBSOutputAutoRelease> all;
++	obs_enum_outputs(
++		[](void *param, obs_output_t *output) {
++			if ((obs_output_get_flags(output) & OBS_OUTPUT_SERVICE) && obs_output_active(output))
++				static_cast<std::vector<OBSOutputAutoRelease> *>(param)->emplace_back(
++					obs_output_get_ref(output));
++			return true;
++		},
++		&all);
++	return all;
++}
++
++/* the first of them that can tell how its delay is doing */
++bool LiveState(obs_live_delay_info &info)
++{
++	for (auto &output : LiveOutputs()) {
++		if (output && obs_output_get_live_delay(output, &info) && !info.own)
++			return true;
++	}
++	return false;
++}
++
++int RoundUp(uint32_t ms)
++{
++	return (int)((ms + 999) / 1000);
++}
++
++QString Amount(int sec)
++{
++	return sec > 0 ? QStringLiteral("%1s").arg(sec) : QStringLiteral("off");
++}
++
++bool HasWidget()
++{
++	bool found = false;
++	obs_enum_sources(
++		[](void *param, obs_source_t *source) {
++			const char *id = obs_source_get_id(source);
++			if (id && strcmp(id, "floppa_delay") == 0)
++				*static_cast<bool *>(param) = true;
++			return !*static_cast<bool *>(param);
++		},
++		&found);
++	return found;
++}
++
++/* bottom left corner of the scene that is on screen now */
++void AddWidget()
++{
++	OBSSourceAutoRelease current = obs_frontend_get_current_scene();
++	obs_scene_t *scene = obs_scene_from_source(current);
++	obs_video_info ovi;
++	if (!scene || !obs_get_video_info(&ovi))
++		return;
++	OBSDataAutoRelease settings = obs_data_create();
++	obs_data_set_int(settings, "width", std::clamp((int)ovi.base_width / 3, 200, 1600));
++	OBSSourceAutoRelease source = obs_source_create("floppa_delay", "Stream delay", settings, nullptr);
++	if (!source)
++		return;
++	obs_sceneitem_t *item = obs_scene_add(scene, source);
++	if (!item)
++		return;
++	vec2 pos;
++	vec2_set(&pos, (float)ovi.base_width * 0.015f,
++		 (float)ovi.base_height * 0.975f - (float)obs_source_get_height(source));
++	obs_sceneitem_set_pos(item, &pos);
++}
++} // namespace
++
++FloppaDelay::FloppaDelay(OBSBasic *main_) : QObject(main_), main(main_) {}
++
++int FloppaDelay::Seconds() const
++{
++	if (!main->Config() || !config_get_bool(main->Config(), "Output", "DelayEnable"))
++		return 0;
++	return std::clamp((int)config_get_int(main->Config(), "Output", "DelaySec"), 0, mostSeconds);
++}
++
++bool FloppaDelay::RestFirst() const
++{
++	return config_get_bool(App()->GetUserConfig(), "FloppaStudio", "DelayRestFirst");
++}
++
++void FloppaDelay::SetRestFirst(bool on)
++{
++	config_set_bool(App()->GetUserConfig(), "FloppaStudio", "DelayRestFirst", on);
++	config_save_safe(App()->GetUserConfig(), "tmp", nullptr);
++}
++
++/* What viewers see while the delay builds up, one wide and one tall picture */
++void FloppaDelay::PaintCard(int sec)
++{
++	if (sec == painted)
++		return;
++	painted = sec;
++	if (sec <= 0)
++		return;
++
++	for (const bool tall : {false, true}) {
++		const QSize size = tall ? QSize(1080, 1920) : QSize(1920, 1080);
++		QImage image(size, QImage::Format_RGB32);
++		image.fill(QColor(0x0e, 0x0e, 0x12));
++		QPainter p(&image);
++		p.setRenderHints(QPainter::Antialiasing | QPainter::TextAntialiasing);
++
++		/* black, grey and white (Kian, 2027-01-02) */
++		const QColor white(0xf4, 0xf4, 0xf6);
++		const double cx = size.width() / 2.0;
++		const double cy = size.height() / 2.0 - 190.0;
++		p.setPen(QPen(white, 16.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
++		p.drawEllipse(QPointF(cx, cy), 92.0, 92.0);
++		const QPointF hands[] = {{cx, cy - 50.0}, {cx, cy + 4.0}, {cx + 36.0, cy + 26.0}};
++		p.drawPolyline(hands, 3);
++
++		auto line = [&](const QString &text, int px, int weight, const QColor &color, double top, double high) {
++			QFont font = main->font();
++			font.setPixelSize(px);
++			font.setWeight(QFont::Weight(weight));
++			p.setFont(font);
++			p.setPen(color);
++			const double room = size.width() * 0.9;
++			p.drawText(QRectF(cx - room / 2.0, top, room, high),
++				   Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap, text);
++		};
++		line(QStringLiteral("Stream delay"), 44, QFont::DemiBold, QColor(0xa6, 0xa6, 0xb0), cy + 140.0, 70.0);
++		line(sec == 1 ? QStringLiteral("1 second") : QStringLiteral("%1 seconds").arg(sec), 132, QFont::Bold,
++		     white, cy + 190.0, 190.0);
++		line(QStringLiteral("The stream goes on in a moment, right where it stopped."), 42, QFont::Normal,
++		     QColor(0xa6, 0xa6, 0xb0), cy + 390.0, 160.0);
++		p.end();
++
++		obs_set_delay_card(tall, image.constBits(), (uint32_t)size.width(), (uint32_t)size.height());
++	}
++}
++
++void FloppaDelay::Refresh(bool live)
++{
++	const int sec = Seconds();
++	PaintCard(sec);
++	if (!live)
++		return;
++	for (auto &output : LiveOutputs()) {
++		obs_live_delay_info info;
++		if (output && obs_output_get_live_delay(output, &info) && !info.own)
++			obs_output_set_live_delay(output, (uint32_t)sec, RestFirst());
++	}
++}
++
++void FloppaDelay::Set(int sec, bool restFirst)
++{
++	sec = std::clamp(sec, 0, mostSeconds);
++	config_t *config = main->Config();
++	config_set_bool(config, "Output", "DelayEnable", sec > 0);
++	/* the last one is kept for switching it on again */
++	if (sec > 0)
++		config_set_uint(config, "Output", "DelaySec", sec);
++	config_save_safe(config, "tmp", nullptr);
++
++	PaintCard(sec);
++	for (auto &output : LiveOutputs()) {
++		obs_live_delay_info info;
++		if (output && obs_output_get_live_delay(output, &info) && !info.own)
++			obs_output_set_live_delay(output, (uint32_t)sec, restFirst);
++	}
++	blog(LOG_INFO, "Stream delay set to %d s", sec);
++}
++
++void FloppaDelay::Toggle(bool restFirst)
++{
++	const int last = std::clamp((int)config_get_int(main->Config(), "Output", "DelaySec"), 1, mostSeconds);
++	Set(Seconds() > 0 ? 0 : last, restFirst);
++}
++
++void FloppaDelay::Change(int by)
++{
++	Set(Seconds() + by, RestFirst());
++}
++
++QString FloppaDelay::Status(QString *tip) const
++{
++	const int sec = Seconds();
++	obs_live_delay_info info;
++	QString text = QStringLiteral("Delay: %1").arg(Amount(sec));
++	QString more = sec > 0 ? QStringLiteral("Viewers see everything %1 seconds later.").arg(sec)
++			       : QStringLiteral("Viewers see the stream without an extra delay.");
++
++	if (LiveState(info)) {
++		const int target = RoundUp(info.target_ms);
++		switch (info.state) {
++		case OBS_LIVE_DELAY_FILLING:
++			text = QStringLiteral("Delay: %1 of %2s").arg(info.current_ms / 1000).arg(target);
++			more = QStringLiteral("The delay builds up. Viewers see a card for %1 more seconds, then the "
++					      "stream goes on right where it stopped.")
++				       .arg(RoundUp(info.left_ms));
++			break;
++		case OBS_LIVE_DELAY_SHOWING_REST:
++			text = QStringLiteral("Delay: %1 in %2s").arg(Amount(target)).arg(RoundUp(info.left_ms));
++			more = QStringLiteral("Viewers see the rest first, then the stream skips ahead.");
++			break;
++		case OBS_LIVE_DELAY_WAITING:
++			text = QStringLiteral("Delay: %1 in a moment").arg(Amount(target));
++			break;
++		default:
++			break;
++		}
++	}
++	if (tip)
++		*tip = more + QStringLiteral("\nClick to change it, also while you are live. It counts for the main stream "
++					     "and every multistream output without its own delay. Recordings have no "
++					     "delay.");
++	return text;
++}
++
++void FloppaDelay::ShowPopup(QWidget *anchor)
++{
++	auto popup = new QFrame(main, Qt::Popup);
++	popup->setAttribute(Qt::WA_DeleteOnClose);
++	popup->setFrameShape(QFrame::StyledPanel);
++	popup->setObjectName(QStringLiteral("floppaDelayPopup"));
++	popup->setStyleSheet(QStringLiteral("#floppaDelayPopup { border: 1px solid #3a3a42; }"));
++	auto box = new QVBoxLayout(popup);
++	box->setContentsMargins(14, 12, 14, 12);
++	box->setSpacing(10);
++
++	auto title = new QLabel(QStringLiteral("Stream delay"));
++	QFont bold = title->font();
++	bold.setBold(true);
++	title->setFont(bold);
++	box->addWidget(title);
++
++	auto now = new QLabel;
++	now->setWordWrap(true);
++	now->setMinimumWidth(380);
++	now->setAlignment(Qt::AlignLeft | Qt::AlignTop);
++	/* the longest text needs three lines; the window doesn't jump when it changes */
++	now->setMinimumHeight(now->fontMetrics().lineSpacing() * 3 + 2);
++	box->addWidget(now);
++
++	auto value = new QSpinBox;
++	value->setRange(0, mostSeconds);
++	value->setSuffix(QStringLiteral(" s"));
++	value->setValue(Seconds());
++	value->setAccessibleName(QStringLiteral("Stream delay in seconds"));
++	auto slider = new QSlider(Qt::Horizontal);
++	slider->setRange(0, 120);
++	slider->setValue(Seconds());
++	slider->setAccessibleName(QStringLiteral("Stream delay"));
++	auto rest = new QCheckBox(QStringLiteral("Less delay: show viewers the rest first"));
++	rest->setChecked(RestFirst());
++	rest->setToolTip(QStringLiteral("Off (recommended): the stream skips to the new delay at once.\n"
++					"On: viewers first see everything up to the moment you pressed it, for example "
++					"the end of your match, then it skips."));
++
++	auto steps = new QHBoxLayout;
++	steps->setSpacing(6);
++	for (const int sec : {0, 5, 15, 30, 60}) {
++		auto button = new QPushButton(sec ? QStringLiteral("%1 s").arg(sec) : QStringLiteral("Off"));
++		button->setAutoDefault(false);
++		connect(button, &QPushButton::clicked, popup, [this, sec, value, rest]() {
++			value->setValue(sec);
++			Set(sec, rest->isChecked());
++		});
++		steps->addWidget(button);
++	}
++	box->addLayout(steps);
++
++	auto set = new QPushButton(QStringLiteral("Set"));
++	auto own = new QHBoxLayout;
++	own->setSpacing(8);
++	own->addWidget(slider, 1);
++	own->addWidget(value);
++	own->addWidget(set);
++	box->addLayout(own);
++	connect(slider, &QSlider::valueChanged, value, [slider, value](int v) {
++		/* not when the slider only follows a bigger number */
++		if (v < slider->maximum() || value->value() < v)
++			value->setValue(v);
++	});
++	connect(value, &QSpinBox::valueChanged, slider, &QSlider::setValue);
++	connect(set, &QPushButton::clicked, popup, [this, value, rest]() { Set(value->value(), rest->isChecked()); });
++
++	box->addWidget(rest);
++	connect(rest, &QCheckBox::toggled, popup, [this](bool on) { SetRestFirst(on); });
++
++	auto hint = new QLabel(QStringLiteral("More delay: viewers see a short card while it builds up, then the stream goes "
++					      "on right where it stopped. Hotkeys are in Settings, Hotkeys."));
++	hint->setWordWrap(true);
++	hint->setProperty("class", "text-muted");
++	box->addWidget(hint);
++
++	if (obs_source_get_display_name("floppa_delay") && !HasWidget()) {
++		auto add = new QPushButton(QStringLiteral("Show the delay on the stream (adds it to this scene)"));
++		connect(add, &QPushButton::clicked, popup, [add]() {
++			AddWidget();
++			add->setEnabled(false);
++			add->setText(HasWidget() ? QStringLiteral("Added at the bottom left, move it where you like")
++						 : QStringLiteral("That didn't work, add the source \"Stream delay\""));
++		});
++		box->addWidget(add);
++	}
++
++	auto update = [this, now]() {
++		QString tip;
++		const QString status = Status(&tip);
++		now->setText(status + QStringLiteral("\n") + tip.section(QLatin1Char('\n'), 0, 0));
++	};
++	update();
++	auto timer = new QTimer(popup);
++	connect(timer, &QTimer::timeout, popup, update);
++	timer->start(250);
++
++	popup->adjustSize();
++	QPoint at = anchor->mapToGlobal(QPoint(anchor->width() - popup->width(), -popup->height() - 6));
++	if (QScreen *screen = anchor->screen()) {
++		const QRect room = screen->availableGeometry();
++		at.setX(std::clamp(at.x(), room.left(), (std::max)(room.left(), room.right() - popup->width())));
++		at.setY((std::max)(at.y(), room.top()));
++	}
++	popup->move(at);
++	popup->show();
++}
++
++void FloppaDelay::RegisterHotkeys()
++{
++	struct Key {
++		const char *name;
++		const char *text;
++		obs_hotkey_func func;
++	};
++	static const Key keys[] = {
++		{"FloppaStudio.DelayToggle", "Stream delay on or off",
++		 [](void *data, obs_hotkey_id, obs_hotkey_t *, bool pressed) {
++			 auto self = static_cast<FloppaDelay *>(data);
++			 if (pressed)
++				 QMetaObject::invokeMethod(
++					 self, [self]() { self->Toggle(self->RestFirst()); }, Qt::QueuedConnection);
++		 }},
++		{"FloppaStudio.DelayOffRest", "Stream delay off, viewers see the rest first",
++		 [](void *data, obs_hotkey_id, obs_hotkey_t *, bool pressed) {
++			 auto self = static_cast<FloppaDelay *>(data);
++			 if (pressed)
++				 QMetaObject::invokeMethod(
++					 self, [self]() { self->Set(0, true); }, Qt::QueuedConnection);
++		 }},
++		{"FloppaStudio.DelayMore", "Stream delay: 5 seconds more",
++		 [](void *data, obs_hotkey_id, obs_hotkey_t *, bool pressed) {
++			 auto self = static_cast<FloppaDelay *>(data);
++			 if (pressed)
++				 QMetaObject::invokeMethod(
++					 self, [self]() { self->Change(5); }, Qt::QueuedConnection);
++		 }},
++		{"FloppaStudio.DelayLess", "Stream delay: 5 seconds less",
++		 [](void *data, obs_hotkey_id, obs_hotkey_t *, bool pressed) {
++			 auto self = static_cast<FloppaDelay *>(data);
++			 if (pressed)
++				 QMetaObject::invokeMethod(
++					 self, [self]() { self->Change(-5); }, Qt::QueuedConnection);
++		 }},
++	};
++	for (size_t i = 0; i < std::size(keys); i++) {
++		hotkeys[i] = obs_hotkey_register_frontend(keys[i].name, keys[i].text, keys[i].func, this);
++		const char *info = config_get_string(main->Config(), "Hotkeys", keys[i].name);
++		if (!info)
++			continue;
++		OBSDataAutoRelease data = obs_data_create_from_json(info);
++		if (!data)
++			continue;
++		OBSDataArrayAutoRelease array = obs_data_get_array(data, "bindings");
++		obs_hotkey_load(hotkeys[i], array);
++	}
++}
++
++void FloppaDelay::UnregisterHotkeys()
++{
++	for (auto &id : hotkeys) {
++		if (id != OBS_INVALID_HOTKEY_ID)
++			obs_hotkey_unregister(id);
++		id = OBS_INVALID_HOTKEY_ID;
++	}
++}
+diff --git a/frontend/widgets/FloppaDelay.hpp b/frontend/widgets/FloppaDelay.hpp
+new file mode 100644
+index 0000000..c9b1e4b
+--- /dev/null
++++ b/frontend/widgets/FloppaDelay.hpp
+@@ -0,0 +1,46 @@
++#pragma once
++
++#include <obs.hpp>
++
++#include <QObject>
++#include <QString>
++
++class OBSBasic;
++class QWidget;
++
++/* Floppa Studio: the stream delay, also while live (libobs/floppa-delay.c). One value for the main stream and every
++ * multistream output without its own delay; it is the same one as in Settings, Advanced, Stream Delay. */
++class FloppaDelay : public QObject {
++	Q_OBJECT
++
++	OBSBasic *main;
++	int painted = -1;
++	obs_hotkey_id hotkeys[4] = {OBS_INVALID_HOTKEY_ID, OBS_INVALID_HOTKEY_ID, OBS_INVALID_HOTKEY_ID,
++				    OBS_INVALID_HOTKEY_ID};
++
++	void PaintCard(int sec);
++
++public:
++	explicit FloppaDelay(OBSBasic *main_);
++
++	static constexpr int mostSeconds = 1800;
++
++	/* what is set, live or not */
++	int Seconds() const;
++	bool RestFirst() const;
++	void SetRestFirst(bool on);
++
++	/* the text for the bottom bar */
++	QString Status(QString *tip = nullptr) const;
++
++	void RegisterHotkeys();
++	void UnregisterHotkeys();
++
++public slots:
++	void Set(int sec, bool restFirst);
++	void Toggle(bool restFirst);
++	void Change(int by);
++	/* the setting was changed somewhere else (Settings, another profile) */
++	void Refresh(bool live);
++	void ShowPopup(QWidget *anchor);
++};
+diff --git a/frontend/widgets/OBSBasic.hpp b/frontend/widgets/OBSBasic.hpp
+index cd5160c..bb92f75 100644
+--- a/frontend/widgets/OBSBasic.hpp
++++ b/frontend/widgets/OBSBasic.hpp
+@@ -485,6 +485,7 @@ private:
+ 	obs_hotkey_id statsHotkey = 0;
+ 	obs_hotkey_id screenshotHotkey = 0;
+ 	obs_hotkey_id sourceScreenshotHotkey = 0;
++	class FloppaDelay *floppaDelay = nullptr; /* Floppa Studio: made with the hotkeys */
+ 
+ 	obs_hotkey_pair_id streamingHotkeys, recordingHotkeys, pauseHotkeys, replayBufHotkeys, vcamHotkeys,
+ 		togglePreviewHotkeys, contextBarHotkeys;
+diff --git a/frontend/widgets/OBSBasicStatusBar.cpp b/frontend/widgets/OBSBasicStatusBar.cpp
+index a8ec925..2b794a5 100644
+--- a/frontend/widgets/OBSBasicStatusBar.cpp
++++ b/frontend/widgets/OBSBasicStatusBar.cpp
+@@ -3,6 +3,7 @@
+ #include <QTimer>
+ #include "ui_StatusBarWidget.h"
+ 
++#include <widgets/FloppaDelay.hpp>
+ #include <widgets/OBSBasic.hpp>
+ 
+ #include <algorithm>
+@@ -39,12 +40,13 @@ OBSBasicStatusBar::OBSBasicStatusBar(QWidget *parent)
+ 	statusWidget->ui->streamTime->setDisabled(true);
+ 	statusWidget->ui->recordIcon->setPixmap(recordingInactivePixmap);
+ 	statusWidget->ui->recordTime->setDisabled(true);
+-	statusWidget->ui->delayFrame->hide();
++	statusWidget->ui->delayFrame->setCursor(Qt::PointingHandCursor);
++	statusWidget->ui->delayFrame->installEventFilter(this);
+ 
+-	/* Floppa Studio: keep the delay note at the bottom in step with the settings */
++	/* Floppa Studio: keep the delay note at the bottom in step with the settings and the stream */
+ 	auto floppaDelayTimer = new QTimer(this);
+ 	connect(floppaDelayTimer, &QTimer::timeout, this, &OBSBasicStatusBar::UpdateDelayMsg);
+-	floppaDelayTimer->start(2000);
++	floppaDelayTimer->start(1000);
+ 	statusWidget->ui->issuesFrame->hide();
+ 	statusWidget->ui->kbps->hide();
+ 
+@@ -155,52 +157,33 @@ void OBSBasicStatusBar::Deactivate()
+ 
+ void OBSBasicStatusBar::UpdateDelayMsg()
+ {
+-	QString msg;
++	QLabel *label = statusWidget->ui->delayInfo;
+ 
+-	/* Floppa Studio: when the stream delay is switched on, show it at the bottom all the time, not only while live.
+-	 * The same delay applies to every multistream output that has no custom delay of its own. */
+-	if (!delaySecTotal) {
+-		OBSBasic *main = qobject_cast<OBSBasic *>(parent());
+-		const bool on = main && config_get_bool(main->Config(), "Output", "DelayEnable");
+-		const int sec = on ? (int)config_get_int(main->Config(), "Output", "DelaySec") : 0;
+-		if (sec > 0) {
+-			statusWidget->ui->delayInfo->setText(QTStr("Basic.StatusBar.Delay").arg(QString::number(sec)));
+-			statusWidget->ui->delayInfo->setToolTip(
+-				QStringLiteral("Stream delay is on: viewers see everything %1 seconds later. It applies to the "
+-					       "main stream and every multistream output without its own delay. Change it in "
+-					       "Settings, Advanced, Stream Delay.")
+-					.arg(sec));
+-			statusWidget->ui->delayFrame->show();
+-		} else {
+-			statusWidget->ui->delayInfo->setText("");
+-			statusWidget->ui->delayFrame->hide();
+-		}
++	/* Floppa Studio: always there, a click on it changes the delay, also while live (FloppaDelay) */
++	if (delaySecStopping > 0) {
++		label->setText(QTStr("Basic.StatusBar.DelayStoppingIn").arg(QString::number(delaySecStopping)));
++		label->setToolTip(QStringLiteral("Viewers still get everything up to the moment you pressed Stop."));
+ 		return;
+ 	}
++	OBSBasic *main = qobject_cast<OBSBasic *>(parent());
++	if (!main || !main->floppaDelay)
++		return;
++	main->floppaDelay->Refresh(false);
++	QString tip;
++	label->setText(main->floppaDelay->Status(&tip));
++	label->setToolTip(tip);
++}
+ 
+-	if (delaySecTotal) {
+-		if (delaySecStarting && !delaySecStopping) {
+-			msg = QTStr("Basic.StatusBar.DelayStartingIn");
+-			msg = msg.arg(QString::number(delaySecStarting));
+-
+-		} else if (!delaySecStarting && delaySecStopping) {
+-			msg = QTStr("Basic.StatusBar.DelayStoppingIn");
+-			msg = msg.arg(QString::number(delaySecStopping));
+-
+-		} else if (delaySecStarting && delaySecStopping) {
+-			msg = QTStr("Basic.StatusBar.DelayStartingStoppingIn");
+-			msg = msg.arg(QString::number(delaySecStopping), QString::number(delaySecStarting));
+-		} else {
+-			msg = QTStr("Basic.StatusBar.Delay");
+-			msg = msg.arg(QString::number(delaySecTotal));
+-		}
+-
+-		if (!statusWidget->ui->delayFrame->isVisible()) {
+-			statusWidget->ui->delayFrame->show();
++bool OBSBasicStatusBar::eventFilter(QObject *object, QEvent *event)
++{
++	if (object == statusWidget->ui->delayFrame && event->type() == QEvent::MouseButtonRelease) {
++		OBSBasic *main = qobject_cast<OBSBasic *>(parent());
++		if (main && main->floppaDelay) {
++			main->floppaDelay->ShowPopup(statusWidget->ui->delayFrame);
++			return true;
+ 		}
+-
+-		statusWidget->ui->delayInfo->setText(msg);
+ 	}
++	return QStatusBar::eventFilter(object, event);
+ }
+ 
+ /* Floppa Studio: the upload shown at the bottom is the sum of every stream that is live (main stream plus all
+@@ -795,6 +778,7 @@ void OBSBasicStatusBar::StreamDelayStopping(int sec)
+ void OBSBasicStatusBar::StreamStarted(obs_output_t *output)
+ {
+ 	streamOutput = OBSGetWeakRef(output);
++	delaySecStopping = 0; /* Floppa Studio: started again while the rest was still going out */
+ 
+ 	streamSigs.emplace_back(obs_output_get_signal_handler(output), "reconnect", OBSOutputReconnect, this);
+ 	streamSigs.emplace_back(obs_output_get_signal_handler(output), "reconnect_success", OBSOutputReconnectSuccess,
+diff --git a/frontend/widgets/OBSBasicStatusBar.hpp b/frontend/widgets/OBSBasicStatusBar.hpp
+index 6ccc90f..9aa2376 100644
+--- a/frontend/widgets/OBSBasicStatusBar.hpp
++++ b/frontend/widgets/OBSBasicStatusBar.hpp
+@@ -74,6 +74,7 @@ private:
+ 	void UpdateRecordTime();
+ 	void UpdateRecordTimeLabel();
+ 	void UpdateDroppedFrames();
++	bool eventFilter(QObject *object, QEvent *event) override;
+ 
+ 	static void OBSOutputReconnect(void *data, calldata_t *params);
+ 	static void OBSOutputReconnectSuccess(void *data, calldata_t *params);
+diff --git a/frontend/widgets/OBSBasic_Hotkeys.cpp b/frontend/widgets/OBSBasic_Hotkeys.cpp
+index 794ba5d..6d26393 100644
+--- a/frontend/widgets/OBSBasic_Hotkeys.cpp
++++ b/frontend/widgets/OBSBasic_Hotkeys.cpp
+@@ -19,6 +19,7 @@
+ 
+ #include "OBSBasic.hpp"
+ 
++#include <widgets/FloppaDelay.hpp>
+ #include <widgets/OBSBasicStats.hpp>
+ 
+ void OBSBasic::InitHotkeys()
+@@ -312,6 +313,10 @@ void OBSBasic::CreateHotkeys()
+ 	sourceScreenshotHotkey = obs_hotkey_register_frontend("OBSBasic.SelectedSourceScreenshot",
+ 							      Str("Screenshot.SourceHotkey"), screenshotSource, this);
+ 	LoadHotkey(sourceScreenshotHotkey, "OBSBasic.SelectedSourceScreenshot");
++
++	if (!floppaDelay)
++		floppaDelay = new FloppaDelay(this);
++	floppaDelay->RegisterHotkeys();
+ }
+ 
+ void OBSBasic::ClearHotkeys()
+@@ -332,6 +337,8 @@ void OBSBasic::ClearHotkeys()
+ 	obs_hotkey_unregister(statsHotkey);
+ 	obs_hotkey_unregister(screenshotHotkey);
+ 	obs_hotkey_unregister(sourceScreenshotHotkey);
++	if (floppaDelay)
++		floppaDelay->UnregisterHotkeys();
+ }
+ 
+ void OBSBasic::ResetStatsHotkey()
+diff --git a/libobs/CMakeLists.txt b/libobs/CMakeLists.txt
+index 71459cb..d3ef708 100644
+--- a/libobs/CMakeLists.txt
++++ b/libobs/CMakeLists.txt
+@@ -63,6 +63,7 @@ target_sources(
+     obs-nal.c
+     obs-nal.h
+     obs-output-delay.c
++    floppa-delay.c
+     obs-output.c
+     obs-output.h
+     obs-properties.c
+diff --git a/libobs/floppa-delay.c b/libobs/floppa-delay.c
+new file mode 100644
+index 0000000..33d64d2
+--- /dev/null
++++ b/libobs/floppa-delay.c
+@@ -0,0 +1,1159 @@
++/******************************************************************************
++    Floppa Studio: stream delay that can be changed while live.
++    Copyright (C) 2027 by KianFloppa
++
++    This program is free software: you can redistribute it and/or modify
++    it under the terms of the GNU General Public License as published by
++    the Free Software Foundation, either version 2 of the License, or
++    (at your option) any later version.
++******************************************************************************/
++
++/* How it works
++ *
++ * The stream is delayed after encoding: finished packets wait in output->delay_data, so 15 seconds are only as big as
++ * 15 seconds of stream (about 15 MB at 8 Mbit/s) and cost no work on the graphics card.
++ *
++ * More delay: at the next keyframe that is due the real stream stops and waits. Meanwhile viewers get a card: one
++ * second of a still picture, encoded once by a second encoder with the same settings, sent again and again, with
++ * silence. When the waiting keyframe is old enough, the stream goes on exactly there, nothing is lost.
++ *
++ * Less delay: as soon as a keyframe is exactly as old as the new delay, everything before it is dropped. "Show the
++ * rest first" waits until viewers have seen what was on screen when the button was pressed.
++ *
++ * Every jump happens on a keyframe and timestamps always go on without a gap, so the platform sees one normal stream.
++ *
++ * If the card can't be made or its stream header isn't the same as the live one, viewers see the last picture standing
++ * still instead. */
++
++#include <inttypes.h>
++#include "obs-internal.h"
++#include "media-io/video-scaler.h"
++#include "media-io/video-frame.h"
++
++#define NS 1000000000ULL
++#define FRESH_NS 250000000ULL
++#define CARD_MAX_INPUT 600
++#define FREEZE_MAX 8
++
++struct fd_seq {
++	DARRAY(struct encoder_packet) packets;
++	size_t count;  /* packets that are sent per round */
++	size_t period; /* frames per round */
++};
++
++struct fd_audio {
++	struct encoder_packet silence;
++	uint32_t frame_size;
++	bool seen;
++	int64_t end;  /* where the last packet sent ends, in samples */
++	int64_t usec; /* dts_usec of this track = its dts in microseconds + usec */
++	int64_t lead; /* how far audio is ahead of video, in microseconds */
++};
++
++struct floppa_delay {
++	pthread_mutex_t mutex;
++	bool on;
++	encoded_callback_t callback;
++
++	uint64_t cur_ns;
++	uint64_t target_ns;
++	bool gate;      /* nothing was sent yet and nothing may be sent before the card is ready */
++	bool hold;      /* the card is on */
++	bool rest;      /* show the rest first */
++	uint64_t asked; /* when the last change was asked for */
++	uint32_t stops;
++
++	/* video timeline */
++	int64_t step;
++	int64_t shift;
++	int64_t last_dts;
++	int64_t max_pts;
++	int64_t sys_dts;
++	int64_t usec;
++	bool video_seen;
++	uint32_t vden;
++
++	struct fd_audio audio[MAX_OUTPUT_AUDIO_ENCODERS];
++
++	/* the card */
++	uint32_t card_version; /* of the picture it was made from, 0: none yet */
++	pthread_t thread;
++	bool thread_made;
++	bool card_busy;
++	struct fd_seq card;
++	uint8_t *header;
++	size_t header_size;
++	struct fd_seq freeze;
++	bool use_freeze;
++	uint64_t hold_start;
++	int64_t hold_base;
++	int64_t hold_frames;
++};
++
++/* ------------------------------------------------------------------------- */
++/* the pictures for the card, from the app: [0] wide, [1] tall */
++
++static pthread_mutex_t picture_mutex = PTHREAD_MUTEX_INITIALIZER;
++static struct {
++	uint8_t *data;
++	uint32_t w, h;
++} pictures[2];
++static volatile long picture_version = 1;
++
++void obs_set_delay_card(bool tall, const uint8_t *bgra, uint32_t width, uint32_t height)
++{
++	pthread_mutex_lock(&picture_mutex);
++	bfree(pictures[tall].data);
++	pictures[tall].data = bgra && width && height ? bmemdup(bgra, (size_t)width * height * 4) : NULL;
++	pictures[tall].w = width;
++	pictures[tall].h = height;
++	os_atomic_inc_long(&picture_version);
++	pthread_mutex_unlock(&picture_mutex);
++}
++
++/* the picture in the size of the stream; what stays free gets the color of its corner */
++static uint8_t *picture_for(uint32_t w, uint32_t h)
++{
++	uint8_t *out = NULL;
++	pthread_mutex_lock(&picture_mutex);
++	const int want = h > w;
++	const int i = pictures[want].data ? want : !want;
++	if (pictures[i].data && w >= 16 && h >= 16) {
++		const uint32_t pw = pictures[i].w, ph = pictures[i].h;
++		uint32_t fw = w, fh = (uint32_t)((uint64_t)w * ph / pw);
++		if (fh > h) {
++			fh = h;
++			fw = (uint32_t)((uint64_t)h * pw / ph);
++		}
++		const uint32_t line = w * 4;
++		out = bmalloc((size_t)line * h);
++		for (size_t p = 0; p < (size_t)w * h; p++)
++			memcpy(out + p * 4, pictures[i].data, 4);
++
++		video_scaler_t *scaler = NULL;
++		const struct video_scale_info src = {VIDEO_FORMAT_BGRA, pw, ph, VIDEO_RANGE_FULL, VIDEO_CS_SRGB};
++		const struct video_scale_info dst = {VIDEO_FORMAT_BGRA, fw, fh, VIDEO_RANGE_FULL, VIDEO_CS_SRGB};
++		const uint8_t *in[MAX_AV_PLANES] = {pictures[i].data};
++		const uint32_t in_line[MAX_AV_PLANES] = {pw * 4};
++		uint8_t *tmp = bzalloc((size_t)fw * 4 * fh + 64);
++		uint8_t *to[MAX_AV_PLANES] = {tmp};
++		const uint32_t to_line[MAX_AV_PLANES] = {fw * 4};
++		if (fw && fh && video_scaler_create(&scaler, &dst, &src, VIDEO_SCALE_BICUBIC) == VIDEO_SCALER_SUCCESS &&
++		    video_scaler_scale(scaler, to, to_line, in, in_line)) {
++			uint8_t *at = out + (size_t)((h - fh) / 2) * line + (size_t)((w - fw) / 2) * 4;
++			for (uint32_t y = 0; y < fh; y++)
++				memcpy(at + (size_t)y * line, tmp + (size_t)y * fw * 4, (size_t)fw * 4);
++		} else {
++			bfree(out);
++			out = NULL;
++		}
++		video_scaler_destroy(scaler);
++		bfree(tmp);
++	}
++	pthread_mutex_unlock(&picture_mutex);
++	return out;
++}
++
++/* ------------------------------------------------------------------------- */
++/* what the delay source on the stream shows */
++
++static pthread_mutex_t now_mutex = PTHREAD_MUTEX_INITIALIZER;
++static struct obs_output *now_output;
++static uint32_t now_ms;
++static uint64_t now_since;
++
++static void now_set(struct obs_output *output, uint64_t ns)
++{
++	if (output->delay_flags & OBS_OUTPUT_DELAY_OWN)
++		return;
++	pthread_mutex_lock(&now_mutex);
++	if (!now_output) {
++		now_output = output;
++		now_ms = 0;
++		now_since = 0;
++	}
++	if (now_output == output) {
++		const uint32_t ms = (uint32_t)(ns / 1000000ULL);
++		if (ms != now_ms) {
++			now_ms = ms;
++			now_since = os_gettime_ns();
++		}
++	}
++	pthread_mutex_unlock(&now_mutex);
++}
++
++static void now_clear(struct obs_output *output)
++{
++	pthread_mutex_lock(&now_mutex);
++	if (now_output == output) {
++		now_output = NULL;
++		now_ms = 0;
++		now_since = 0;
++	}
++	pthread_mutex_unlock(&now_mutex);
++}
++
++bool obs_live_delay_now(uint32_t *ms, uint64_t *since)
++{
++	pthread_mutex_lock(&now_mutex);
++	const bool live = now_output != NULL;
++	if (ms)
++		*ms = now_ms;
++	if (since)
++		*since = now_since;
++	pthread_mutex_unlock(&now_mutex);
++	return live;
++}
++
++/* ------------------------------------------------------------------------- */
++
++static void seq_free(struct fd_seq *s)
++{
++	for (size_t i = 0; i < s->packets.num; i++)
++		obs_encoder_packet_release(&s->packets.array[i]);
++	da_free(s->packets);
++	s->count = s->period = 0;
++}
++
++/* after these first n packets every picture up to here was sent, so another keyframe may follow */
++static bool seq_complete(const struct fd_seq *s, size_t n, int64_t step)
++{
++	int64_t top = 0;
++	if (!n || n > s->packets.num)
++		return false;
++	for (size_t i = 0; i < n; i++) {
++		const int64_t rel = (s->packets.array[i].pts - s->packets.array[0].pts) / step;
++		if (rel < 0)
++			return false;
++		if (rel > top)
++			top = rel;
++	}
++	return top == (int64_t)n - 1;
++}
++
++static struct obs_encoder *only_video_encoder(const struct obs_output *output)
++{
++	struct obs_encoder *found = NULL;
++	for (size_t i = 0; i < MAX_OUTPUT_VIDEO_ENCODERS; i++) {
++		if (!output->video_encoders[i])
++			continue;
++		if (found)
++			return NULL;
++		found = output->video_encoders[i];
++	}
++	return found;
++}
++
++bool floppa_delay_can(const struct obs_output *output)
++{
++	const uint32_t need = OBS_OUTPUT_AV | OBS_OUTPUT_ENCODED | OBS_OUTPUT_SERVICE;
++	return output->floppa && (output->info.flags & need) == need && only_video_encoder(output) != NULL;
++}
++
++bool floppa_delay_on(const struct obs_output *output)
++{
++	return output->floppa && output->floppa->on;
++}
++
++bool floppa_delay_init(struct obs_output *output)
++{
++	output->floppa = bzalloc(sizeof(struct floppa_delay));
++	pthread_mutex_init_value(&output->floppa->mutex);
++	return pthread_mutex_init(&output->floppa->mutex, NULL) == 0;
++}
++
++/* ------------------------------------------------------------------------- */
++/* making the card */
++
++struct card_job {
++	struct obs_output *output;
++	struct obs_encoder *video;
++	struct obs_encoder *audio[MAX_OUTPUT_AUDIO_ENCODERS];
++	uint32_t version;
++};
++
++static obs_data_t *settings_copy(struct obs_encoder *encoder)
++{
++	obs_data_t *from = obs_encoder_get_settings(encoder);
++	obs_data_t *to = obs_data_create();
++	obs_data_apply(to, from);
++	obs_data_release(from);
++	return to;
++}
++
++static bool encode_card(struct card_job *job, struct fd_seq *seq, uint8_t **header, size_t *header_size)
++{
++	struct obs_encoder *live = job->video;
++	const struct video_output_info *live_voi = video_output_get_info(live->media);
++	struct video_output_info voi;
++	video_t *video = NULL;
++	struct obs_encoder *enc = NULL;
++	video_scaler_t *scaler = NULL;
++	struct video_frame frame = {0};
++	bool ok = false;
++
++	if (!live_voi)
++		return false;
++	uint8_t *picture = picture_for(obs_encoder_get_width(live), obs_encoder_get_height(live));
++	if (!picture)
++		return false;
++
++	/* not connected to any scene: only gives the encoder the same size, colors and frame rate */
++	voi = *live_voi;
++	voi.name = "floppa-delay-card";
++	voi.width = obs_encoder_get_width(live);
++	voi.height = obs_encoder_get_height(live);
++	voi.fps_num = live->timebase_den;
++	voi.fps_den = live->timebase_num * live->frame_rate_divisor;
++	voi.cache_size = 2;
++	if (video_output_open(&video, &voi) != VIDEO_OUTPUT_SUCCESS) {
++		bfree(picture);
++		return false;
++	}
++
++	obs_data_t *settings = settings_copy(live);
++	enc = obs_video_encoder_create(live->orig_info.id, "floppa-delay-card", settings, NULL);
++	obs_data_release(settings);
++	if (!enc)
++		goto done;
++	obs_encoder_set_video(enc, video);
++	if (!obs_encoder_initialize(enc) || !enc->info.encode)
++		goto done;
++
++	struct video_scale_info dst = {voi.format, voi.width, voi.height, voi.range, voi.colorspace};
++	if (enc->info.get_video_info)
++		enc->info.get_video_info(enc->context.data, &dst);
++	dst.width = voi.width;
++	dst.height = voi.height;
++	struct video_scale_info src = {VIDEO_FORMAT_BGRA, voi.width, voi.height, VIDEO_RANGE_FULL, VIDEO_CS_SRGB};
++	if (video_scaler_create(&scaler, &dst, &src, VIDEO_SCALE_BICUBIC) != VIDEO_SCALER_SUCCESS)
++		goto done;
++	video_frame_init(&frame, dst.format, dst.width, dst.height);
++	const uint8_t *in[MAX_AV_PLANES] = {picture};
++	const uint32_t in_line[MAX_AV_PLANES] = {voi.width * 4};
++	if (!video_scaler_scale(scaler, frame.data, frame.linesize, in, in_line))
++		goto done;
++
++	const int64_t step = voi.fps_den;
++	size_t want = (voi.fps_num + voi.fps_den - 1) / voi.fps_den;
++	if (want < 2)
++		want = 2;
++
++	const uint64_t begin = os_gettime_ns();
++	for (int64_t i = 0; i < CARD_MAX_INPUT && seq->packets.num < want; i++) {
++		/* an encoder that is this slow has no time for a card */
++		if (os_gettime_ns() - begin > 5 * NS)
++			goto done;
++		struct encoder_frame ef = {0};
++		struct encoder_packet pkt = {0};
++		bool received = false;
++		for (size_t p = 0; p < MAX_AV_PLANES; p++) {
++			ef.data[p] = frame.data[p];
++			ef.linesize[p] = frame.linesize[p];
++		}
++		ef.frames = 1;
++		ef.pts = i * step;
++		pkt.timebase_num = (int32_t)step;
++		pkt.timebase_den = (int32_t)voi.fps_num;
++		pkt.encoder = enc;
++		if (!enc->info.encode(enc->context.data, &ef, &pkt, &received))
++			goto done;
++		if (received) {
++			if (!seq->packets.num && !pkt.keyframe)
++				goto done;
++			if (seq->packets.num && pkt.keyframe)
++				break;
++			struct encoder_packet *dst_pkt = da_push_back_new(seq->packets);
++			obs_encoder_packet_create_instance(dst_pkt, &pkt);
++			dst_pkt->encoder = live;
++		}
++		/* not in one rush: the live encoders share the same chip */
++		os_sleep_ms(5);
++	}
++
++	for (size_t n = seq->packets.num; n >= 2; n--) {
++		if (seq_complete(seq, n, step)) {
++			seq->count = seq->period = n;
++			break;
++		}
++	}
++
++	uint8_t *h = NULL;
++	size_t hs = 0;
++	if (obs_encoder_get_extra_data(enc, &h, &hs) && h && hs) {
++		*header = bmemdup(h, hs);
++		*header_size = hs;
++	}
++	ok = seq->count >= 2;
++
++done:
++	bfree(picture);
++	video_frame_free(&frame);
++	video_scaler_destroy(scaler);
++	obs_encoder_release(enc);
++	video_output_close(video);
++	return ok;
++}
++
++/* one packet of silence, made by the same kind of encoder */
++static void encode_silence(struct obs_encoder *live, struct encoder_packet *out, uint32_t *frame_size)
++{
++	static const uint8_t aac_stereo[] = {0x21, 0x10, 0x04, 0x60, 0x8c, 0x1c};
++	obs_data_t *settings = settings_copy(live);
++	struct obs_encoder *enc = obs_audio_encoder_create(live->orig_info.id, "floppa-delay-silence", settings,
++							   live->mixer_idx, NULL);
++	obs_data_release(settings);
++
++	*frame_size = live->framesize ? (uint32_t)live->framesize : 1024;
++
++	if (enc) {
++		obs_encoder_set_audio(enc, live->media);
++		if (obs_encoder_initialize(enc) && enc->info.encode) {
++			uint8_t *zero = bzalloc(enc->framesize_bytes);
++			for (int i = 0; i < 12; i++) {
++				struct encoder_frame ef = {0};
++				struct encoder_packet pkt = {0};
++				bool received = false;
++				for (size_t p = 0; p < enc->planes; p++) {
++					ef.data[p] = zero;
++					ef.linesize[p] = (uint32_t)enc->framesize_bytes;
++				}
++				ef.frames = (uint32_t)enc->framesize;
++				ef.pts = (int64_t)i * enc->framesize;
++				pkt.timebase_num = 1;
++				pkt.timebase_den = enc->timebase_den;
++				pkt.encoder = enc;
++				if (!enc->info.encode(enc->context.data, &ef, &pkt, &received))
++					break;
++				/* the last one: the first ones still hold the encoder's start */
++				if (received) {
++					obs_encoder_packet_release(out);
++					obs_encoder_packet_create_instance(out, &pkt);
++				}
++			}
++			bfree(zero);
++		}
++		obs_encoder_release(enc);
++	}
++
++	if (!out->data) {
++		struct encoder_packet pkt = {0};
++		pkt.data = (uint8_t *)aac_stereo;
++		pkt.size = sizeof(aac_stereo);
++		pkt.type = OBS_ENCODER_AUDIO;
++		obs_encoder_packet_create_instance(out, &pkt);
++	}
++	out->type = OBS_ENCODER_AUDIO;
++	out->keyframe = true;
++	out->timebase_num = 1;
++	out->timebase_den = (int32_t)live->timebase_den;
++	out->encoder = live;
++}
++
++static void *card_thread(void *data)
++{
++	struct card_job *job = data;
++	struct floppa_delay *fd = job->output->floppa;
++	struct fd_seq seq = {0};
++	struct encoder_packet silence[MAX_OUTPUT_AUDIO_ENCODERS] = {0};
++	uint32_t frame_size[MAX_OUTPUT_AUDIO_ENCODERS] = {0};
++	uint8_t *header = NULL;
++	size_t header_size = 0;
++	const uint64_t start = os_gettime_ns();
++
++	os_set_thread_name("floppa: delay card");
++
++	/* with several platforms one card after the other */
++	static pthread_mutex_t one_card = PTHREAD_MUTEX_INITIALIZER;
++	pthread_mutex_lock(&one_card);
++	const bool ok = encode_card(job, &seq, &header, &header_size);
++	pthread_mutex_unlock(&one_card);
++	for (size_t i = 0; i < MAX_OUTPUT_AUDIO_ENCODERS; i++) {
++		if (job->audio[i])
++			encode_silence(job->audio[i], &silence[i], &frame_size[i]);
++	}
++	if (!ok)
++		seq_free(&seq);
++
++	blog(LOG_INFO, "Output '%s': delay card %s (%zu frames, %" PRIu64 " ms)", job->output->context.name,
++	     ok ? "ready" : "not possible, the last picture is shown instead", seq.count,
++	     (uint64_t)((os_gettime_ns() - start) / 1000000ULL));
++
++	pthread_mutex_lock(&fd->mutex);
++	seq_free(&fd->card);
++	fd->card = seq;
++	bfree(fd->header);
++	fd->header = header;
++	fd->header_size = header_size;
++	for (size_t i = 0; i < MAX_OUTPUT_AUDIO_ENCODERS; i++) {
++		obs_encoder_packet_release(&fd->audio[i].silence);
++		fd->audio[i].silence = silence[i];
++		fd->audio[i].frame_size = frame_size[i];
++	}
++	fd->card_version = job->version;
++	fd->card_busy = false;
++	pthread_mutex_unlock(&fd->mutex);
++
++	obs_encoder_release(job->video);
++	for (size_t i = 0; i < MAX_OUTPUT_AUDIO_ENCODERS; i++)
++		obs_encoder_release(job->audio[i]);
++	bfree(job);
++	return NULL;
++}
++
++static inline bool card_ready(const struct floppa_delay *fd)
++{
++	return !fd->card_busy && fd->card_version == (uint32_t)os_atomic_load_long(&picture_version);
++}
++
++/* mutex held */
++static void card_start(struct obs_output *output)
++{
++	struct floppa_delay *fd = output->floppa;
++
++	if (fd->card_busy || card_ready(fd) || fd->hold)
++		return;
++	if (fd->thread_made) {
++		/* it has ended, it only has to be collected */
++		pthread_join(fd->thread, NULL);
++		fd->thread_made = false;
++	}
++
++	struct card_job *job = bzalloc(sizeof(struct card_job));
++	job->output = output;
++	job->video = obs_encoder_get_ref(only_video_encoder(output));
++	for (size_t i = 0; i < MAX_OUTPUT_AUDIO_ENCODERS; i++)
++		job->audio[i] = output->audio_encoders[i] ? obs_encoder_get_ref(output->audio_encoders[i]) : NULL;
++	job->version = (uint32_t)os_atomic_load_long(&picture_version);
++
++	fd->card_busy = true;
++	if (pthread_create(&fd->thread, NULL, card_thread, job) == 0) {
++		fd->thread_made = true;
++	} else {
++		fd->card_busy = false;
++		fd->card_version = job->version;
++		obs_encoder_release(job->video);
++		for (size_t i = 0; i < MAX_OUTPUT_AUDIO_ENCODERS; i++)
++			obs_encoder_release(job->audio[i]);
++		bfree(job);
++	}
++}
++
++/* ------------------------------------------------------------------------- */
++/* sending, mutex held */
++
++static inline int64_t to_usec(int64_t v, uint32_t den)
++{
++	return den ? v * 1000000LL / (int64_t)den : 0;
++}
++
++static struct fd_audio *audio_of(struct obs_output *output, const struct encoder_packet *pkt)
++{
++	for (size_t i = 0; i < MAX_OUTPUT_AUDIO_ENCODERS; i++) {
++		if (output->audio_encoders[i] == pkt->encoder)
++			return &output->floppa->audio[i];
++	}
++	return NULL;
++}
++
++static void keep_freeze(struct floppa_delay *fd, struct encoder_packet *pkt)
++{
++	if (pkt->keyframe)
++		seq_free(&fd->freeze);
++	else if (!fd->freeze.packets.num || fd->freeze.count || fd->freeze.packets.num >= FREEZE_MAX)
++		return;
++	obs_encoder_packet_ref(da_push_back_new(fd->freeze.packets), pkt);
++	if (fd->freeze.packets.num >= 2 && seq_complete(&fd->freeze, fd->freeze.packets.num, fd->step))
++		fd->freeze.count = fd->freeze.packets.num;
++}
++
++static void send_live(struct obs_output *output, struct delay_data *dd)
++{
++	struct floppa_delay *fd = output->floppa;
++	struct encoder_packet *pkt = &dd->packet;
++	struct encoder_packet_time *time = dd->packet_time_valid ? &dd->packet_time : NULL;
++
++	if (pkt->type == OBS_ENCODER_VIDEO) {
++		if (!fd->video_seen && !pkt->keyframe) {
++			obs_encoder_packet_release(pkt);
++			return;
++		}
++		keep_freeze(fd, pkt);
++		pkt->dts += fd->shift;
++		pkt->pts += fd->shift;
++		if (time)
++			time->pts += fd->shift;
++		pkt->dts_usec += to_usec(fd->shift, fd->vden);
++		if (!fd->video_seen || pkt->pts > fd->max_pts)
++			fd->max_pts = pkt->pts;
++		fd->last_dts = pkt->dts;
++		fd->sys_dts = pkt->sys_dts_usec;
++		fd->usec = pkt->dts_usec - to_usec(pkt->dts, fd->vden);
++		fd->video_seen = true;
++	} else {
++		struct fd_audio *a = audio_of(output, pkt);
++		if (!a) {
++			obs_encoder_packet_release(pkt);
++			return;
++		}
++		const int64_t size = a->frame_size ? a->frame_size : 1024;
++		const int64_t shift = fd->vden ? util_mul_div64(llabs(fd->shift), pkt->timebase_den, fd->vden) : 0;
++		const int64_t sh = fd->shift < 0 ? -shift : shift;
++		pkt->dts += sh;
++		pkt->pts += sh;
++		pkt->dts_usec += to_usec(sh, pkt->timebase_den);
++		if (a->seen && pkt->dts < a->end) {
++			const int64_t over = a->end - pkt->dts;
++			if (over > size / 2) {
++				obs_encoder_packet_release(pkt);
++				return;
++			}
++			pkt->dts += over;
++			pkt->pts += over;
++		}
++		a->end = pkt->dts + size;
++		a->usec = pkt->dts_usec - to_usec(pkt->dts, pkt->timebase_den);
++		a->seen = true;
++	}
++
++	fd->callback(output, pkt, time);
++}
++
++static void send_silence(struct obs_output *output, int64_t video_dts)
++{
++	struct floppa_delay *fd = output->floppa;
++	const int64_t at = to_usec(video_dts, fd->vden) + fd->usec;
++
++	for (size_t i = 0; i < MAX_OUTPUT_AUDIO_ENCODERS; i++) {
++		struct fd_audio *a = &fd->audio[i];
++		if (!output->audio_encoders[i] || !a->seen || !a->silence.data || !a->frame_size)
++			continue;
++		while (to_usec(a->end, a->silence.timebase_den) + a->usec - a->lead <= at) {
++			struct encoder_packet pkt;
++			obs_encoder_packet_ref(&pkt, &a->silence);
++			pkt.dts = pkt.pts = a->end;
++			pkt.dts_usec = to_usec(pkt.dts, pkt.timebase_den) + a->usec;
++			pkt.sys_dts_usec = fd->sys_dts;
++			a->end += a->frame_size;
++			fd->callback(output, &pkt, NULL);
++		}
++	}
++}
++
++static inline const struct fd_seq *hold_seq(const struct floppa_delay *fd)
++{
++	return fd->use_freeze ? &fd->freeze : &fd->card;
++}
++
++static void send_hold_frame(struct obs_output *output)
++{
++	struct floppa_delay *fd = output->floppa;
++	const struct fd_seq *s = hold_seq(fd);
++	const int64_t n = fd->hold_frames++;
++	const size_t j = s->period ? (size_t)(n % (int64_t)s->period) : 0;
++
++	fd->last_dts = fd->hold_base + n * fd->step;
++
++	if (j < s->count) {
++		const struct encoder_packet *first = &s->packets.array[0];
++		struct encoder_packet pkt;
++		obs_encoder_packet_ref(&pkt, &s->packets.array[j]);
++		pkt.pts = fd->last_dts + (pkt.pts - first->dts) - (int64_t)j * fd->step;
++		pkt.dts = fd->last_dts;
++		pkt.dts_usec = to_usec(pkt.dts, fd->vden) + fd->usec;
++		pkt.sys_dts_usec = fd->sys_dts;
++		if (pkt.pts > fd->max_pts)
++			fd->max_pts = pkt.pts;
++		/* the output keeps one of these for every picture */
++		struct encoder_packet_time time = {0};
++		time.pts = pkt.pts;
++		time.cts = time.fer = time.ferc = os_gettime_ns();
++		fd->callback(output, &pkt, &time);
++	}
++	send_silence(output, fd->last_dts);
++}
++
++static bool hold_may_end(const struct floppa_delay *fd)
++{
++	const struct fd_seq *s = hold_seq(fd);
++	if (!fd->hold_frames)
++		return false;
++	if (!s->period)
++		return true;
++	const size_t done = (size_t)((fd->hold_frames - 1) % (int64_t)s->period) + 1;
++	return done >= s->count || seq_complete(s, done, fd->step);
++}
++
++/* the picture with this dts is the next one on the stream */
++static void continue_with(struct floppa_delay *fd, const struct encoder_packet *key)
++{
++	fd->shift = fd->last_dts + fd->step - key->dts;
++	while (key->pts + fd->shift <= fd->max_pts)
++		fd->shift += fd->step;
++}
++
++static void begin_hold(struct obs_output *output, uint64_t t)
++{
++	struct floppa_delay *fd = output->floppa;
++	struct delay_data key;
++	uint8_t *h = NULL;
++	size_t hs = 0;
++
++	deque_peek_front(&output->delay_data, &key, sizeof(key));
++
++	fd->use_freeze = true;
++	if (fd->card.count >= 2) {
++		const bool same = obs_encoder_get_extra_data(key.packet.encoder, &h, &hs) && hs == fd->header_size &&
++				  hs && memcmp(h, fd->header, hs) == 0;
++		if (same)
++			fd->use_freeze = false;
++		else
++			blog(LOG_WARNING,
++			     "Output '%s': the delay card doesn't match the live encoder, "
++			     "the last picture is shown instead",
++			     output->context.name);
++	}
++	if (fd->use_freeze) {
++		const size_t fps = (size_t)(fd->vden / (fd->step ? fd->step : 1));
++		fd->freeze.period = fps / 2 > fd->freeze.count ? fps / 2 : fd->freeze.count;
++	}
++
++	fd->hold = true;
++	fd->hold_start = t;
++	fd->hold_frames = 0;
++	if (fd->gate) {
++		/* first thing ever sent: start right in front of the waiting keyframe */
++		fd->last_dts = key.packet.dts - fd->step;
++		fd->max_pts = key.packet.pts - fd->step;
++		fd->sys_dts = key.packet.sys_dts_usec;
++		fd->usec = key.packet.dts_usec - to_usec(key.packet.dts, fd->vden);
++		fd->video_seen = true;
++		fd->shift = 0;
++	}
++	fd->hold_base = fd->last_dts + fd->step;
++	while (key.packet.pts - key.packet.dts + fd->hold_base <= fd->max_pts)
++		fd->hold_base += fd->step;
++	for (size_t i = 0; i < MAX_OUTPUT_AUDIO_ENCODERS; i++) {
++		struct fd_audio *a = &fd->audio[i];
++		if (a->seen && a->silence.timebase_den)
++			a->lead = to_usec(a->end, a->silence.timebase_den) + a->usec -
++				  to_usec(fd->hold_base, fd->vden) - fd->usec;
++	}
++	fd->gate = false;
++	/* Stop now also sends the rest first */
++	output->active_delay_ns = fd->target_ns;
++	now_set(output, fd->target_ns);
++}
++
++static void end_hold(struct obs_output *output, uint64_t age)
++{
++	struct floppa_delay *fd = output->floppa;
++	struct delay_data key;
++
++	deque_peek_front(&output->delay_data, &key, sizeof(key));
++	fd->hold = false;
++	continue_with(fd, &key.packet);
++	fd->cur_ns = age > fd->target_ns + FRESH_NS ? age : fd->target_ns;
++	output->active_delay_ns = fd->cur_ns;
++	now_set(output, fd->cur_ns);
++	blog(LOG_INFO, "Output '%s': stream delay is now %.1f s", output->context.name, (double)fd->cur_ns / 1e9);
++}
++
++/* a keyframe that is exactly as old as the new delay: everything before it goes */
++static bool try_skip(struct obs_output *output, uint64_t t)
++{
++	struct floppa_delay *fd = output->floppa;
++	const size_t num = output->delay_data.size / sizeof(struct delay_data);
++	size_t at = 0;
++
++	if (fd->rest) {
++		struct delay_data *front = deque_data(&output->delay_data, 0);
++		if (front->ts < fd->asked)
++			return false;
++	}
++
++	for (size_t i = num; i > 1; i--) {
++		struct delay_data *dd = deque_data(&output->delay_data, (i - 1) * sizeof(struct delay_data));
++		if (dd->ts + fd->target_ns > t)
++			continue;
++		if (dd->ts + fd->target_ns + FRESH_NS < t)
++			break;
++		if (dd->msg == DELAY_MSG_PACKET && dd->packet.type == OBS_ENCODER_VIDEO && dd->packet.keyframe) {
++			at = i - 1;
++			break;
++		}
++	}
++	if (!at)
++		return false;
++
++	struct delay_data dd;
++	for (size_t i = 0; i < at; i++) {
++		deque_pop_front(&output->delay_data, &dd, sizeof(dd));
++		if (dd.msg == DELAY_MSG_PACKET)
++			obs_encoder_packet_release(&dd.packet);
++	}
++	deque_peek_front(&output->delay_data, &dd, sizeof(dd));
++	continue_with(fd, &dd.packet);
++	fd->cur_ns = fd->target_ns;
++	fd->rest = false;
++	output->active_delay_ns = fd->cur_ns;
++	now_set(output, fd->cur_ns);
++	blog(LOG_INFO, "Output '%s': skipped ahead, stream delay is now %.1f s", output->context.name,
++	     (double)fd->cur_ns / 1e9);
++	return true;
++}
++
++/* before the first picture: throw away what comes before the first keyframe, wait for the card and for sound */
++static bool gate_open(struct obs_output *output)
++{
++	struct floppa_delay *fd = output->floppa;
++	struct delay_data dd;
++
++	while (output->delay_data.size) {
++		deque_peek_front(&output->delay_data, &dd, sizeof(dd));
++		if (dd.msg != DELAY_MSG_PACKET)
++			return false;
++		if (dd.packet.type == OBS_ENCODER_VIDEO && dd.packet.keyframe)
++			break;
++		deque_pop_front(&output->delay_data, NULL, sizeof(dd));
++		obs_encoder_packet_release(&dd.packet);
++	}
++	if (!card_ready(fd) && !fd->card_busy)
++		card_start(output);
++	if (!output->delay_data.size || !card_ready(fd))
++		return false;
++
++	const size_t num = output->delay_data.size / sizeof(struct delay_data);
++	for (size_t i = 0; i < MAX_OUTPUT_AUDIO_ENCODERS; i++) {
++		struct fd_audio *a = &fd->audio[i];
++		if (!output->audio_encoders[i] || a->seen)
++			continue;
++		for (size_t k = 1; k < num && !a->seen; k++) {
++			struct delay_data *p = deque_data(&output->delay_data, k * sizeof(struct delay_data));
++			if (p->msg == DELAY_MSG_PACKET && p->packet.encoder == output->audio_encoders[i]) {
++				a->end = p->packet.dts;
++				a->usec = p->packet.dts_usec - to_usec(p->packet.dts, p->packet.timebase_den);
++				a->seen = true;
++			}
++		}
++		if (!a->seen)
++			return false;
++	}
++
++	/* no card: the first picture stands still until the delay is reached */
++	if (!fd->freeze.count) {
++		for (size_t k = 0; k < num && !fd->freeze.count; k++) {
++			struct delay_data *p = deque_data(&output->delay_data, k * sizeof(struct delay_data));
++			if (p->msg == DELAY_MSG_PACKET && p->packet.type == OBS_ENCODER_VIDEO)
++				keep_freeze(fd, &p->packet);
++		}
++		if (!fd->freeze.count)
++			return false;
++	}
++	return true;
++}
++
++/* returns true with a stop that is due */
++static bool run(struct obs_output *output, uint64_t t, uint64_t *stop_ts)
++{
++	struct floppa_delay *fd = output->floppa;
++	struct delay_data dd;
++
++	while (output->delay_data.size) {
++		if (fd->gate) {
++			if (!gate_open(output))
++				return false;
++			begin_hold(output, t);
++		}
++
++		deque_peek_front(&output->delay_data, &dd, sizeof(dd));
++		const uint64_t age = t > dd.ts ? t - dd.ts : 0;
++
++		if (fd->hold) {
++			const uint64_t frame_ns = util_mul_div64(NS, fd->step, fd->vden);
++			if (fd->hold_start + (uint64_t)fd->hold_frames * frame_ns <= t) {
++				send_hold_frame(output);
++				continue;
++			}
++			if (age < fd->target_ns)
++				return false;
++			/* less delay was asked for meanwhile: go straight to the right picture */
++			if (age > fd->target_ns + FRESH_NS && !fd->stops) {
++				fd->rest = false;
++				if (!hold_may_end(fd) || !try_skip(output, t))
++					return false;
++				fd->hold = false;
++				continue;
++			}
++			if (!hold_may_end(fd)) {
++				send_hold_frame(output);
++				continue;
++			}
++			end_hold(output, age);
++			continue;
++		}
++
++		if (fd->target_ns < fd->cur_ns && !fd->stops && try_skip(output, t))
++			continue;
++
++		/* the card was changed while the last one was being made */
++		if (fd->target_ns > fd->cur_ns && !card_ready(fd) && !fd->card_busy)
++			card_start(output);
++
++		if (age < fd->cur_ns)
++			return false;
++
++		if (fd->target_ns > fd->cur_ns && !fd->stops && fd->video_seen && dd.msg == DELAY_MSG_PACKET &&
++		    dd.packet.type == OBS_ENCODER_VIDEO && dd.packet.keyframe && card_ready(fd) &&
++		    (fd->card.count >= 2 || fd->freeze.count)) {
++			begin_hold(output, t);
++			continue;
++		}
++
++		deque_pop_front(&output->delay_data, NULL, sizeof(dd));
++		if (dd.msg == DELAY_MSG_STOP) {
++			fd->stops--;
++			*stop_ts = dd.ts;
++			return true;
++		}
++		if (dd.msg == DELAY_MSG_PACKET)
++			send_live(output, &dd);
++	}
++	return false;
++}
++
++void floppa_delay_process(void *data, struct encoder_packet *packet, struct encoder_packet_time *packet_time)
++{
++	struct obs_output *output = data;
++	struct floppa_delay *fd = output->floppa;
++	struct delay_data dd = {0};
++	uint64_t stop_ts = 0;
++
++	dd.msg = DELAY_MSG_PACKET;
++	dd.packet_time_valid = packet_time != NULL;
++	if (packet_time)
++		dd.packet_time = *packet_time;
++	obs_encoder_packet_create_instance(&dd.packet, packet);
++
++	pthread_mutex_lock(&fd->mutex);
++	const uint64_t t = os_gettime_ns();
++	dd.ts = t;
++	if (packet->type == OBS_ENCODER_VIDEO && !fd->step) {
++		fd->step = packet->timebase_num ? packet->timebase_num : 1;
++		fd->vden = (uint32_t)packet->timebase_den;
++	}
++	deque_push_back(&output->delay_data, &dd, sizeof(dd));
++	now_set(output, fd->hold || fd->gate ? fd->target_ns : fd->cur_ns);
++
++	while (run(output, t, &stop_ts)) {
++		pthread_mutex_unlock(&fd->mutex);
++		obs_output_actual_stop(output, false, stop_ts);
++		pthread_mutex_lock(&fd->mutex);
++	}
++	pthread_mutex_unlock(&fd->mutex);
++}
++
++/* ------------------------------------------------------------------------- */
++/* start and end of a stream */
++
++void floppa_delay_begin(struct obs_output *output, encoded_callback_t callback)
++{
++	struct floppa_delay *fd = output->floppa;
++
++	pthread_mutex_lock(&fd->mutex);
++	fd->callback = callback;
++	fd->cur_ns = 0;
++	fd->target_ns = (uint64_t)output->delay_sec * NS;
++	fd->gate = fd->target_ns > 0;
++	fd->hold = fd->rest = false;
++	fd->stops = 0;
++	fd->step = fd->shift = fd->last_dts = fd->max_pts = fd->sys_dts = 0;
++	fd->vden = 0;
++	fd->video_seen = false;
++	for (size_t i = 0; i < MAX_OUTPUT_AUDIO_ENCODERS; i++) {
++		struct obs_encoder *a = output->audio_encoders[i];
++		fd->audio[i].seen = false;
++		fd->audio[i].end = fd->audio[i].lead = 0;
++		fd->audio[i].frame_size = a && a->framesize ? (uint32_t)a->framesize : 1024;
++	}
++	/* 0 until something waits: without a delay, Stop ends the stream at once */
++	output->active_delay_ns = fd->target_ns;
++	fd->card_version = 0;
++	fd->on = true;
++	if (fd->gate)
++		card_start(output);
++	pthread_mutex_unlock(&fd->mutex);
++
++	blog(LOG_INFO, "Output '%s': stream delay %" PRIu32 " s, can be changed while live", output->context.name,
++	     output->delay_sec);
++}
++
++/* the encoders have stopped calling */
++void floppa_delay_end(struct obs_output *output)
++{
++	struct floppa_delay *fd = output->floppa;
++	struct delay_data dd;
++
++	pthread_mutex_lock(&fd->mutex);
++	const bool join = fd->thread_made;
++	fd->thread_made = false;
++	fd->on = false;
++	pthread_mutex_unlock(&fd->mutex);
++	if (join)
++		pthread_join(fd->thread, NULL);
++
++	pthread_mutex_lock(&fd->mutex);
++	while (output->delay_data.size) {
++		deque_pop_front(&output->delay_data, &dd, sizeof(dd));
++		if (dd.msg == DELAY_MSG_PACKET)
++			obs_encoder_packet_release(&dd.packet);
++	}
++	seq_free(&fd->card);
++	seq_free(&fd->freeze);
++	for (size_t i = 0; i < MAX_OUTPUT_AUDIO_ENCODERS; i++)
++		obs_encoder_packet_release(&fd->audio[i].silence);
++	bfree(fd->header);
++	fd->header = NULL;
++	fd->header_size = 0;
++	fd->gate = fd->hold = false;
++	output->active_delay_ns = 0;
++	pthread_mutex_unlock(&fd->mutex);
++	now_clear(output);
++}
++
++void floppa_delay_free(struct obs_output *output)
++{
++	struct floppa_delay *fd = output->floppa;
++	if (!fd)
++		return;
++	floppa_delay_end(output);
++	pthread_mutex_destroy(&fd->mutex);
++	bfree(fd);
++	output->floppa = NULL;
++}
++
++/* Stop with a delay: viewers still get everything up to now */
++void floppa_delay_stop(struct obs_output *output)
++{
++	struct floppa_delay *fd = output->floppa;
++	struct delay_data dd = {0};
++	bool first;
++
++	pthread_mutex_lock(&fd->mutex);
++	first = fd->stops == 0;
++	if (first) {
++		dd.msg = DELAY_MSG_STOP;
++		dd.ts = os_gettime_ns();
++		deque_push_back(&output->delay_data, &dd, sizeof(dd));
++		fd->stops++;
++	}
++	pthread_mutex_unlock(&fd->mutex);
++	if (first)
++		do_output_signal(output, "stopping");
++}
++
++/* Start while the rest of the last stream is still being sent: that stream just goes on */
++bool floppa_delay_resume(struct obs_output *output)
++{
++	struct floppa_delay *fd = output->floppa;
++	bool had = false;
++
++	pthread_mutex_lock(&fd->mutex);
++	if (fd->on && fd->stops) {
++		const size_t num = output->delay_data.size / sizeof(struct delay_data);
++		for (size_t i = 0; i < num; i++) {
++			struct delay_data *dd = deque_data(&output->delay_data, i * sizeof(struct delay_data));
++			if (dd->msg == DELAY_MSG_STOP) {
++				/* an empty start message does nothing here */
++				dd->msg = DELAY_MSG_START;
++				had = true;
++			}
++		}
++		fd->stops = 0;
++	}
++	pthread_mutex_unlock(&fd->mutex);
++	if (had) {
++		do_output_signal(output, "starting");
++		do_output_signal(output, "start");
++	}
++	return had;
++}
++
++/* ------------------------------------------------------------------------- */
++/* for the app */
++
++bool obs_output_set_live_delay(obs_output_t *output, uint32_t delay_sec, bool show_rest_first)
++{
++	if (!obs_output_valid(output, "obs_output_set_live_delay") || !output->floppa)
++		return false;
++
++	struct floppa_delay *fd = output->floppa;
++	bool ok = false;
++
++	pthread_mutex_lock(&fd->mutex);
++	output->delay_sec = delay_sec;
++	if (fd->on && !fd->stops) {
++		const uint64_t target = (uint64_t)delay_sec * NS;
++		if (target != fd->target_ns) {
++			fd->target_ns = target;
++			fd->asked = os_gettime_ns();
++			fd->rest = show_rest_first && target < fd->cur_ns;
++			if (fd->hold || fd->gate)
++				output->active_delay_ns = target;
++			if (target > fd->cur_ns)
++				card_start(output);
++		} else if (!show_rest_first) {
++			/* asked again without waiting */
++			fd->rest = false;
++		}
++		ok = true;
++	}
++	pthread_mutex_unlock(&fd->mutex);
++	return ok;
++}
++
++bool obs_output_get_live_delay(obs_output_t *output, struct obs_live_delay_info *info)
++{
++	if (!obs_output_valid(output, "obs_output_get_live_delay") || !output->floppa || !info)
++		return false;
++
++	struct floppa_delay *fd = output->floppa;
++	const uint64_t t = os_gettime_ns();
++
++	memset(info, 0, sizeof(*info));
++	pthread_mutex_lock(&fd->mutex);
++	const bool on = fd->on;
++	if (on) {
++		uint64_t age = 0;
++		if (output->delay_data.size) {
++			struct delay_data *front = deque_data(&output->delay_data, 0);
++			age = t > front->ts ? t - front->ts : 0;
++		}
++		info->target_ms = (uint32_t)(fd->target_ns / 1000000ULL);
++		info->current_ms = (uint32_t)((fd->hold || fd->gate ? age : fd->cur_ns) / 1000000ULL);
++		if ((fd->hold || fd->gate) && age <= fd->target_ns + FRESH_NS) {
++			info->state = OBS_LIVE_DELAY_FILLING;
++			info->left_ms = info->target_ms > info->current_ms ? info->target_ms - info->current_ms : 0;
++		} else if (fd->hold) {
++			/* less was asked for while the card was on */
++			info->state = OBS_LIVE_DELAY_WAITING;
++		} else if (fd->target_ns < fd->cur_ns && fd->rest) {
++			const uint64_t until = fd->asked + fd->cur_ns;
++			info->state = OBS_LIVE_DELAY_SHOWING_REST;
++			info->left_ms = (uint32_t)((until > t ? until - t : 0) / 1000000ULL);
++		} else if (fd->target_ns != fd->cur_ns) {
++			info->state = OBS_LIVE_DELAY_WAITING;
++		}
++		info->card = fd->hold && !fd->use_freeze;
++		info->own = (output->delay_flags & OBS_OUTPUT_DELAY_OWN) != 0;
++		info->ending = fd->stops > 0;
++		const size_t num = output->delay_data.size / sizeof(struct delay_data);
++		for (size_t i = 0; i < num; i++) {
++			struct delay_data *dd = deque_data(&output->delay_data, i * sizeof(struct delay_data));
++			if (dd->msg == DELAY_MSG_PACKET)
++				info->bytes += dd->packet.size;
++		}
++	}
++	pthread_mutex_unlock(&fd->mutex);
++	return on;
++}
+diff --git a/libobs/obs-encoder.c b/libobs/obs-encoder.c
+index 403f01e..1c23c96 100644
+--- a/libobs/obs-encoder.c
++++ b/libobs/obs-encoder.c
+@@ -2268,6 +2268,10 @@ bool obs_encoder_video_tex_active(const obs_encoder_t *encoder, enum video_forma
+ {
+ 	struct obs_core_video_mix *mix = get_mix_for_video(encoder->media);
+ 
++	/* Floppa Studio: the delay card's encoder has no scene and gets its picture from memory */
++	if (!mix)
++		return false;
++
+ 	if (format == VIDEO_FORMAT_NV12)
+ 		return mix->using_nv12_tex;
+ 	if (format == VIDEO_FORMAT_P010)
+diff --git a/libobs/obs-internal.h b/libobs/obs-internal.h
+index f136d8f..6dbed79 100644
+--- a/libobs/obs-internal.h
++++ b/libobs/obs-internal.h
+@@ -1293,6 +1293,7 @@ struct obs_output {
+ 	volatile long delay_restart_refs;
+ 	volatile bool delay_active;
+ 	volatile bool delay_capturing;
++	struct floppa_delay *floppa; /* Floppa Studio: delay that can be changed while live (floppa-delay.c) */
+ 
+ 	char *last_error_message;
+ 
+@@ -1307,6 +1308,17 @@ static inline void do_output_signal(struct obs_output *output, const char *signa
+ 	calldata_free(&params);
+ }
+ 
++/* Floppa Studio (floppa-delay.c) */
++extern bool floppa_delay_init(struct obs_output *output);
++extern void floppa_delay_free(struct obs_output *output);
++extern bool floppa_delay_can(const struct obs_output *output);
++extern bool floppa_delay_on(const struct obs_output *output);
++extern void floppa_delay_begin(struct obs_output *output, encoded_callback_t callback);
++extern void floppa_delay_end(struct obs_output *output);
++extern void floppa_delay_stop(struct obs_output *output);
++extern bool floppa_delay_resume(struct obs_output *output);
++extern void floppa_delay_process(void *data, struct encoder_packet *packet, struct encoder_packet_time *packet_time);
++
+ extern void process_delay(void *data, struct encoder_packet *packet, struct encoder_packet_time *packet_time);
+ extern void obs_output_cleanup_delay(obs_output_t *output);
+ extern bool obs_output_delay_start(obs_output_t *output);
+diff --git a/libobs/obs-output.c b/libobs/obs-output.c
+index 8a612d5..2af33d9 100644
+--- a/libobs/obs-output.c
++++ b/libobs/obs-output.c
+@@ -207,6 +207,8 @@ obs_output_t *obs_output_create(const char *id, const char *name, obs_data_t *se
+ 
+ 	if (pthread_mutex_init(&output->interleaved_mutex, NULL) != 0)
+ 		goto fail;
++	if (!floppa_delay_init(output))
++		goto fail;
+ 	if (pthread_mutex_init(&output->delay_mutex, NULL) != 0)
+ 		goto fail;
+ 	if (pthread_mutex_init(&output->pause.mutex, NULL) != 0)
+@@ -342,6 +344,7 @@ void obs_output_destroy(obs_output_t *output)
+ 		pthread_mutex_destroy(&output->pkt_callbacks_mutex);
+ 		os_event_destroy(output->reconnect_stop_event);
+ 		obs_context_data_free(&output->context);
++		floppa_delay_free(output);
+ 		deque_free(&output->delay_data);
+ 		if (output->owns_info_id)
+ 			bfree((void *)output->info.id);
+@@ -404,7 +407,10 @@ bool obs_output_start(obs_output_t *output)
+ 	    !(obs_service_can_try_to_connect(output->service) && obs_service_initialize(output->service, output)))
+ 		return false;
+ 
+-	if (output->delay_sec) {
++	if (floppa_delay_on(output) && floppa_delay_resume(output))
++		return true;
++
++	if (output->delay_sec && !floppa_delay_can(output)) {
+ 		return obs_output_delay_start(output);
+ 	} else {
+ 		if (obs_output_actual_start(output)) {
+@@ -540,7 +546,9 @@ void obs_output_stop(obs_output_t *output)
+ 		return;
+ 	}
+ 
+-	if (flag_encoded(output) && output->active_delay_ns) {
++	if (floppa_delay_on(output) && output->active_delay_ns) {
++		floppa_delay_stop(output);
++	} else if (flag_encoded(output) && output->active_delay_ns) {
+ 		obs_output_delay_stop(output);
+ 	} else if (!stopping(output)) {
+ 		do_output_signal(output, "stopping");
+@@ -2239,7 +2247,7 @@ static void interleave_packets(void *data, struct encoder_packet *packet, struct
+ 		discard_unused_audio_packets(output, packet->dts_usec);
+ 		pthread_mutex_unlock(&output->interleaved_mutex);
+ 
+-		if (output->active_delay_ns)
++		if (output->active_delay_ns || floppa_delay_on(output))
+ 			obs_encoder_packet_release(packet);
+ 		return;
+ 	}
+@@ -2254,7 +2262,7 @@ static void interleave_packets(void *data, struct encoder_packet *packet, struct
+ 
+ 	was_started = output->received_audio && received_video;
+ 
+-	if (output->active_delay_ns)
++	if (output->active_delay_ns || floppa_delay_on(output))
+ 		out = *packet;
+ 	else
+ 		obs_encoder_packet_create_instance(&out, packet);
+@@ -2321,7 +2329,7 @@ static void default_encoded_callback(void *param, struct encoder_packet *packet,
+ 			output->total_frames++;
+ 	}
+ 
+-	if (output->active_delay_ns)
++	if (output->active_delay_ns || floppa_delay_on(output))
+ 		obs_encoder_packet_release(packet);
+ }
+ 
+@@ -2498,7 +2506,10 @@ static void hook_data_capture(struct obs_output *output)
+ 
+ 		encoded_callback = (has_video && has_audio) ? interleave_packets : default_encoded_callback;
+ 
+-		if (output->delay_sec) {
++		if (floppa_delay_can(output)) {
++			floppa_delay_begin(output, encoded_callback);
++			encoded_callback = floppa_delay_process;
++		} else if (output->delay_sec) {
+ 			output->active_delay_ns = (uint64_t)output->delay_sec * 1000000000ULL;
+ 			output->delay_cur_flags = output->delay_flags;
+ 			output->delay_callback = encoded_callback;
+@@ -2842,7 +2853,9 @@ static void *end_data_capture_thread(void *data)
+ 	bool has_audio = flag_audio(output);
+ 
+ 	if (flag_encoded(output)) {
+-		if (output->active_delay_ns)
++		if (floppa_delay_on(output))
++			encoded_callback = floppa_delay_process;
++		else if (output->active_delay_ns)
+ 			encoded_callback = process_delay;
+ 		else
+ 			encoded_callback = (has_video && has_audio) ? interleave_packets : default_encoded_callback;
+@@ -2861,7 +2874,9 @@ static void *end_data_capture_thread(void *data)
+ 	if (flag_service(output))
+ 		obs_service_deactivate(output->service, false);
+ 
+-	if (output->active_delay_ns)
++	if (floppa_delay_on(output))
++		floppa_delay_end(output);
++	else if (output->active_delay_ns)
+ 		obs_output_cleanup_delay(output);
+ 
+ 	do_output_signal(output, "deactivate");
+diff --git a/libobs/obs.h b/libobs/obs.h
+index dcef987..f076e92 100644
+--- a/libobs/obs.h
++++ b/libobs/obs.h
+@@ -1976,6 +1976,40 @@ EXPORT void obs_output_stop(obs_output_t *output);
+  */
+ EXPORT void obs_output_set_delay(obs_output_t *output, uint32_t delay_sec, uint32_t flags);
+ 
++/* Floppa Studio: this output has its own delay, the one for the whole app doesn't change it */
++#define OBS_OUTPUT_DELAY_OWN (1 << 8)
++
++enum obs_live_delay_state {
++	OBS_LIVE_DELAY_STEADY,
++	OBS_LIVE_DELAY_WAITING,      /* for the next keyframe */
++	OBS_LIVE_DELAY_FILLING,      /* viewers see the card */
++	OBS_LIVE_DELAY_SHOWING_REST, /* skips ahead after that */
++};
++
++struct obs_live_delay_info {
++	uint32_t current_ms;
++	uint32_t target_ms;
++	uint32_t left_ms;
++	enum obs_live_delay_state state;
++	bool card;
++	bool own;    /* OBS_OUTPUT_DELAY_OWN */
++	bool ending; /* stopped, viewers still get the rest */
++	uint64_t bytes;
++};
++
++/**
++ * Floppa Studio: changes the delay of a stream while it is live (floppa-delay.c). Less delay skips ahead, at once or
++ * after viewers have seen what was on screen when this was called. Returns false when the output isn't live (the value
++ * then counts for its next start).
++ */
++EXPORT bool obs_output_set_live_delay(obs_output_t *output, uint32_t delay_sec, bool show_rest_first);
++/** What viewers see while more delay builds up, one picture for wide and one for tall streams (BGRA, no padding) */
++EXPORT void obs_set_delay_card(bool tall, const uint8_t *bgra, uint32_t width, uint32_t height);
++/** Returns false when the output isn't live */
++EXPORT bool obs_output_get_live_delay(obs_output_t *output, struct obs_live_delay_info *info);
++/** The delay that what happens now will be seen with. Returns false when nothing is live. */
++EXPORT bool obs_live_delay_now(uint32_t *ms, uint64_t *since);
++
+ /** Gets the currently set delay value, in seconds. */
+ EXPORT uint32_t obs_output_get_delay(const obs_output_t *output);
+ 
+diff --git a/plugins/obs-outputs/rtmp-stream.c b/plugins/obs-outputs/rtmp-stream.c
+index 12469f6..fc84dd4 100644
+--- a/plugins/obs-outputs/rtmp-stream.c
++++ b/plugins/obs-outputs/rtmp-stream.c
+@@ -1758,7 +1758,10 @@ static void check_to_drop_frames(struct rtmp_stream *stream, bool pframes)
+ 	int priority = pframes ? OBS_NAL_PRIORITY_HIGHEST : OBS_NAL_PRIORITY_HIGH;
+ 	int64_t drop_threshold = pframes ? stream->pframe_drop_threshold_usec : stream->drop_threshold_usec;
+ 
+-	if (!pframes && stream->dbr_enabled) {
++	/* Floppa Studio: a delay can come and go while live; the bitrate isn't touched while there is one */
++	const bool dbr_active = stream->dbr_enabled && obs_output_get_delay(stream->output) == 0;
++
++	if (!pframes && dbr_active) {
+ 		if (stream->dbr_inc_timeout) {
+ 			uint64_t t = os_gettime_ns();
+ 
+@@ -1791,7 +1794,7 @@ static void check_to_drop_frames(struct rtmp_stream *stream, bool pframes)
+ 	 * (!pframes && stream->dbr_enabled)
+ 	 * but let's test without dropping frames
+ 	 * at all first */
+-	if (stream->dbr_enabled) {
++	if (dbr_active) {
+ 		bool bitrate_changed = false;
+ 
+ 		if (pframes) {

@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.9.7",
+    "notes": "Change your stream delay while you are live: click \"Delay\" at the bottom of the window or use a hotkey. More delay: viewers see a short card while it builds up, then the stream goes on right where it stopped. Less delay: it skips ahead at once, or after viewers have seen the rest. The new source \"Stream delay (native)\" shows the delay on your stream and hides by itself."
+  },
+  {
     "version": "0.9.6",
     "notes": "StreamChat chat on your stream: all emotes and badges show. Emotes whose size was already known, for example from 7TV, and picture badges could stay empty gaps. A picture that didn't load the first time is now tried again by itself.",
     "date": "2027-01-02"

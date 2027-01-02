@@ -1,8 +1,8 @@
 # Floppa Studio status (handoff, 2026-12-23)
 
-**Test version out: 0.9.7-beta.1** (2027-01-02, branch `live-delay`, Windows Build run 53227333354, Linux run 53229365863): stream delay that can be
-changed while live, docs/DELAY.md on that branch. Waits for Kian's short test stream: AMD encoder, Twitch, multistream. When he says it works:
-merge the branch, version 0.9.7, stable. The log line "delay card ready" means the card works with his encoder. Newest stable: 0.9.6.
+**0.9.7 stable** (2027-01-02, Kian: "make sure is all good and release all to stable"): stream delay that can be changed while live, docs/DELAY.md.
+Not seen yet on his PC: the card with the AMD encoder. His log says "delay card ready" when it works; "not possible" or "doesn't match" means
+viewers see the last picture standing still instead of the card.
 
 **Beta running: 0.8.0-beta.2** (2026-12-23, branch `input-overlay`, Build run 51374306076; Kian OK'd the beta): sources "Input overlay
 (native)" and "Talking picture (native)", docs/NATIVE.md on that branch. Not tried in the real app before release. When Kian says both

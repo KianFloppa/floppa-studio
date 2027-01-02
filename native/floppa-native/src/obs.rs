@@ -203,6 +203,8 @@ api! {
     obs_properties_add_text: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int) -> *mut obs_property_t;
     obs_source_output_audio: fn(*mut obs_source_t, *const obs_source_audio);
     os_gettime_ns: fn() -> u64;
+    obs_live_delay_now: fn(*mut u32, *mut u64) -> bool; // ours: libobs/floppa-delay.c (patches/obs/0042)
+    obs_data_set_default_string: fn(*mut obs_data_t, *const c_char, *const c_char);
     obs_properties_add_path: fn(*mut obs_properties_t, *const c_char, *const c_char, c_int, *const c_char, *const c_char) -> *mut obs_property_t;
     obs_property_list_add_string: fn(*mut obs_property_t, *const c_char, *const c_char) -> usize;
     obs_enum_sources: fn(EnumCb, *mut c_void);
